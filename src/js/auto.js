@@ -30,13 +30,13 @@ function autoLineClear(x0, z0, x1, z1) {
   return true;
 }
 function autoInCircle(x, z) { return Math.hypot(x - AUTO.cx, z - AUTO.cz) <= AUTO.R; }
-function autoUsable(e) { return e && !e.isAI && e.state !== 'dead' && e.c.g.visible !== false && autoInCircle(e.pos.x, e.pos.z) && !(e.autoBlk > gameTime) && autoLineClear(P.pos.x, P.pos.z, e.pos.x, e.pos.z); }
+function autoUsable(e) { return e && !e.isAI && e.state !== 'dead' && sameLevel(e) && e.c.g.visible !== false && autoInCircle(e.pos.x, e.pos.z) && !(e.autoBlk > gameTime) && autoLineClear(P.pos.x, P.pos.z, e.pos.x, e.pos.z); }
 function autoPickTarget() {
   var t = P.target;
   if (autoUsable(t)) return t;
   var best = null, bd = 1e9;
   for (var i = 0; i < enemies.length; i++) {
-    var e = enemies[i]; if (e.state === 'dead' || e.c.g.visible === false || !autoInCircle(e.pos.x, e.pos.z) || e.autoBlk > gameTime) continue;
+    var e = enemies[i]; if (e.state === 'dead' || !sameLevel(e) || e.c.g.visible === false || !autoInCircle(e.pos.x, e.pos.z) || e.autoBlk > gameTime) continue;
     var d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d >= bd) continue;
     if (!autoLineClear(P.pos.x, P.pos.z, e.pos.x, e.pos.z)) continue;      // behind a wall / obstacle
     bd = d; best = e;

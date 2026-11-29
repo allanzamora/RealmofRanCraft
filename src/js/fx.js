@@ -63,13 +63,20 @@ function pillarFx(x, z, color) {
   fxList.push({ t: 0, dur: 1.2, obj: m, update: function (k) { m.material.opacity = 0.6 * (1 - k); m.scale.set(1 - k * 0.6, 1 + k * 0.4, 1 - k * 0.6); } });
 }
 function updateFx(dt) {
+  if (typeof meAnimUpdate === 'function') meAnimUpdate(dt);
   for (var i = fxList.length - 1; i >= 0; i--) {
     var f = fxList[i]; f.t += dt;
     if (f.obj && f.obj.visible !== !lowFx()) f.obj.visible = !lowFx();      // Low graphics: skill effects stay hidden (not rendered)
     var k = Math.min(1, f.t / f.dur);
     f.update(k, dt);
+    if (!f.fyDone) {      // skill effects are authored for flat ground: lift each one to the floor/stairs/block surface where it happens (measured after its first update so beams/balls that start at 0,0 are placed first)
+      f.fyDone = true;
+      var op = f.obj && f.obj.position, by = 0;
+      if (FL.on && f.obj && f.obj.parent === scene) by = (Math.abs(op.x) + Math.abs(op.z) < 0.01) ? fxBase(P.pos.x, P.pos.z) : fxBase(op.x, op.z);
+      if (by > 0.01) { var rg = new THREE.Group(); rg.position.y = by; scene.remove(f.obj); rg.add(f.obj); scene.add(rg); f.root = rg; }
+    }
     if (f.t >= f.dur) {
-      scene.remove(f.obj);
+      scene.remove(f.root || f.obj);
       if (!f.shared) {
         var mesh = f.geoOwner || f.obj;
         if (mesh.geometry) mesh.geometry.dispose();
@@ -141,11 +148,11 @@ function throwFx(kind, from, onHit) {
   var mesh;
   if (kind === 'camera') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.3), new THREE.MeshStandardMaterial({ color: 0x1c1c22, emissive: 0x2a8cff, emissiveIntensity: 0.5 })); }
   else { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.04), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2e7e, emissiveIntensity: 0.55 })); }
-  mesh.position.set(from.x, 1.5, from.z); scene.add(mesh); thrown.push({ m: mesh, cb: onHit, t: 0 });
+  mesh.position.set(from.x, (from.y || 0) + 1.5, from.z); scene.add(mesh); thrown.push({ m: mesh, cb: onHit, t: 0 });
 }
 function updateThrown(dt) {
   for (var i = thrown.length - 1; i >= 0; i--) {
-    var o = thrown[i], m = o.m, dx = P.pos.x - m.position.x, dz = P.pos.z - m.position.z, dy = 1.1 - m.position.y, d = Math.hypot(dx, dz, dy);
+    var o = thrown[i], m = o.m, dx = P.pos.x - m.position.x, dz = P.pos.z - m.position.z, dy = (P.pos.y || 0) + 1.1 - m.position.y, d = Math.hypot(dx, dz, dy);
     o.t += dt; var step = 24 * dt;
     if (d <= step + 0.4 || o.t > 2) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); thrown.splice(i, 1); if (o.t <= 2 && o.cb) o.cb(); continue; }
     m.position.x += dx / d * step; m.position.y += dy / d * step; m.position.z += dz / d * step; m.rotation.y += dt * 16; m.rotation.z += dt * 9;

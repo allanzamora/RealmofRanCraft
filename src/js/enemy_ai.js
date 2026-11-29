@@ -18,9 +18,9 @@ function mobSyncApply(sid, secs, late) {
   }
 }
 function spawnEnemies0(m) {
-  if (m.arena) return;
+  if (m.arena || m.starter) return;
   if (CUR_EDIT && CUR_EDIT.spawns) {          // Map Editor: exact mob positions
-    CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], 0, s[2]); e.spawn.set(s[1], 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
+    CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], s[3] || 0, s[2]); e.spawn.set(s[1], s[3] || 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
     return;
   }
   if (m.prison) {               // Prison: 4 cell rooms (one per quadrant), 7-8 mobs each, none near the central yard
@@ -103,7 +103,7 @@ function refreshNoXpTags(dt) {                       // name turns white once a 
 function updateEnemies(dt) {
   refreshNoXpTags(dt);
   var inSafe = inSafeZone();
-  var edgeOn = !!(curMap && !curMap.arena && !curMap.bossR && !curMap.prison && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
+  var edgeOn = !!(curMap && !curMap.starter && !curMap.arena && !curMap.bossR && !curMap.prison && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
   if (edgeOn !== edgeWas) { edgeWas = edgeOn; if (edgeOn) { var tl = mapTopLvl(curMap); log('You reached the edge of the world... Edge Elites (Lv ' + Math.max(1, tl - 4) + '-' + tl + ') awaken!', '#d08aff'); sfx('level'); } }
   for (var i = 0; i < enemies.length; i++) {
     var e = enemies[i], T = e.T, c = e.c, pos = e.pos;
@@ -147,7 +147,9 @@ function updateEnemies(dt) {
         break;
       case 'chase':
         if (inSafe || P.dead || distSpawn > T.aggro * 2.6) { e.state = 'return'; break; }
-        if (d <= T.range * 0.95) { e.state = 'attack'; break; }
+        var wp = FL.on ? floorWaypoint(pos, P.pos.x, P.pos.z, P.pos.y) : null;      // target on another floor: walk to the stairs first
+        if (!wp && d <= T.range * 0.95) { e.state = 'attack'; break; }
+        if (wp) { var wd2 = Math.max(0.001, Math.hypot(wp[0] - pos.x, wp[1] - pos.z)), k2 = T.speed * sm * dt / wd2; pos.x += (wp[0] - pos.x) * k2; pos.z += (wp[1] - pos.z) * k2; spd = T.speed * sm; faceTo(c, wp[0], wp[1], dt, 10); break; }
         var kk = T.speed * sm * dt / Math.max(d, 0.001); pos.x += dxp * kk; pos.z += dzp * kk; spd = T.speed * sm;
         faceTo(c, P.pos.x, P.pos.z, dt, 10);
         break;
@@ -159,17 +161,18 @@ function updateEnemies(dt) {
         break;
       case 'return':
         var rd = Math.hypot(e.spawn.x - pos.x, e.spawn.z - pos.z);
-        if (rd < 1) { e.state = 'idle'; e.hp = e.maxHp; c.tag.draw(1); break; }
-        var rk = T.speed * 1.6 * dt / rd; pos.x += (e.spawn.x - pos.x) * rk; pos.z += (e.spawn.z - pos.z) * rk; spd = T.speed * 1.6;
+        if (rd < 1 && Math.abs(pos.y - e.spawn.y) < 1.2) { e.state = 'idle'; e.hp = e.maxHp; c.tag.draw(1); break; }
+        var rwp = FL.on ? floorWaypoint(pos, e.spawn.x, e.spawn.z, e.spawn.y) : null, rtx = rwp ? rwp[0] : e.spawn.x, rtz = rwp ? rwp[1] : e.spawn.z, rrd = Math.max(0.001, Math.hypot(rtx - pos.x, rtz - pos.z)), rk = T.speed * 1.6 * dt / rrd; pos.x += (rtx - pos.x) * rk; pos.z += (rtz - pos.z) * rk; spd = T.speed * 1.6;
         faceTo(c, e.spawn.x, e.spawn.z, dt, 10);
         e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.1 * dt);
         break;
     }
 
+    if (FL.on) floorUpdate(pos, dt);      // height follows floors/stairs/blocks even when the mob is out of view
     if (T.skills && !stunned && (e.state === 'chase' || e.state === 'attack')) bossSkills(e, dt, d);
     if (c.anim && c.anim.type === 'attack' && !e.hitDone && c.anim.t >= c.anim.dur * 0.48) {
       e.hitDone = true;
-      if (!P.dead && !stunned && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) <= T.range + 0.7) {
+      if (!P.dead && !stunned && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) <= T.range + 0.7 && Math.abs(P.pos.y - pos.y) < 2.5) {
         if (T.throwKind) throwFx(T.throwKind, pos, function () { if (!P.dead && e.state !== 'dead') damagePlayer(e); });   // ranged: card / camera flies to you
         else damagePlayer(e);
       }
@@ -197,7 +200,7 @@ function updateBots(dt) {
     var c = b.c, pos = b.pos, spd = 0; b.wait -= dt;
     var dx = b.tx - pos.x, dz = b.tz - pos.z, d = Math.hypot(dx, dz);
     if (d > 0.4 && b.wait <= 0) { var k = 2.4 * dt / d; pos.x += dx * k; pos.z += dz * k; spd = 2.4; faceTo(c, b.tx, b.tz, dt, 8); }
-    else if (d <= 0.4 && b.wait <= 0) { var a = Math.random() * TAU, r = rand(4, (curMap ? curMap.safeR : 16) - 3); b.tx = Math.cos(a) * r; b.tz = Math.sin(a) * r; b.wait = rand(2, 7); }
+    else if (d <= 0.4 && b.wait <= 0) { var a = Math.random() * TAU, r = rand(4, (curMap ? curMap.safeR : 16) - 3); b.tx = SAFE_C[0] + Math.cos(a) * r; b.tz = SAFE_C[1] + Math.sin(a) * r; b.wait = rand(2, 7); }
     resolveObstacles(pos, 0.4);
     var dd = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z);
     c.g.visible = dd < 70; c.tag.spr.visible = dd < 28;
@@ -251,7 +254,7 @@ function bossAlert(sub) {
   var el = $('boss-alert'); if (!el) return; $('ba-sub').textContent = sub; el.className = 'show'; clearTimeout(wbAlertT);
   wbAlertT = setTimeout(function () { el.className = ''; }, 7000);
 }
-function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.boss && !m.bossR && !m.prison; }); }
+function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.boss && !m.bossR && !m.prison && !m.starter; }); }
 function wbSpawn(m) {
   var e = makeEnemy('darksword', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;
   log('Dark Swordman lurks somewhere in ' + m.name + '! (HP 15,000,000 - Loot: 10-15 Godzilla Fragments)', '#ff5a5a');
@@ -259,20 +262,32 @@ function wbSpawn(m) {
 }
 function worldBossOnMap(m) { if (WB.map === m.id && !(WB.e && WB.e.state !== 'dead')) wbSpawn(m); }
 function wbRemove() { if (WB.e) { var i = enemies.indexOf(WB.e); if (i >= 0) { disposeChar(WB.e.c); enemies.splice(i, 1); } WB.e = null; } }
+var WB_SLOTS = [13, 15, 17, 19, 22, 0, 2, 5], WB_LIFE = 1500, WB_ACC = 0, WB_LAST = '', PKF_LAST = null;   // Dark Swordman appears at these PH hours (1pm 3pm 5pm 7pm 10pm 12am 2am 5am), stays up to 25 min
+var PKF_SLOTS = [12, 15, 17, 20, 0];                                                                       // Free PK time (PH): 12pm 3pm 5pm 8pm 12am, 30 minutes each, no PK penalty
+function pkFree() { var n = phNow(); return PKF_SLOTS.some(function (h) { var d = (n.min - h * 60 + 1440) % 1440; return d < 30; }); }
+function wbSlot() {          // the Dark Swordman slot that is running right now: {key, el(sec since start)} or null
+  var n = phNow(), r = null;
+  WB_SLOTS.forEach(function (h) { var d = (n.min - h * 60 + 1440) % 1440; if (d < WB_LIFE / 60) r = { key: n.day + '-' + h + (h > n.h ? 'p' : ''), el: d * 60 + 30 }; });
+  return r;
+}
+function wbPick(key) { var ms = wbMaps(), h = 7; for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; return ms.length ? ms[h % ms.length] : null; }
 function updateWorldBoss(dt) {
   if (WB.e && enemies.indexOf(WB.e) < 0) WB.e = null;   // map changed: the old model was cleared
-  if (!WB.map) {
-    WB.t -= dt;
-    if (WB.t <= 0) {
-      var ms = wbMaps(); if (!ms.length) { WB.t = 600; return; }
-      var m = ms[randInt(0, ms.length - 1)]; WB.map = m.id; WB.life = 1500; sfx('level');
-      log('⚠ WORLD BOSS: Dark Swordman has appeared in ' + m.name + '! Defeat him for 10-15 Godzilla Fragments.', '#ff5a5a');
-      bossAlert('Dark Swordman has appeared in ' + m.name + ' - 10-15 Godzilla Fragments!');
-      if (curMap && curMap.id === m.id) wbSpawn(m);
+  WB_ACC += dt;
+  if (WB_ACC >= 1) {
+    WB_ACC = 0; phSync();
+    var f = pkFree();
+    if (PKF_LAST !== f) { if (PKF_LAST !== null || f) log(f ? '⚔ FREE PK TIME! No PK Penalty for the next 30 minutes.' : 'Free PK time is over. PK Penalty is back.', f ? '#ff9a4a' : '#9fd8ff'); PKF_LAST = f; }
+    if (!WB.map) {
+      var sl = wbSlot();
+      if (sl && sl.key !== WB_LAST) {
+        var m = wbPick(sl.key); WB_LAST = sl.key;
+        if (m) { WB.map = m.id; WB.life = Math.max(60, WB_LIFE - sl.el); log('⚠ WORLD BOSS: Dark Swordman has appeared in ' + m.name + '! Defeat him for 10-15 Godzilla Fragments.', '#ff5a5a'); if (curMap && curMap.id === m.id) wbSpawn(m); }
+      }
     }
-    return;
   }
+  if (!WB.map) return;
   WB.life -= dt;
-  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > 3.3) { wbRemove(); WB.map = null; WB.t = rand(900, 1500); log('Dark Swordman is gone... he will return someday.', '#ffb74d'); return; }
-  if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; WB.t = rand(900, 1500); log('Dark Swordman vanished into the shadows.', '#ffb74d'); }
+  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > 3.3) { wbRemove(); WB.map = null; log('Dark Swordman is gone... he returns at the next scheduled time.', '#ffb74d'); return; }
+  if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; log('Dark Swordman vanished into the shadows.', '#ffb74d'); }
 }

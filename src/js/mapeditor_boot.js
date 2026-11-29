@@ -2,6 +2,7 @@
 (function () {
   var st = document.createElement('style'); st.textContent = '#boot,#name-screen,#welcome,#auth-screen{display:none!important}'; document.head.appendChild(st);
   var tries = 0;
+  try { noSave = true; saveGame = function () {}; cloudPush = function () {}; } catch (e) {}      // the editor never touches your real game save
   (function go() {
     if (typeof openMapEditor === 'function' && typeof curMap !== 'undefined' && curMap && typeof P !== 'undefined') {
       try { P.named = true; } catch (e) {}

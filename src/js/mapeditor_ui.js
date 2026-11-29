@@ -1,10 +1,12 @@
 /* mapeditor_ui.js - Map Editor (only in three_bundle_map_editor.html): import map_XX.js, view layout, edit, resize, Save = copy-paste code */
 /* ======================= editor UI ======================= */
-var ME = { files: [], on: false, id: null, tool: 'pan', cx: 0, cz: 0, zoom: 2, base: null, size: 0, mob: null, wallA: null, drag: null, pts: {}, pinch: 0, msg: '', root: null };
+var ME = { floorH: 8, level: 0, layer: 0, stack: 1, btype: 2, hollow: false, files: [], on: false, id: null, tool: 'pan', cx: 0, cz: 0, zoom: 2, base: null, size: 0, mob: null, wallA: null, drag: null, pts: {}, pinch: 0, msg: '', root: null };
 var ME_KIND = { tree: [0.55, '#2f9f45'], rock: [0.85, '#9aa0aa'], pillar: [0.9, '#d8d2b8'], crate: [0.9, '#b87a40'], bush: [0.5, '#4fc060'],
   cactus: [0.5, '#3c9a4a'], stump: [0.5, '#7a5230'], mushroom: [0.5, '#d94a4a'], barrel: [0.55, '#8a5a2e'], lamp: [0.35, '#ffd36a'], crystal: [0.7, '#6ad8ff'], tomb: [0.6, '#8a8f98'],
-  statue: [0.8, '#b0aa9a'], well: [1.1, '#8a8478'], tent: [1.6, '#d8c090'], torch: [0.3, '#ff8a3a'], hay: [0.9, '#d8b84a'], flower: [0.35, '#ff7ab8'] };
-var ME_ICON = { tree: '🌲', rock: '🪨', pillar: '🏛', crate: '📦', bush: '🌿', cactus: '🌵', stump: '🪵', mushroom: '🍄', barrel: '🛢', lamp: '💡', crystal: '💎', tomb: '🪦', statue: '🗿', well: '⛲', tent: '⛺', torch: '🔥', hay: '🌾', flower: '🌸', wall: '🧱', mob: '👾', portal: '🌀' };
+  statue: [0.8, '#b0aa9a'], well: [1.1, '#8a8478'], tent: [1.6, '#d8c090'], torch: [0.3, '#ff8a3a'], hay: [0.9, '#d8b84a'], flower: [0.35, '#ff7ab8'], cube: [1.5, '#9aa0aa'], bonfire: [1.1, '#ff8a2a'], crystalfloat: [1.2, '#6ad8ff'], fireflies: [1.5, '#f4ff6a'], butterflies: [1.5, '#ff7ab8'], swaytree: [0.8, '#3aa050'], flag: [1, '#c0392b'], magicring: [1.5, '#9a6aff'], smoke: [1, '#b8b8c0'], lavapool: [1.6, '#ff5a1a'], pond: [1.8, '#3a98d8'], lanterns: [1.2, '#ff9a3a'], snowfall: [1.5, '#ffffff'], sparkles: [1.2, '#ffd23a'], gear: [1, '#8a8f98'], wisp: [1.2, '#9ad8ff'], flowerbed: [1.3, '#ff7ab8'], floatrock: [1.3, '#7a7468'], tesla: [1, '#9ad8ff'], runecircle: [1.7, '#b08aff'], bats: [1.5, '#3a3a4a'], beacon: [1, '#9ae8ff'], spinmill: [2.5, '#d8c8a8'], waterfall: [2.2, '#cfeeff'], jetfountain: [2, '#4aa8e8'], cloudpuff: [1.5, '#ffffff'], balloon: [1, '#ff5a5a'],  house: [3, '#d8c8a8'], hut: [1.6, '#c8a850'], tower: [2, '#8a8f98'], castlewall: [2.5, '#9a9488'], wall2: [2, '#8a8f98'], ruins: [3, '#8a8478'], gate: [3, '#9a9488'], temple: [4, '#d8d2b8'], pyramid: [4, '#d8b86a'], obelisk: [1.2, '#2a2f3a'], windmill: [2.5, '#d8c8a8'], fountain: [2.2, '#4aa8e8'], fence: [2, '#8a6a3e'], bridge: [3, '#9a7040'], stall: [1.6, '#c0392b'], wagon: [1.6, '#8a5a2e'], signpost: [1, '#b88a50'], throne: [1.3, '#7a1f1f'], campfire: [1, '#ff8a2a'], palm: [0.6, '#3c9a4a'], pine: [0.6, '#226a3e'], deadtree: [0.6, '#4a3a30'], snowman: [1, '#f4f8ff'], igloo: [2.5, '#e8f2ff'], giftbox: [1.1, '#c0392b'], candycane: [0.8, '#e02a3a'], goldpile: [1.1, '#ffc82a'], bones: [0.9, '#e8e2d0'], lavarock: [1.2, '#ff5a1a'], anvil: [0.9, '#3a3d44'], ruinpillar: [1.3, '#b8b29a'], cross: [0.9, '#a8a8b0'], haybale: [1, '#d8b84a'], statue2: [1.2, '#b0aa9a'],  cylinder: [1.5, '#9aa0aa'], stairs: [1.5, '#c9b99a'], rstairs: [1.5, '#a9c9d8'] };
+function meLv(a) { return a || 0; }
+function meDim(y) { return Math.abs(meLv(y) - ME.level) < 0.05 ? 1 : 0.28; }
+var ME_ICON = { bonfire: '🔥', crystalfloat: '💎', fireflies: '✨', butterflies: '🦋', swaytree: '🌳', flag: '🚩', magicring: '🔮', smoke: '💨', lavapool: '🌋', pond: '💧', lanterns: '🏮', snowfall: '❄', sparkles: '🎇', gear: '⚙', wisp: '👻', flowerbed: '🌷', floatrock: '🪨', tesla: '⚡', runecircle: '🔯', bats: '🦇', beacon: '🔦', spinmill: '🌬', waterfall: '🌊', jetfountain: '⛲', cloudpuff: '☁', balloon: '🎈', house: '🏠', hut: '🛖', tower: '🗼', castlewall: '🏰', wall2: '🧱', ruins: '🏚', gate: '⛩', temple: '🏛', pyramid: '🔺', obelisk: '🗿', windmill: '🌬', fountain: '⛲', fence: '🚧', bridge: '🌉', stall: '🏪', wagon: '🛒', signpost: '🪧', throne: '👑', campfire: '🏕', palm: '🌴', pine: '🌲', deadtree: '🥀', snowman: '⛄', igloo: '🧊', giftbox: '🎁', candycane: '🍭', goldpile: '💰', bones: '💀', lavarock: '🌋', anvil: '⚒', ruinpillar: '🏺', cross: '✝', haybale: '🌾', statue2: '🗽', rstairs: '🪜', cylinder: '🥫', tree: '🌲', rock: '🪨', pillar: '🏛', crate: '📦', bush: '🌿', cactus: '🌵', stump: '🪵', mushroom: '🍄', barrel: '🛢', lamp: '💡', crystal: '💎', tomb: '🪦', statue: '🗿', well: '⛲', tent: '⛺', torch: '🔥', hay: '🌾', flower: '🌸', btree: '🌳', iwall: '👻', fheight: '📏', pick: '🎯', bplace: '🧱', bfill: '🏗', bbreak: '⛏', stairs2: '🪜', stairs3: '🪜', floor: '🟫', cube: '🧊', stairs: '🪜', wall: '🧱', mob: '👾', portal: '🌀' };
 var ME_UNDO = [];
 function meUndoPush() { try { ME_UNDO.push(JSON.stringify(MAP_EDITS)); if (ME_UNDO.length > 80) ME_UNDO.shift(); } catch (e) {} }
 function meUndo() {
@@ -55,7 +57,7 @@ function meUnlockAll() { var had0 = meEdit(false) && meEdit(false).nb; if (!had0
 function meReload(id, keepView) {
   ME.id = id; var m = mapById(id); mapEditBegin(m);
   try { loadMap(id, true); } catch (e) { ME.msg = 'Map error: ' + e.message; }
-  meSnap(); if (!keepView) { ME.msg = ''; ME.cx = 0; ME.cz = 0; ME.zoom = Math.max(0.4, Math.min(4, (Math.min(ME.cv.width, ME.cv.height) / 2) / (m.R + 15))); }
+  meSnap(); if (!keepView) { ME.msg = ''; ME.cx = 0; ME.cz = 0; ME.zoom = Math.max(0.1, Math.min(4, (Math.min(ME.cv.width, ME.cv.height) / 2) / (m.R + 15))); }
   meUI(); meDraw();
 }
 function meColor(key) { var keys = Object.keys(ENEMY_TYPES), i = Math.max(0, keys.indexOf(key)); return 'hsl(' + ((i * 47) % 360) + ',85%,60%)'; }
@@ -70,48 +72,152 @@ function meDraw() {
   for (var gx = Math.floor(a[0] / step) * step; gx < z0[0]; gx += step) { pt = meS(gx, 0); g.beginPath(); g.moveTo(pt[0], 0); g.lineTo(pt[0], cv.height); g.stroke(); }
   for (var gz = Math.floor(a[1] / step) * step; gz < z0[1]; gz += step) { pt = meS(0, gz); g.beginPath(); g.moveTo(0, pt[1]); g.lineTo(cv.width, pt[1]); g.stroke(); }
   pt = meS(0, 0); g.fillStyle = '#1b2236'; g.beginPath(); g.arc(pt[0], pt[1], R * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = '#5aa0ff'; g.lineWidth = 2; g.stroke();
-  g.fillStyle = 'rgba(80,220,120,.15)'; g.beginPath(); g.arc(pt[0], pt[1], SR * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = '#46d878'; g.lineWidth = 1.5; g.stroke();
+  var sc = (ed && ed.safeC) || [0, 0], sp = meS(sc[0], sc[1]);
+  g.fillStyle = 'rgba(80,220,120,.15)'; g.beginPath(); g.arc(sp[0], sp[1], SR * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = '#46d878'; g.lineWidth = 1.5; g.stroke();
+  if (SR > 0) { g.strokeStyle = '#46d878'; g.lineWidth = 2; g.beginPath(); g.moveTo(sp[0] - 9, sp[1]); g.lineTo(sp[0] + 9, sp[1]); g.moveTo(sp[0], sp[1] - 9); g.lineTo(sp[0], sp[1] + 9); g.stroke(); g.fillStyle = '#9fffb8'; g.font = '10px sans-serif'; g.fillText('safe zone', sp[0] + 11, sp[1] - 4); }
   function dot(x, z, r, col, ring) { var p = meS(x, z); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], Math.max(1.5, r * ME.zoom), 0, 6.2832); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } }
   b.obs.forEach(function (o) { if (o.tag === 'ed' || (o.tag === 'bd' && ed && ed.nb)) return; if ((o.tag === 'sc' || o.tag === 'rk') && b.frozenDecor) return; dot(o.x, o.z, o.r, o.tag ? '#5f7a66' : '#7d8493'); });
-  if (ed && ed.decor) ed.decor.forEach(function (d) { dot(d[1], d[2], d[3], (ME_KIND[d[0]] || [0, '#ccc'])[1], '#ffffff55'); });
-  if (ed && ed.walls) ed.walls.forEach(function (w) { var p1 = meS(w[0], w[1]), p2 = meS(w[2], w[3]); g.strokeStyle = '#d0c8b0'; g.lineWidth = Math.max(2, 1.2 * ME.zoom); g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.fillStyle = '#ffd54f'; [p1, p2].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); });
+  var bs = (ed && ed.bs) || (ed && ed.blocks && ed.blocks.length ? 2 : 1);
+  if (/^b(place|fill|break|tree)$/.test(ME.tool) && ME.zoom * bs >= 8) { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; for (var bx = Math.floor(a[0] / bs) * bs; bx < z0[0]; bx += bs) { pt = meS(bx, 0); g.beginPath(); g.moveTo(pt[0], 0); g.lineTo(pt[0], cv.height); g.stroke(); } for (var bz = Math.floor(a[1] / bs) * bs; bz < z0[1]; bz += bs) { pt = meS(0, bz); g.beginPath(); g.moveTo(0, pt[1]); g.lineTo(cv.width, pt[1]); g.stroke(); } }
+  if (ed && ed.blocks && ed.blocks.length) {
+    var tp = {}, cs = bs * ME.zoom; ed.blocks.forEach(function (k) { var kk = k[0] + ',' + k[1], o = tp[kk]; if (!o || k[2] > o[2]) tp[kk] = k; });
+    Object.keys(tp).forEach(function (kk) { var k = tp[kk], p = meS(k[0] * bs, k[1] * bs); if (p[0] < -cs || p[1] < -cs || p[0] > cv.width || p[1] > cv.height) return;
+      g.fillStyle = '#' + ('000000' + (BL_TYPES[k[3]] || BL_TYPES[2])[1].toString(16)).slice(-6); g.fillRect(p[0], p[1], cs + 0.6, cs + 0.6);
+      g.fillStyle = 'rgba(255,255,255,' + Math.min(0.5, k[2] * 0.07) + ')'; g.fillRect(p[0], p[1], cs + 0.6, cs + 0.6);
+      if (cs >= 16) { g.fillStyle = '#000'; g.font = '10px sans-serif'; g.fillText(String(k[2] + 1), p[0] + 3, p[1] + 11); } });
+  }
+  if (ed && ed.floors) ed.floors.forEach(function (f) { var p1 = meS(Math.min(f[0], f[2]), Math.min(f[1], f[3])), p2 = meS(Math.max(f[0], f[2]), Math.max(f[1], f[3])); g.globalAlpha = meDim(f[4]) * 0.9; g.fillStyle = 'rgba(150,120,80,.45)'; g.fillRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.strokeStyle = '#d9b36a'; g.lineWidth = 2; g.strokeRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.fillStyle = '#ffe9a8'; g.font = '11px sans-serif'; g.fillText('floor y=' + f[4], p1[0] + 4, p1[1] + 13); g.globalAlpha = 1; [[f[0], f[1]], [f[2], f[3]], [f[0], f[3]], [f[2], f[1]]].forEach(function (c) { var q = meS(c[0], c[1]); g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); });
+  if (ed && ed.decor) ed.decor.forEach(function (d) {
+    g.globalAlpha = meDim(d[5]);
+    if (d[0] === 'cube' || d[0] === 'stairs' || d[0] === 'rstairs') {
+      var p = meS(d[1], d[2]), a = d[4] || 0, sx = d[3] * ME.zoom, st = d[0] !== 'cube', hw = sx, hl = st ? ((d[7] || 3 * d[3]) / 2) * ME.zoom : sx; g.save(); g.translate(p[0], p[1]); g.rotate(-a); g.fillStyle = ME_KIND[d[0]][1]; g.fillRect(-hl, -hw, 2 * hl, 2 * hw); g.strokeStyle = '#ffffff88'; g.lineWidth = 1.5; g.strokeRect(-hl, -hw, 2 * hl, 2 * hw);
+      if (st) { var nst = Math.max(6, Math.round((d[6] || 2.4 * d[3]) / 0.6)); g.strokeStyle = '#7a6a4a'; g.lineWidth = 1; for (var q = 1; q < nst; q++) { g.beginPath(); g.moveTo(-hl + q * 2 * hl / nst, -hw); g.lineTo(-hl + q * 2 * hl / nst, hw); g.stroke(); } g.fillStyle = '#5a4a2a'; g.beginPath(); g.moveTo(hl * 0.9, 0); g.lineTo(hl * 0.9 - Math.max(8, hw * 0.6), -Math.max(5, hw * 0.35)); g.lineTo(hl * 0.9 - Math.max(8, hw * 0.6), Math.max(5, hw * 0.35)); g.fill(); g.fillStyle = '#ffe9a8'; g.font = '10px sans-serif'; g.fillText('up y+' + (d[6] || +(2.4 * d[3]).toFixed(1)), -hl + 3, 11); }
+      g.restore();
+    } else dot(d[1], d[2], d[3], (ME_KIND[d[0]] || [0, '#ccc'])[1], '#ffffff55'); g.globalAlpha = 1; });
+  if (ed && ed.walls) ed.walls.forEach(function (w) { g.globalAlpha = meDim(w[4]); var p1 = meS(w[0], w[1]), p2 = meS(w[2], w[3]); g.strokeStyle = w[5] ? '#b28cff' : '#d0c8b0'; if (w[5]) g.setLineDash([8, 6]); g.lineWidth = Math.max(2, 1.2 * ME.zoom); g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.setLineDash([]); g.fillStyle = '#ffd54f'; [p1, p2].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); g.globalAlpha = 1; });
   if (ME.wallA) dot(ME.wallA[0], ME.wallA[1], 0.8, '#ffffff');
-  var mobs = (ed && ed.spawns) ? ed.spawns.map(function (s) { return { key: s[0], x: s[1], z: s[2], boss: !!(ENEMY_TYPES[s[0]] && ENEMY_TYPES[s[0]].boss), ed: 1 }; }) : b.mobs;
+  var mobs = (ed && ed.spawns) ? ed.spawns.map(function (s) { return { key: s[0], x: s[1], z: s[2], y: s[3], boss: !!(ENEMY_TYPES[s[0]] && ENEMY_TYPES[s[0]].boss), ed: 1 }; }) : b.mobs;
   mobs.forEach(function (s) { dot(s.x, s.z, s.boss ? 3 : 1.6, meColor(s.key), s.boss ? '#fff' : (s.ed ? '#000' : null)); });
-  b.npcs.forEach(function (n) { var p = meS(n.x, n.z); g.fillStyle = '#4fb4ff'; g.fillRect(p[0] - 3, p[1] - 3, 6, 6); });
+  b.npcs.forEach(function (n) { var p = meS(n.x, n.z); g.fillStyle = '#4fb4ff'; g.fillRect(p[0] - 4, p[1] - 4, 8, 8); if (ME.zoom >= 1.2) { g.fillStyle = '#bfe3ff'; g.font = '10px sans-serif'; g.fillText(n.name, p[0] + 6, p[1] + 3); } });
   var pp = (ed && ed.portal) || b.portal, p3 = meS(pp[0], pp[1]); g.fillStyle = '#c070ff'; g.beginPath(); g.moveTo(p3[0], p3[1] - 9); g.lineTo(p3[0] + 7, p3[1]); g.lineTo(p3[0], p3[1] + 9); g.lineTo(p3[0] - 7, p3[1]); g.closePath(); g.fill();
   var c = meS(ME.pt ? ME.pt[0] : 0, ME.pt ? ME.pt[1] : 0);
-  if (ME.info) ME.info.textContent = (ME.msg ? ME.msg + '   ' : '') + 'R ' + R + '  safe ' + SR + '  props ' + (ed && ed.decor ? ed.decor.length : b.obs.filter(function (o) { return o.tag === 'sc' || o.tag === 'rk'; }).length) + '  walls ' + ((ed && ed.walls) ? ed.walls.length : 0) + '  mobs ' + mobs.length + '  npcs ' + b.npcs.length + '   ' + (ME.pt ? 'x ' + ME.pt[0].toFixed(1) + ' z ' + ME.pt[1].toFixed(1) : '');
+  if (ME.info) ME.info.textContent = (ME.msg ? ME.msg + '   ' : '') + 'R ' + R + '  safe ' + SR + '  props ' + (ed && ed.decor ? ed.decor.length : b.obs.filter(function (o) { return o.tag === 'sc' || o.tag === 'rk'; }).length) + '  walls ' + ((ed && ed.walls) ? ed.walls.length : 0) + '  floors ' + ((ed && ed.floors) ? ed.floors.length : 0) + '  height ' + ME.level + '  mobs ' + mobs.length + '  npcs ' + b.npcs.length + '   ' + (ME.pt ? 'x ' + ME.pt[0].toFixed(1) + ' z ' + ME.pt[1].toFixed(1) : '');
 }
 function meNearest(x, z) {
   var ed = meEdit(false), best = null, tol = 16 / ME.zoom + 0.8;
   function consider(kind, idx, d) { if (d < tol && (!best || d < best.d)) best = { kind: kind, idx: idx, d: d }; }
   if (ed) {
     (ed.decor || []).forEach(function (o, i) { consider('decor', i, Math.max(0, Math.hypot(o[1] - x, o[2] - z) - o[3])); });
+    (ed.floors || []).forEach(function (f, i) {
+      var cs = [[f[0], f[1], 0, 1], [f[2], f[3], 2, 3], [f[0], f[3], 0, 3], [f[2], f[1], 2, 1]], hit = false;
+      cs.forEach(function (c) { var d = Math.hypot(c[0] - x, c[1] - z); if (d < tol && (!best || d - 0.6 < best.d)) { best = { kind: 'floor', idx: i, d: d - 0.6, cx: c[2], cz: c[3] }; hit = true; } });
+      if (!hit && x >= Math.min(f[0], f[2]) && x <= Math.max(f[0], f[2]) && z >= Math.min(f[1], f[3]) && z <= Math.max(f[1], f[3])) consider('floor', i, tol * 0.95);
+    });
     (ed.spawns || []).forEach(function (o, i) { consider('spawn', i, Math.hypot(o[1] - x, o[2] - z)); });
     (ed.walls || []).forEach(function (w, i) { var dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / L2)); var d0 = Math.hypot(w[0] - x, w[1] - z), d1 = Math.hypot(w[2] - x, w[3] - z);
       if (Math.min(d0, d1) < tol) { var bb = { kind: 'wall', idx: i, d: Math.min(d0, d1) - 0.5, end: d0 <= d1 ? 0 : 1 }; if (!best || bb.d < best.d) best = bb; } else consider('wall', i, Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z)); });
   }
   return best;
 }
-function meTap(x, z) {
-  var t = ME.tool, ed;
-  if (t === 'pan') return;
-  if (ME_KIND[t]) { meUndoPush(); meFreezeDecor(); ed = meEdit(true); ed.decor.push([t, +x.toFixed(1), +z.toFixed(1), +(ME.size || ME_KIND[t][0]).toFixed(2)]); }
-  else if (t === 'wall') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the wall end point.'; } else { meUndoPush(); ed = meEdit(true); ed.walls = ed.walls || []; ed.walls.push([+ME.wallA[0].toFixed(1), +ME.wallA[1].toFixed(1), +x.toFixed(1), +z.toFixed(1)]); ME.wallA = null; ME.msg = ''; } }
-  else if (t === 'mob') { if (!ME.mob) { ME.msg = 'Pick a mob type first.'; } else { meUndoPush(); meFreezeMobs(); ed = meEdit(true); ed.spawns.push([ME.mob, +x.toFixed(1), +z.toFixed(1)]); } }
-  else if (t === 'portal') { meUndoPush(); ed = meEdit(true); ed.portal = [+x.toFixed(1), +z.toFixed(1)]; }
-  else if (t === 'erase') {
-    meUndoPush(); meUnlockAll(); var h = meNearest(x, z); ed = meEdit(true);
-    if (h) { (h.kind === 'decor' ? ed.decor : h.kind === 'spawn' ? ed.spawns : ed.walls).splice(h.idx, 1); } else ME.msg = 'Nothing editable here.';
+function meBCols(ed) { var c = {}; (ed.blocks || []).forEach(function (k) { var key = k[0] + ',' + k[1]; (c[key] = c[key] || []).push(k[2]); }); return c; }
+function meBlockTap(x, z) {
+  var t = ME.tool, ed0 = meEdit(false), bs = (ed0 && ed0.bs) || (ed0 && ed0.blocks && ed0.blocks.length ? 2 : 1), i = Math.floor(x / bs), j = Math.floor(z / bs), n;
+  if (t === 'bfill') { if (!ME.wallA) { ME.wallA = [i, j]; ME.msg = 'Tap the opposite corner to fill.'; meDraw(); return; } }
+  meUndoPush(); var ed = meEdit(true); ed.blocks = ed.blocks || []; ed.bs = bs; var cols = meBCols(ed), key = i + ',' + j;
+  if (t === 'bplace') {
+    var ks = cols[key] || [], k = ME.layer; if (ks.indexOf(k) >= 0) k = Math.max.apply(null, ks) + 1;
+    for (n = 0; n < ME.stack; n++) if (ks.indexOf(k + n) < 0) ed.blocks.push([i, j, k + n, ME.btype]);
+    ME.msg = 'Placed ' + ME.stack + ' block(s) at layer ' + k + ' (tap the same cell again to stack on top).';
+  } else if (t === 'btree') {
+    var tk = cols[key] || [], base = tk.length ? Math.max.apply(null, tk) + 1 : ME.layer, ci0 = i, cj0 = j, nb = 0;
+    function put(a, b, k, ty) { var kk2 = cols[a + ',' + b] || []; if (kk2.indexOf(k) < 0) { ed.blocks.push([a, b, k, ty]); (cols[a + ',' + b] = kk2).push(k); nb++; } }
+    for (n = 0; n < 5; n++) put(ci0, cj0, base + n, 6);
+    for (var ly = 3; ly <= 6; ly++) { var rr = ly <= 4 ? 2 : (ly === 5 ? 1 : 0); for (var da = -rr; da <= rr; da++) for (var db = -rr; db <= rr; db++) { if (ly <= 4 && Math.abs(da) === 2 && Math.abs(db) === 2) continue; if (ly === 6 && (da && db)) continue; put(ci0 + da, cj0 + db, base + ly, 7); } }
+    ME.msg = 'Planted a tree (' + nb + ' blocks).';
+  } else if (t === 'bbreak') {
+    var ks2 = cols[key] || [], top = ks2.length ? Math.max.apply(null, ks2) : -1, hit = -1;
+    ed.blocks.forEach(function (b, q) { if (b[0] === i && b[1] === j && b[2] === top) hit = q; });
+    if (hit >= 0) { ed.blocks.splice(hit, 1); ME.msg = 'Broke the top block of that column.'; } else ME.msg = 'No block there.';
+  } else {
+    var a = ME.wallA, i1 = Math.min(a[0], i), i2 = Math.max(a[0], i), j1 = Math.min(a[1], j), j2 = Math.max(a[1], j), add = 0; ME.wallA = null;
+    for (var ci = i1; ci <= i2 && add < 30000; ci++) for (var cj = j1; cj <= j2 && add < 30000; cj++) {
+      if (ME.hollow && ci !== i1 && ci !== i2 && cj !== j1 && cj !== j2) continue;
+      var kk = cols[ci + ',' + cj] || [];
+      for (n = 0; n < ME.stack; n++) if (kk.indexOf(ME.layer + n) < 0) { ed.blocks.push([ci, cj, ME.layer + n, ME.btype]); add++; }
+    }
+    ME.msg = 'Filled ' + add + ' blocks' + (add >= 30000 ? ' (limit reached)' : '') + (ME.hollow ? ' (walls only)' : '') + '.';
   }
   meSaveWip(); meDraw();
 }
-function meDragStart(x, z) { if (ME.tool !== 'move') return false; meUndoPush(); meUnlockAll(); var h = meNearest(x, z); if (!h) return false; ME.drag = h; return true; }
+function meTap(x, z) {
+  var t = ME.tool, ed;
+  ME.lastTap = [x, z];
+  if (t === 'pan') return;
+  if (t === 'bplace' || t === 'bfill' || t === 'bbreak' || t === 'btree') { meBlockTap(x, z); return; }
+  if (t === 'rotate') { var hr = meNearest(x, z); if (hr && hr.kind === 'decor') { meUndoPush(); var dd = meEdit(true).decor[hr.idx]; dd[4] = +(((dd[4] || 0) + Math.PI / 2) % (2 * Math.PI)).toFixed(3); ME.msg = 'Rotated 90° (' + dd[0] + ').'; meSaveWip(); } else ME.msg = 'Tap a prop to rotate it.'; meDraw(); return; }
+  if (ME_KIND[t]) { meUndoPush(); meFreezeDecor(); ed = meEdit(true); var nd = [t, +x.toFixed(1), +z.toFixed(1), +(ME.size || ME_KIND[t][0]).toFixed(2)]; if (ME.level) { nd.push(0, ME.level); } ed.decor.push(nd); }
+  else if (t === 'wall') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the wall end point.'; } else { meUndoPush(); ed = meEdit(true); ed.walls = ed.walls || []; var nw = [+ME.wallA[0].toFixed(1), +ME.wallA[1].toFixed(1), +x.toFixed(1), +z.toFixed(1)]; if (ME.level) nw.push(ME.level); ed.walls.push(nw); ME.wallA = null; ME.msg = ''; } }
+  else if (t === 'stairs2') {      // auto stairs: tap near a floor edge - the stairs snap to that edge, reach exactly up to that floor's height and start from whatever surface is below
+    var fl = (meEdit(false) && meEdit(false).floors) || [], s = 3, bestE = null;
+    fl.forEach(function (f) {
+      var x1 = Math.min(f[0], f[2]), x2 = Math.max(f[0], f[2]), z1 = Math.min(f[1], f[3]), z2 = Math.max(f[1], f[3]);
+      var cx = Math.max(x1 + s, Math.min(x2 - s, x)), cz = Math.max(z1 + s, Math.min(z2 - s, z));
+      [[x1, cz, 0, 1, 0], [x2, cz, Math.PI, -1, 0], [cx, z1, -Math.PI / 2, 0, 1], [cx, z2, Math.PI / 2, 0, -1]].forEach(function (e) {
+        var d = Math.hypot(e[0] - x, e[1] - z); if (!bestE || d < bestE.d) bestE = { d: d, f: f, x: e[0], z: e[1], r: e[2], nx: e[3], nz: e[4] };
+      });
+    });
+    meUndoPush(); meFreezeDecor(); var ed2 = meEdit(true), nd2;
+    if (bestE && bestE.d < 40) {
+      var H = bestE.f[4], base = 0, SL = 6, SR = H;
+      for (var it = 0; it < 2; it++) {     // the surface under the low end (another floor, or the ground)
+        SR = Math.max(1, H - base); SL = Math.max(6, SR / 0.7);
+        var sx = bestE.x - bestE.nx * SL, sz = bestE.z - bestE.nz * SL; base = 0;
+        fl.forEach(function (f) { if (f !== bestE.f && f[4] < H - 0.4 && sx >= Math.min(f[0], f[2]) && sx <= Math.max(f[0], f[2]) && sz >= Math.min(f[1], f[3]) && sz <= Math.max(f[1], f[3]) && f[4] > base) base = f[4]; });
+      }
+      SR = Math.max(1, H - base); SL = Math.max(6, SR / 0.7);
+      nd2 = ['rstairs', +(bestE.x - bestE.nx * SL / 2).toFixed(1), +(bestE.z - bestE.nz * SL / 2).toFixed(1), s, +(bestE.r < 0 ? bestE.r + 2 * Math.PI : bestE.r).toFixed(3), +base.toFixed(2), +SR.toFixed(2), +SL.toFixed(1)];
+      ME.msg = 'Stairs placed against the floor at y=' + H + ' (rise ' + nd2[6] + ', ' + nd2[7] + ' long, starts at y=' + nd2[5] + ').';
+    } else { nd2 = ['rstairs', +x.toFixed(1), +z.toFixed(1), s, 0, ME.level || 0, 6, 9]; ME.msg = 'No floor nearby - placed a loose stairs (rise 6). Add a floor first, then tap near its edge.'; }
+    ed2.decor.push(nd2);
+  }
+  else if (t === 'fheight' || t === 'pick') {
+    var fl2 = (meEdit(false) && meEdit(false).floors) || [], hit2 = -1, hh = -1;
+    fl2.forEach(function (f, q) { if (x >= Math.min(f[0], f[2]) && x <= Math.max(f[0], f[2]) && z >= Math.min(f[1], f[3]) && z <= Math.max(f[1], f[3]) && f[4] > hh) { hh = f[4]; hit2 = q; } });
+    if (t === 'pick') { ME.level = hit2 >= 0 ? hh : 0; if (ME.hi) ME.hi.value = ME.level; ME.msg = hit2 >= 0 ? 'Height set to ' + hh + ' (that floor). New objects stand on it.' : 'Height set to 0 (ground).'; }
+    else if (hit2 < 0) ME.msg = 'Tap inside a floor to change its height.';
+    else { meUndoPush(); meEdit(true).floors[hit2][4] = ME.floorH; ME.msg = 'Floor height set to ' + ME.floorH + '. (Stairs already placed keep their old rise - delete and re-place them.)'; }
+  }
+  else if (t === 'iwall') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the invisible wall end point.'; } else { meUndoPush(); ed = meEdit(true); ed.walls = ed.walls || []; ed.walls.push([+ME.wallA[0].toFixed(1), +ME.wallA[1].toFixed(1), +x.toFixed(1), +z.toFixed(1), ME.level || 0, 1]); ME.wallA = null; ME.msg = 'Invisible wall added (blocks movement, not visible).'; } }
+  else if (t === 'floor') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the opposite corner of the floor.'; } else { meUndoPush(); ed = meEdit(true); ed.floors = ed.floors || []; var fh = ME.floorH; ed.floors.push([+Math.min(ME.wallA[0], x).toFixed(1), +Math.min(ME.wallA[1], z).toFixed(1), +Math.max(ME.wallA[0], x).toFixed(1), +Math.max(ME.wallA[1], z).toFixed(1), fh]); ME.wallA = null; ME.msg = 'Floor added at height ' + fh + '. Use Pick height on it to build on top.'; } }
+  else if (t === 'mob') { if (!ME.mob) { ME.msg = 'Pick a mob type first.'; } else { meUndoPush(); meFreezeMobs(); ed = meEdit(true); var ns = [ME.mob, +x.toFixed(1), +z.toFixed(1)]; if (ME.level) ns.push(ME.level); ed.spawns.push(ns); } }
+  else if (t === 'portal') { meUndoPush(); ed = meEdit(true); ed.portal = [+x.toFixed(1), +z.toFixed(1)]; }
+  else if (t === 'erase') {
+    meUndoPush(); meUnlockAll(); var h = meNearest(x, z); ed = meEdit(true);
+    if (h) { (h.kind === 'decor' ? ed.decor : h.kind === 'spawn' ? ed.spawns : h.kind === 'floor' ? ed.floors : ed.walls).splice(h.idx, 1); } else ME.msg = 'Nothing editable here.';
+  }
+  meSaveWip(); meDraw();
+}
+function meNearestMisc(x, z) {      // portal, safe-zone centre and NPCs (they exist in every map, so they need no unlocking)
+  var ed = meEdit(false), tol = 18 / ME.zoom + 0.8, best = null;
+  function c(kind, name, d) { if (d < tol && (!best || d < best.d)) best = { kind: kind, name: name, d: d }; }
+  var pp = (ed && ed.portal) || ME.base.portal; c('portal', null, Math.hypot(pp[0] - x, pp[1] - z) - 1);
+  var sc = (ed && ed.safeC) || [0, 0], SR = (ed && ed.safeR != null) ? ed.safeR : ME.base.safeR; if (SR > 0) c('safe', null, Math.hypot(sc[0] - x, sc[1] - z) - 1);
+  ME.base.npcs.forEach(function (n) { c('npc', n.name, Math.hypot(n.x - x, n.z - z) - 0.5); });
+  return best;
+}
+function meDragStart(x, z) { if (ME.tool !== 'move') return false; var hm = meNearestMisc(x, z); if (hm) { meUndoPush(); meEdit(true); ME.drag = hm; return true; } meUndoPush(); meUnlockAll(); var h = meNearest(x, z); if (!h) return false; ME.drag = h; return true; }
 function meDragMove(x, z) {
   var h = ME.drag, ed = meEdit(false); if (!h || !ed) return;
-  if (h.kind === 'decor') { ed.decor[h.idx][1] = +x.toFixed(1); ed.decor[h.idx][2] = +z.toFixed(1); }
+  if (h.kind === 'portal') { ed.portal = [+x.toFixed(1), +z.toFixed(1)]; h.moved = 1; }
+  else if (h.kind === 'safe') { ed.safeC = [+x.toFixed(1), +z.toFixed(1)]; h.moved = 1; }
+  else if (h.kind === 'npc') { ed.npcs = ed.npcs || {}; ed.npcs[h.name] = [+x.toFixed(1), +z.toFixed(1)]; ME.base.npcs.forEach(function (n) { if (n.name === h.name) { n.x = x; n.z = z; } }); h.moved = 1; }
+  else if (h.kind === 'decor') { ed.decor[h.idx][1] = +x.toFixed(1); ed.decor[h.idx][2] = +z.toFixed(1); }
   else if (h.kind === 'spawn') { ed.spawns[h.idx][1] = +x.toFixed(1); ed.spawns[h.idx][2] = +z.toFixed(1); }
+  else if (h.kind === 'floor') {
+    var f = ed.floors[h.idx];
+    if (h.cx != null) { f[h.cx] = +x.toFixed(1); f[h.cz] = +z.toFixed(1); }
+    else { if (h.lx == null) { h.lx = x; h.lz = z; } var ddx = +(x - h.lx).toFixed(1), ddz = +(z - h.lz).toFixed(1); f[0] += ddx; f[2] += ddx; f[1] += ddz; f[3] += ddz; f[0] = +f[0].toFixed(1); f[2] = +f[2].toFixed(1); f[1] = +f[1].toFixed(1); f[3] = +f[3].toFixed(1); h.lx += ddx; h.lz += ddz; }
+  }
   else if (h.end != null) { var we = ed.walls[h.idx]; we[h.end * 2] = +x.toFixed(1); we[h.end * 2 + 1] = +z.toFixed(1); }
   else { var w = ed.walls[h.idx], dx = w[2] - w[0], dz = w[3] - w[1], mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2; w[0] = +(x - dx / 2).toFixed(1); w[1] = +(z - dz / 2).toFixed(1); w[2] = +(x + dx / 2).toFixed(1); w[3] = +(z + dz / 2).toFixed(1); }
   meDraw();
@@ -124,7 +230,10 @@ function meResize(R, SR, scaleObjs) {
     ed.decor.forEach(function (d) { d[1] = +(d[1] * k).toFixed(1); d[2] = +(d[2] * k).toFixed(1); });
     ed.spawns.forEach(function (d) { d[1] = +(d[1] * k).toFixed(1); d[2] = +(d[2] * k).toFixed(1); });
     (ed.walls || []).forEach(function (w) { for (var i = 0; i < 4; i++) w[i] = +(w[i] * k).toFixed(1); });
+    (ed.floors || []).forEach(function (w) { for (var i = 0; i < 4; i++) w[i] = +(w[i] * k).toFixed(1); });
     if (ed.portal) ed.portal = [+(ed.portal[0] * k).toFixed(1), +(ed.portal[1] * k).toFixed(1)];
+    if (ed.safeC) ed.safeC = [+(ed.safeC[0] * k).toFixed(1), +(ed.safeC[1] * k).toFixed(1)];
+    if (ed.npcs) for (var nn in ed.npcs) ed.npcs[nn] = [+(ed.npcs[nn][0] * k).toFixed(1), +(ed.npcs[nn][1] * k).toFixed(1)];
   }
   ed.R = R; ed.safeR = SR; meSaveWip(); meReload(ME.id, true); ME.msg = 'Resized to R ' + R + (scaleObjs ? ' (objects scaled x' + k.toFixed(2) + ')' : '') + '.'; meDraw();
 }
@@ -185,7 +294,8 @@ function meUI() {
     keys.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = ENEMY_TYPES[k].name + ' Lv' + ENEMY_TYPES[k].lvl; o.style.color = meColor(k); ms.appendChild(o); }); ms.value = cv && ENEMY_TYPES[cv] ? cv : keys[0]; ME.mob = ms.value; }
   var ed = meEdit(false), m = mapById(ME.id); if (ME.rIn) { ME.rIn.value = (ed && ed.R) || m.R; ME.sIn.value = (ed && ed.safeR != null) ? ed.safeR : m.safeR; }
   Array.prototype.forEach.call(ME.root.querySelectorAll('[data-tool]'), function (b) { b.style.outline = b.dataset.tool === ME.tool ? '2px solid #ffd54f' : 'none'; });
-  if (ME.place) ME.place.value = ME_KIND[ME.tool] || ME.tool === 'wall' || ME.tool === 'mob' || ME.tool === 'portal' ? ME.tool : '';
+  if (ME.place) ME.place.value = (ME_KIND[ME.tool] || ['stairs2', 'floor', 'fheight', 'pick', 'wall', 'iwall', 'mob', 'portal', 'bplace', 'bfill', 'bbreak', 'btree'].indexOf(ME.tool) >= 0) ? ME.tool : '';
+  if (ME.brow) { ME.brow.style.display = /^b(place|fill|break|tree)$/.test(ME.tool) ? 'flex' : 'none'; if (ME.layerLab) ME.layerLab.textContent = 'Layer ' + ME.layer; }
 }
 function openMapEditor() {
   if (ME.on) return; meLoadWip(); ME.on = true; ME.prevUi = ui.open; ui.open = 'editor';
@@ -201,25 +311,49 @@ function openMapEditor() {
   B('Import map .js', function () { imp.click(); }, top);
   B('💾 Save code', function () { meSaveDialog(); }, top).style.background = '#1f7a3a';
   B('↶ Undo', function () { meUndo(); }, top);
+  B('▶ Preview', function () { mePreview(); }, top).style.background = '#2a4a9a';
   ME.place = mk('select', 'max-width:44vw;padding:6px;margin:2px;background:#222a44;color:#fff;border:1px solid #556;border-radius:7px;font-size:13px;font-weight:700', null, top);
   var og = document.createElement('option'); og.value = ''; og.textContent = '➕ Place object…'; ME.place.appendChild(og);
-  [['Nature', ['tree', 'bush', 'flower', 'mushroom', 'cactus', 'stump', 'rock']], ['Structures', ['wall', 'pillar', 'crate', 'barrel', 'hay', 'tent', 'well', 'statue', 'tomb']], ['Lights / magic', ['lamp', 'torch', 'crystal']], ['Game', ['mob', 'portal']]].forEach(function (grp) {
-    var g = document.createElement('optgroup'); g.label = grp[0]; grp[1].forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = ME_ICON[k] + ' ' + k.charAt(0).toUpperCase() + k.slice(1); g.appendChild(o); }); ME.place.appendChild(g);
+  [['✨ Animated', ['bonfire', 'crystalfloat', 'fireflies', 'butterflies', 'swaytree', 'flag', 'magicring', 'smoke', 'lavapool', 'pond', 'lanterns', 'snowfall', 'sparkles', 'gear', 'wisp', 'flowerbed', 'floatrock', 'tesla', 'runecircle', 'bats', 'beacon', 'spinmill', 'waterfall', 'jetfountain', 'cloudpuff', 'balloon']], ['Nature', ['tree', 'bush', 'flower', 'mushroom', 'cactus', 'stump', 'rock']], ['Floors / stairs', ['floor', 'fheight', 'pick', 'stairs2', 'stairs', 'rstairs']], ['Structures', ['wall', 'iwall', 'cube', 'cylinder', 'pillar', 'crate', 'barrel', 'hay', 'tent', 'well', 'statue', 'tomb']], ['Buildings', ['house', 'hut', 'tower', 'castlewall', 'wall2', 'ruins', 'gate', 'temple', 'pyramid', 'windmill', 'igloo', 'bridge', 'fence', 'stall', 'wagon', 'fountain', 'throne']], ['Themed props', ['obelisk', 'ruinpillar', 'statue2', 'signpost', 'anvil', 'campfire', 'cross', 'bones', 'goldpile', 'lavarock', 'giftbox', 'candycane', 'snowman', 'haybale', 'palm', 'pine', 'deadtree']], ['Lights / magic', ['lamp', 'torch', 'crystal']], ['Blocks (Minecraft)', ['bplace', 'bfill', 'btree', 'bbreak']], ['Game', ['mob', 'portal']]].forEach(function (grp) {
+    var g = document.createElement('optgroup'); g.label = grp[0]; grp[1].forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = ME_ICON[k] + ' ' + (k === 'stairs2' ? 'Stairs to floor (auto, side rails)' : k === 'rstairs' ? 'Stairs + invisible side rails' : k === 'floor' ? 'Floor (2 taps)' : k === 'fheight' ? 'Set floor height' : k === 'pick' ? 'Pick height' : k === 'iwall' ? 'Invisible wall' : k === 'btree' ? 'Plant tree (blocks)' : k === 'bplace' ? 'Place block' : k === 'bfill' ? 'Fill area / walls' : k === 'bbreak' ? 'Break block' : k === 'bonfire' ? 'Bonfire (flames)' : k === 'crystalfloat' ? 'Floating crystal' : k === 'fireflies' ? 'Fireflies' : k === 'butterflies' ? 'Butterflies' : k === 'swaytree' ? 'Swaying tree' : k === 'flag' ? 'Waving flag' : k === 'magicring' ? 'Magic ring' : k === 'smoke' ? 'Rising smoke' : k === 'lavapool' ? 'Bubbling lava pool' : k === 'pond' ? 'Pond (ripples)' : k === 'lanterns' ? 'Sky lanterns' : k === 'snowfall' ? 'Snowfall' : k === 'sparkles' ? 'Rising sparkles' : k === 'gear' ? 'Spinning gear' : k === 'wisp' ? 'Wisp spirit' : k === 'flowerbed' ? 'Swaying flowers' : k === 'floatrock' ? 'Floating rock' : k === 'tesla' ? 'Tesla coil' : k === 'runecircle' ? 'Rune circle' : k === 'bats' ? 'Flying bats' : k === 'beacon' ? 'Light beacon' : k === 'spinmill' ? 'Spinning windmill' : k === 'waterfall' ? 'Waterfall' : k === 'jetfountain' ? 'Water-jet fountain' : k === 'cloudpuff' ? 'Drifting cloud' : k === 'balloon' ? 'Balloons' :  k === 'castlewall' ? 'Castle wall' : k === 'wall2' ? 'Stone wall' : k === 'ruinpillar' ? 'Broken pillar' : k === 'statue2' ? 'Hero statue' : k === 'deadtree' ? 'Dead tree' : k === 'giftbox' ? 'Gift box' : k === 'candycane' ? 'Candy cane' : k === 'goldpile' ? 'Gold pile' : k === 'lavarock' ? 'Lava rock' : k === 'haybale' ? 'Hay bale' : k === 'signpost' ? 'Signpost' : k.charAt(0).toUpperCase() + k.slice(1)); g.appendChild(o); }); ME.place.appendChild(g);
   });
   ME.place.addEventListener('change', function () { if (ME.place.value) { ME.tool = ME.place.value; ME.wallA = null; ME.msg = ''; meUI(); meDraw(); } });
   var tools = mk('div', 'padding:2px 4px;background:#12162a;display:flex;flex-wrap:wrap;align-items:center');
-  [['pan', '✋ Pan'], ['move', '↔ Move'], ['erase', '🗑 Erase']].forEach(function (t) {
+  [['pan', '✋ Pan'], ['move', '↔ Move'], ['rotate', '⟳ Rotate'], ['erase', '🗑 Erase']].forEach(function (t) {
     B(t[1], function () { ME.tool = t[0]; ME.wallA = null; ME.msg = ''; meUI(); meDraw(); }, tools, t[0]);
   });
   ME.mobSel = mk('select', 'max-width:40vw;padding:5px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, tools); ME.mobSel.addEventListener('change', function () { ME.mob = ME.mobSel.value; ME.tool = 'mob'; meUI(); });
+  mk('span', 'margin-left:6px;font-weight:700;color:#ffd54f', 'Height', tools); var hi = mk('input', 'width:52px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, tools); hi.type = 'number'; hi.step = '0.1'; hi.value = '0'; hi.title = '0 = ground. Objects, walls and floors you place use this height. Tip: use Pick height and tap a floor to copy its height.'; hi.addEventListener('input', function () { ME.level = Math.max(0, +hi.value || 0); meDraw(); });
+  ME.hi = hi; B('Ground', function () { ME.level = 0; hi.value = 0; meDraw(); }, tools);
+  mk('span', 'margin-left:6px;font-weight:700;color:#d9b36a', 'Floor H', tools); var fh = mk('input', 'width:52px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, tools); fh.type = 'number'; fh.step = '0.5'; fh.value = ME.floorH; fh.title = 'Height of NEW floors (Floor tool) and the value used by Set floor height'; fh.addEventListener('input', function () { ME.floorH = Math.max(0.5, +fh.value || 8); });
   mk('span', 'margin-left:6px', 'Size', tools); var sz = mk('input', 'width:46px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, tools); sz.type = 'number'; sz.step = '0.1'; sz.placeholder = 'auto'; sz.addEventListener('input', function () { ME.size = +sz.value || 0; });
+  ME.brow = mk('div', 'padding:2px 4px;background:#1a2036;display:none;flex-wrap:wrap;align-items:center');
+  mk('span', 'font-weight:700;color:#9fe3a0;margin-right:4px', 'Block', ME.brow);
+  var bs = mk('select', 'padding:5px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.brow);
+  BL_TYPES.forEach(function (bt, q) { var o = document.createElement('option'); o.value = q; o.textContent = bt[0]; bs.appendChild(o); }); bs.value = ME.btype; bs.addEventListener('change', function () { ME.btype = +bs.value; });
+  B('−', function () { ME.layer = Math.max(0, ME.layer - 1); meUI(); }, ME.brow); ME.layerLab = mk('span', 'min-width:52px;text-align:center;font-weight:700', 'Layer ' + ME.layer, ME.brow); B('+', function () { ME.layer++; meUI(); }, ME.brow);
+  mk('span', 'margin-left:6px', 'Stack', ME.brow); var sk = mk('input', 'width:44px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.brow); sk.type = 'number'; sk.min = 1; sk.value = ME.stack; sk.addEventListener('input', function () { ME.stack = Math.max(1, Math.min(40, Math.round(+sk.value) || 1)); });
+  var hl = mk('label', 'margin-left:6px', null, ME.brow), hcb = mk('input', null, null, hl); hcb.type = 'checkbox'; hl.appendChild(document.createTextNode(' walls only (fill)')); hcb.addEventListener('change', function () { ME.hollow = hcb.checked; });
+  mk('span', 'margin-left:6px;color:#9fd8e8;font-size:11px', 'Block = 2x2x2. 1 block is auto-climbed; make walls 2+ high.', ME.brow);
   var rs = mk('div', 'padding:2px 4px;background:#12162a;display:flex;flex-wrap:wrap;align-items:center');
   mk('span', null, 'Map radius R', rs); ME.rIn = mk('input', 'width:62px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, rs); ME.rIn.type = 'number';
   mk('span', null, 'Safe zone', rs); ME.sIn = mk('input', 'width:54px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, rs); ME.sIn.type = 'number';
   var lab = mk('label', 'margin-right:6px', null, rs), cb = mk('input', null, null, lab); cb.type = 'checkbox'; cb.checked = true; lab.appendChild(document.createTextNode(' scale objects'));
   B('Apply resize', function () { meResize(+ME.rIn.value, +ME.sIn.value, cb.checked); }, rs);
   B('🔓 Unlock everything', function () { meUnlockAll(); }, rs);
-  B('+', function () { ME.zoom = Math.min(8, ME.zoom * 1.3); meDraw(); }, rs); B('−', function () { ME.zoom = Math.max(0.2, ME.zoom / 1.3); meDraw(); }, rs);
+  B('+', function () { ME.zoom = Math.min(200, ME.zoom * 2); meDraw(); }, rs); B('−', function () { ME.zoom = Math.max(0.04, ME.zoom / 2); meDraw(); }, rs);
+  var eb = B('🧹 Empty the Map', function () {
+    if (!ME.emptyArm) { ME.emptyArm = true; eb.textContent = '⚠ Tap again to EMPTY'; eb.style.background = '#8a1a2a'; setTimeout(function () { ME.emptyArm = false; eb.textContent = '🧹 Empty the Map'; eb.style.background = ''; }, 4000); return; }
+    ME.emptyArm = false; eb.textContent = '🧹 Empty the Map'; eb.style.background = '';
+    meUndoPush(); var e2 = meEdit(true); e2.nb = true; e2.decor = []; e2.walls = []; e2.floors = []; e2.blocks = []; e2.spawns = []; delete e2.bs;
+    meSaveWip(); meReload(ME.id, true); ME.msg = 'Map emptied: all props, buildings, walls, floors, blocks and mobs removed. Portal, safe zone and NPCs kept (move them with Move). Undo brings it back.'; meDraw();
+  }, rs);
+  var ob = B('🌲 Remove all obstacles', function () {
+    if (!ME.obArm) { ME.obArm = true; ob.textContent = '⚠ Tap again to REMOVE'; ob.style.background = '#8a1a2a'; setTimeout(function () { ME.obArm = false; ob.textContent = '🌲 Remove all obstacles'; ob.style.background = ''; }, 4000); return; }
+    ME.obArm = false; ob.textContent = '🌲 Remove all obstacles'; ob.style.background = '';
+    meUndoPush(); var e3 = meEdit(true); e3.nb = true; e3.decor = []; e3.walls = []; e3.floors = []; e3.blocks = []; delete e3.bs;
+    meSaveWip(); meReload(ME.id, true); ME.msg = 'All obstacles removed (trees, rocks, buildings, walls, floors, blocks). Safe zone, mobs, portal and NPCs kept. Undo brings it back.'; meDraw();
+  }, rs);
   B('Clear edits of this map', function () { meUndoPush(); delete MAP_EDITS[ME.id]; meSaveWip(); meReload(ME.id, true); }, rs);
   ME.info = mk('div', 'padding:3px 6px;background:#0f1322;color:#9fd8ff;font-size:11px;min-height:15px');
   var cv = mk('canvas', 'flex:1;width:100%;min-height:0;touch-action:none'); ME.cv = cv;
@@ -231,16 +365,31 @@ function openMapEditor() {
   cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); pts[e.pointerId] = pos(e); var ids = Object.keys(pts); if (ids.length === 2) { ME.pinch = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]); ME.drag = null; } else { start = pos(e); last = start; moved = 0; var w = meW(start[0], start[1]); meDragStart(w[0], w[1]); } });
   cv.addEventListener('pointermove', function (e) {
     var p = pos(e), w = meW(p[0], p[1]); ME.pt = w; if (!pts[e.pointerId]) { meDraw(); return; } pts[e.pointerId] = p; var ids = Object.keys(pts);
-    if (ids.length === 2) { var d = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]); if (ME.pinch > 0) ME.zoom = Math.max(0.2, Math.min(8, ME.zoom * d / ME.pinch)); ME.pinch = d; meDraw(); return; }
+    if (ids.length === 2) { var d = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]); if (ME.pinch > 0) ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * d / ME.pinch)); ME.pinch = d; meDraw(); return; }
     moved += Math.hypot(p[0] - last[0], p[1] - last[1]);
     if (ME.drag) meDragMove(w[0], w[1]);
     else if (ME.tool === 'pan' || moved > 10 && ['move'].indexOf(ME.tool) < 0 && false) { ME.cx -= (p[0] - last[0]) / ME.zoom; ME.cz -= (p[1] - last[1]) / ME.zoom; meDraw(); }
     last = p;
   });
-  function up(e) { var had = !!pts[e.pointerId], n = Object.keys(pts).length; delete pts[e.pointerId]; if (n === 1 && had && !ME.drag && moved < 10 && start) { var w = meW(start[0], start[1]); meTap(w[0], w[1]); } if (n === 1) ME.drag = null; if (Object.keys(pts).length < 2) ME.pinch = 0; }
+  function up(e) { var had = !!pts[e.pointerId], n = Object.keys(pts).length; delete pts[e.pointerId]; if (n === 1 && had && !ME.drag && moved < 10 && start) { var w = meW(start[0], start[1]); meTap(w[0], w[1]); } if (n === 1) { var dk = ME.drag; ME.drag = null; if (dk && dk.moved && /^(portal|safe|npc)$/.test(dk.kind)) { meSaveWip(); meReload(ME.id, true); ME.msg = (dk.kind === 'npc' ? dk.name : dk.kind === 'safe' ? 'Safe zone' : 'Portal') + ' moved.'; meDraw(); } } if (Object.keys(pts).length < 2) ME.pinch = 0; }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', function (e) { e.preventDefault(); ME.zoom = Math.max(0.2, Math.min(8, ME.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); meDraw(); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * (e.deltaY < 0 ? 1.4 : 1 / 1.4))); meDraw(); }, { passive: false });
   ME.id = curMap.id; meReload(ME.id);
+}
+function mePreview() {
+  if (!ME.on || ME.prev) return; ME.prev = true; var id = ME.id, pt = ME.lastTap, m = mapById(id), ed = meEdit(false);
+  meReload(id, true); ME.root.style.display = 'none'; ui.open = null;
+  try { welcomeOn = false; document.body.classList.remove('wm'); cam.dist = 9.5; cam.pitch = 0.42; P.named = true; P.dest = null; } catch (e) {}      // the game world only runs once the 'welcome' state is off
+  var sp = pt && Math.hypot(pt[0], pt[1]) < ((ed && ed.R) || m.R) - 2 ? pt : [P.pos.x, P.pos.z];
+  try { P.pos.set(sp[0], FL.on ? floorHeightAt(sp[0], sp[1], ME.level + 0.01) : 0, sp[1]); camera.position.set(sp[0], 4, sp[1] + 9); } catch (e) {}
+  var old = { name: P.name, lvl: P.lvl }, dl = Math.max(60, m.min || 1);      // dummy test account: its own name/level, never saved, cannot die
+  try { P.name = 'Dummy Tester'; P.lvl = dl; P.dead = false; P.hp = maxHp(); P.mp = maxMp(); if (P.c && P.c.tag && P.c.tag.draw) P.c.tag.draw(1); } catch (e) {}
+  var iv = setInterval(function () { try { if (P.dead) { P.dead = false; P.c.anim = null; } P.hp = maxHp(); P.mp = maxMp(); } catch (e) {} }, 300);
+  var bar = document.createElement('div'); bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:300;display:flex;gap:6px;align-items:center;font:12px sans-serif;color:#fff';
+  var note = document.createElement('span'); note.textContent = 'Dummy Tester Lv' + dl + ' - test account, cannot die, nothing is saved'; note.style.cssText = 'background:#000a;padding:4px 8px;border-radius:6px';
+  var bk = document.createElement('button'); bk.textContent = '← Back to editor'; bk.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid #889;background:#1f7a3a;color:#fff;font-weight:800;font-size:13px';
+  bar.appendChild(bk); bar.appendChild(note); document.body.appendChild(bar);
+  bk.addEventListener('click', function () { clearInterval(iv); try { P.name = old.name; P.lvl = old.lvl; P.hp = maxHp(); } catch (e) {} bar.remove(); ME.prev = false; try { welcomeOn = true; document.body.classList.add('wm'); } catch (e) {} ME.root.style.display = 'flex'; ui.open = 'editor'; meReload(id, true); if (ME.fit) ME.fit(); });
 }
 function closeMapEditor() {
   if (!ME.on) return; ME.on = false; window.removeEventListener('resize', ME.fit); if (ME.root) ME.root.remove(); ME.root = null; ui.open = ME.prevUi || null; meSaveWip();

@@ -479,3 +479,18 @@ body.wm #side-tabs{display:none!important}
 #map-loading{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(#1c1440,#07050f);color:#fff;transition:opacity .25s;pointer-events:auto}
 #map-loading .ml{width:min(80vw,360px);text-align:center}#map-loading-n{font-size:22px;font-weight:800;margin-bottom:6px;text-shadow:0 2px 8px #000}#map-loading .mlt{font-size:12px;opacity:.7;margin-bottom:10px}
 #map-loading .mlbar{height:10px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden}#map-loading-b{height:100%;width:0;background:linear-gradient(90deg,#ffd54f,#ff8a3a);transition:width .25s}
+#pmenu{position:fixed;z-index:11;left:calc(50% - 86px);top:calc(88px + env(safe-area-inset-top));display:none;gap:6px;pointer-events:auto}
+#pmenu span{pointer-events:auto;touch-action:none;padding:6px 12px;border-radius:18px;background:linear-gradient(#3aa0e8,#1860a8);color:#fff;font-weight:800;font-size:12px;border:2px solid #b0e0ff;box-shadow:0 3px 10px rgba(0,0,0,.6)}
+#pmenu span.down{filter:brightness(.8)}
+@media (max-width:600px){#pmenu{left:calc(8px + env(safe-area-inset-left));top:calc(176px + env(safe-area-inset-top))}}
+#trade-req{position:fixed;z-index:30;left:50%;top:30%;transform:translateX(-50%);display:none;background:#10203a;border:2px solid #3aa0e8;border-radius:12px;padding:14px 16px;color:#fff;text-align:center;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.7)}
+#trade-req .dr{display:flex;gap:10px;justify-content:center;margin-top:10px}#trade-req button{pointer-events:auto;padding:8px 16px;border-radius:10px;border:0;font-weight:800;background:#2fa84f;color:#fff}#trade-req #trade-no{background:#b3182b}
+
+/* Duel / PK / Trade / View: one single row of round icon buttons */
+#pbar{position:fixed;z-index:11;left:calc(50% - 86px);top:calc(52px + env(safe-area-inset-top));display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;pointer-events:none}
+#pbar>div{position:static!important;left:auto!important;top:auto!important;transform:none!important;width:38px;height:38px;padding:0!important;border-radius:50%!important;display:none;align-items:center;justify-content:center;text-align:center;line-height:34px;font-size:19px!important;pointer-events:auto;touch-action:none;color:#fff;border:2px solid #fff8!important;box-shadow:0 3px 10px rgba(0,0,0,.6)}
+#pbar>#btn-duel{background:linear-gradient(#ffb02a,#c06a00)!important}
+#pbar>#btn-pk{background:linear-gradient(#e0483a,#8a1a12)!important}#pbar>#btn-pk.on{background:linear-gradient(#444,#222)!important;border-color:#ff6a6a!important;box-shadow:0 0 12px #ff3a3a}
+#pbar>#btn-trade{background:linear-gradient(#3aa0e8,#1860a8)!important}#pbar>#btn-view{background:linear-gradient(#8a5ad8,#503090)!important}
+#pbar>div.down{filter:brightness(.8)}
+@media (max-width:600px){#pbar{left:calc(8px + env(safe-area-inset-left));top:calc(140px + env(safe-area-inset-top))}}

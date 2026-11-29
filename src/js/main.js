@@ -1,9 +1,11 @@
 /* main.js - map loading / travel, main loop, boot */
 MAPS.forEach(function (m) { if (!m.arena && !m.safe2x) { m.safeR *= 2; m.safe2x = true; } });   // safe zones are 2x bigger
+MAPS.forEach(function (m) { if (!m.starter) m.noNPC = true; });   // NPCs live only in Starter Point (other maps keep the safe zone + portal)
 function mapById(id) { for (var i = 0; i < MAPS.length; i++) if (MAPS[i].id === id) return MAPS[i]; return MAPS[0]; }
 function loadMap(id, quiet) {
   var m = mapById(id);
   if (typeof duelCancel === 'function') duelCancel();
+  if (typeof tradeCancel === 'function') tradeCancel('Trade cancelled (map changed).');
   mapEditBegin(m);
   curMap = m; WORLD_R = m.R; SAFE_R = m.safeR; AREA = 4; P.map = m.id;
   arenaReset(); mobaClear(); stopAuto(true); pvpClearPeers(); clearPopulation(); clearPickups(); P.target = null;
@@ -12,7 +14,11 @@ function loadMap(id, quiet) {
   makePortal(worldGroup, m.portalAt ? m.portalAt[0] : (m.arena ? 0 : 9.5), m.portalAt ? m.portalAt[1] : (m.arena ? 0 : 9.5));   // Blood Arena: only the portal, in the centre
   P.dest = null; mapEditBuild(m);
   if (!m.arena) populateTown(m); spawnEnemies(m); spawnAIs(m); worldBossOnMap(m);
-  P.pos.set(0, 0, 7); P.c.g.rotation.y = Math.PI;
+  (function () {       // arrive next to the portal (it may have been moved), facing away from it toward the middle of the map
+    var pt = portals[0], px = pt ? pt.x : 0, pz = pt ? pt.z : 0, tx = (typeof SAFE_C !== 'undefined' && SAFE_C ? SAFE_C[0] : 0) - px, tz = (typeof SAFE_C !== 'undefined' && SAFE_C ? SAFE_C[1] : 0) - pz, d = Math.hypot(tx, tz);
+    if (d < 3) { tx = 0; tz = 1; d = 1; } tx /= d; tz /= d;
+    P.pos.set(px + tx * 4.6, 0, pz + tz * 4.6); resolveObstacles(P.pos, 0.5); P.c.g.rotation.y = Math.atan2(tx, tz);
+  })();
   if (m.moba) { mobaStart(m); P.pos.set(MOBA_SPAWN.blue[0], 0, MOBA_SPAWN.blue[1]); P.c.g.rotation.y = -Math.PI * 0.25; }
   pvpMapEnter(m);
   camera.position.set(P.pos.x, 4, P.pos.z + 9);
@@ -20,6 +26,7 @@ function loadMap(id, quiet) {
   if (!quiet) {
     if (m.moba) log('5v5 Battle Arena! You + 4 allies (blue) vs 5 enemies (red). Destroy the enemy Nexus - towers must fall first. Stand in your base to heal.', '#9fe3ff');
     else if (m.arena) log('Welcome to the ARENA! Free PK: every player here can be attacked (and will attack you). No drops.', '#ff9a7a');
+    else if (m.starter) log('Welcome to Starter Point - the whole map is a Safe Zone (no PK, no monsters). Talk to the NPCs, then use the portal ring to travel.', '#9fe3ff');
     else if (m.boss) log(ENEMY_TYPES[m.enemies[0]].name + ' (Lv ' + ENEMY_TYPES[m.enemies[0]].lvl + ') waits here. Boss-only rare gear drops here.', '#d08aff');
     else log('Arrived at ' + m.name + '. Monsters here are Lv ' + ENEMY_TYPES[m.enemies[0]].lvl + '-' + ENEMY_TYPES[m.enemies[m.enemies.length - 1]].lvl + '.', '#9fe3ff');
   }
@@ -50,7 +57,7 @@ function frame(now) {
   updateZoomHold(dt); updateAntiCheat(dt);
   if (welcomeOn) cam.yaw += dt * 0.05;
   if (ui.open !== 'name' && !welcomeOn) {      // popups no longer pause the game (only the first-launch name screen does)
-    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); updateLoot(dt); updateDuel(dt); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
+    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
     saveT += dt; if (saveT > 15) { saveT = 0; saveGame(); }
   }
   npcs.forEach(function (n) {
@@ -82,7 +89,7 @@ P.c.name = P.name;
 applyEquipVisuals(); P.c.lvl = P.lvl; 
 P.hp = maxHp(); P.mp = maxMp(); refreshPlayerTag(true);
 layoutActions(); refreshSkillButtons();
-(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasGoldenPass()) && !m.online ? m.id : 'plains', true); })();
+(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasGoldenPass()) && !m.online ? m.id : 'starter', true); })();
 updateHud();
 log('Welcome to Realm of RanCraft! Talk to Elder Rowan (!) to begin.', '#ffe066');
 log('Joystick: bottom-left. Pinch or +/- to zoom. Portal ring = World Map.', '#cfd8ff');

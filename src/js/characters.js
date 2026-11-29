@@ -683,6 +683,13 @@ function slashPose(k) { // [armX, elbowX, torsoYaw, lean, lunge]
   var s3 = ease((k - 0.55) / 0.45); return [lerp(-0.35, -0.2, s3), lerp(-0.2, -0.9, s3), lerp(-0.6, 0, s3), lerp(0.3, 0, s3), 1 - s3];
 }
 
+/* custom skill poses (Skill Animation Editor): keys = [[t 0..1, aR,eR,aL,eL,armRZ,armLZ,tw,lean,headX,yaw,lunge,bodyY,hipR,hipL,knR,knL], ...] */
+function skPoseAt(keys, k) {
+  var n = keys.length, i = 0; if (k <= keys[0][0]) return keys[0].slice(1); if (k >= keys[n - 1][0]) return keys[n - 1].slice(1);
+  while (i < n - 2 && k > keys[i + 1][0]) i++;
+  var a = keys[i], b = keys[i + 1], s = (k - a[0]) / Math.max(1e-6, b[0] - a[0]); s = s * s * (3 - 2 * s);
+  var o = []; for (var j = 1; j < a.length; j++) o.push(a[j] + (b[j] - a[j]) * s); return o;
+}
 function startAnim(c, type, dur) { if (c === P.c && P.dance && type !== 'death') stopDance(); c.anim = { type: type, t: 0, dur: dur }; if (c === P.c && typeof PVP !== 'undefined' && PVP.on) pvpAnim(type, dur); }
 /* death: drop (caller) -> kneel -> topple forward -> 1 s later a translucent ghost rises out of the body to heaven */
 function startDeath(c, pos) {
@@ -810,11 +817,12 @@ function animateChar(c, dt, spd) {
   var aR = -0.2 + sw * 0.25 * mv, eR = -0.9 - 0.15 * mv;
   var aL = -sw * 0.55 * mv, eL = -0.25 - 0.25 * mv * (sw > 0 ? 1 : 0.3);
   var tw = sw * 0.1 * mv, lean = 0.26 * mv, lunge = 0, bodyYaw = 0, bodyRX = 0, bodyY = 0, armLZ = 0, armRZ = 0, headX = 0;
-  var a = c.anim, shoot = false;
+  var a = c.anim, shoot = false, CL = null;
   if (a) {
-    a.t += dt;
+    if (!a.hold) a.t += dt;
     var k = Math.min(1, a.t / a.dur);
-    if (a.type === 'attack') {
+    if (a.keys) { CL = skPoseAt(a.keys, k); aR = CL[0]; eR = CL[1]; aL = CL[2]; eL = CL[3]; armRZ = CL[4]; armLZ = CL[5]; tw = CL[6]; lean = CL[7]; headX = CL[8]; bodyYaw = CL[9]; lunge = CL[10]; bodyY = CL[11]; }
+    else if (a.type === 'attack') {
       var p = slashPose(k); aR = p[0]; eR = p[1]; tw = p[2]; lean = p[3]; lunge = p[4]; aL = lerp(aL, -0.5, 0.7);
     } else if (a.type === 'shoot') {            // archer pose: wide bent-knee stance, left arm straight at the target holding the bow, right hand draws the string to the cheek
       var dr = k < 0.5 ? ease(k / 0.5) : 1 - ((k - 0.5) / 0.5) * 0.4;
@@ -829,7 +837,7 @@ function animateChar(c, dt, spd) {
       bodyRX = fall * Math.PI / 2 * 0.97; bodyY = fall * 0.12; aR = -0.3 + fall * 0.5; aL = 0.4 - fall * 0.5; eR = -0.2; eL = -0.3; tw = 0; lean = 0.15 * kneel;
       c.deathKnee = kneel * (1 - fall * 0.35);
     }
-    if (a.type !== 'death' && a.t >= a.dur) c.anim = null;
+    if (a.type !== 'death' && !a.hold && a.t >= a.dur) c.anim = null;
   }
   updateSheath(c, a, dt);
   if (c.hitT > 0) { c.hitT -= dt; lean -= c.hitT * 1.2; }
@@ -854,6 +862,7 @@ function animateChar(c, dt, spd) {
   if ((c.wKind === 'bow' || c.wKind === 'godbow') && c.rig.wpn.parent === r.armL.el) c.rig.wpn.rotation.set(Math.PI / 2 - (aL + eL), 0, 0);   // keep the bow upright whatever the arm does
   if (c.nock) c.nock.visible = !!(a && a.type === 'shoot' && a.t / a.dur < 0.5);
   if (DN && DN.legs) { r.legR.hp.rotation.x = DN.legs[0]; r.legL.hp.rotation.x = DN.legs[1]; r.legR.kn.rotation.x = DN.legs[2]; r.legL.kn.rotation.x = DN.legs[3]; }
+  if (CL) { r.legR.hp.rotation.x = CL[12]; r.legL.hp.rotation.x = CL[13]; r.legR.kn.rotation.x = CL[14]; r.legL.kn.rotation.x = CL[15]; }
   r.hips.position.y = 0.97 - kneeB * 0.12 + Math.abs(co) * 0.035 * mv;
   if (a && a.type === 'death') { var dk = c.deathKnee || 0; r.legR.hp.rotation.x = r.legL.hp.rotation.x = -1.0 * dk; r.legR.kn.rotation.x = r.legL.kn.rotation.x = 1.7 * dk; r.hips.position.y = 0.97 - 0.4 * dk; }
   r.body.rotation.y = bodyYaw; r.body.rotation.x = bodyRX; r.body.position.y = bodyY; r.body.position.z = lunge * 0.3;
@@ -1047,6 +1056,7 @@ function makeMarker() {
 }
 var npcs = [], bots = [], enemies = [];
 function makeNpc(name, kind, x, z, look) {
+  var ovn = typeof CUR_EDIT !== 'undefined' && CUR_EDIT && CUR_EDIT.npcs && CUR_EDIT.npcs[name]; if (ovn) { x = ovn[0]; z = ovn[1]; }      // Map Editor: NPC moved to a new place
   var c = newChar(look, name, 0, '#ffe08a', false, null);
   c.g.position.set(x, 0, z);
   var mk = makeMarker(); c.g.add(mk.spr); mk.spr.position.y = 2.75;
@@ -1064,7 +1074,7 @@ function populateTown(m) {
   var reb = makeNpc('Rebirth Master Aeon', 'rebirth', q3[0], q3[1], { scale: 1.06, skin: 0xe6c8a8, shirt: 0xe8d8a0, pants: 0xe8d8a0, hair: 0xffffff, cape: 0xffd54f, armor: 0xf4e8b0, pads: true, padColor: 0xffd54f, boots: 0xc8a850 });
   var tist = makeNpc('They I See Tea (TIST)', 'tist', q4[0], q4[1], { scale: 1.02, skin: 0xe8c4a0, shirt: 0x15202e, pants: 0x1a1a24, hair: 0x1adcff, sleeve: 0x15202e, cape: 0x0b6f8a, boots: 0x101018 });
   var gmN = makeNpc('The Game Master', 'gm', 0, 0, { scale: 2, skin: 0xe8c4a0, shirt: 0x1c1c28, pants: 0x14141c, hair: 0x1a1a1a, bald: true, sleeve: 0x1c1c28, cape: 0x7a1f1f, armor: 0x2a2a3a, pads: true, padColor: 0xffd54f, boots: 0x101018 });
-  gmN.sit = true; gmN.my = 4.9; gmN.c.g.rotation.y = 0; addObstacle(0, 0, 1.5);   // sits on a chair in the middle of the safe zone
+  gmN.sit = true; gmN.my = 4.9; gmN.c.g.rotation.y = 0; addObstacle(gmN.pos.x, gmN.pos.z, 1.5);   // sits on a chair in the middle of the safe zone
   (function () {   // golden crown
     var cm = stdMat(0xffd23a, { metalness: 0.8, roughness: 0.3, emissive: 0x6a4a00 }), hd = gmN.c.rig.head;
     var band = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.09, 0.4), cm); band.position.set(0, 0.385, 0); hd.add(band);
@@ -1073,7 +1083,7 @@ function populateTown(m) {
     var gem = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.03), stdMat(0xe01818, { emissive: 0x801010 })); gem.position.set(0, 0.39, 0.205); hd.add(gem);
   })();
   (function () {
-    var wood = stdMat(0x5a3a22), gold = stdMat(0xd9a82a, { metalness: 0.6, roughness: 0.4 }), ch = new THREE.Group(); ch.position.set(0, 0, -0.05);
+    var wood = stdMat(0x5a3a22), gold = stdMat(0xd9a82a, { metalness: 0.6, roughness: 0.4 }), ch = new THREE.Group(); ch.position.set(gmN.pos.x, 0, gmN.pos.z - 0.05);
     var seat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.4), wood); seat.position.y = 0.89; ch.add(seat);
     [[-0.65, -0.6], [0.65, -0.6], [-0.65, 0.6], [0.65, 0.6]].forEach(function (p) { var l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.84, 0.14), wood); l.position.set(p[0], 0.42, p[1]); ch.add(l); });
     var back = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.7, 0.16), wood); back.position.set(0, 1.85, -0.68); ch.add(back);

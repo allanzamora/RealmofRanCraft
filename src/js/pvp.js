@@ -99,6 +99,7 @@ function pvpAddPeer(p) {
 }
 function pvpRemovePeer(id) { var a = pvpPeer(id); if (!a) return; emoClear(a); pvpDropPet(a); scene.remove(a.c.g); if (a.c.tag && a.c.tag.spr) scene.remove(a.c.tag.spr); PEERS.splice(PEERS.indexOf(a), 1); var ix = ais.indexOf(a); if (ix >= 0) ais.splice(ix, 1); if (P.target === a) P.target = null; }
 function pvpReskin(a, m) {
+  a.lk = m.look; a.eqb = m.eq; a.cwx = m.cw;
   var L = Object.assign({ scale: 1, hairStyles: true, gear: true, pads: true }, P.look, m.look || {});
   pvpDress(L, m.eq, m.cw, function () { applyEquipVisuals(a.c); });
   a.lvl = m.lvl || a.lvl; a.c.lvl = a.lvl; a.T.lvl = a.lvl; a.c.tag.draw(Math.max(0, a.hp / a.maxHp)); pvpExtras(a, m.cw || {});
@@ -150,6 +151,8 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
 function pvpOnMsg(m) {
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
+  if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;
+  if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
@@ -175,7 +178,7 @@ function pvpOnMsg(m) {
   else if (m.t === 'h') pvpTakeHit(m);
   else if (m.t === 'k') {
     var v = pvpPeer(m.victim); if (v) { v.state = 'dead'; v.deadT = 0; v.hp = 0; startDeath(v.c, v.pos); v.c.tag.spr.visible = false; if (P.target === v) P.target = null; }
-    if (m.killer === PVP.id) { log('You defeated ' + m.vn + '!', '#ffb84a'); sfx('level'); if (pkMap() && v && v.pkStart) { pkAdd(0.4); log('PK Penalty +0.4% (now ' + P.pkp.toFixed(1) + '%).', '#ff9a6a'); spawnText('PK Penalty +0.4%', P.pos, 'fl hurt', 3); } }
+    if (m.killer === PVP.id) { log('You defeated ' + m.vn + '!', '#ffb84a'); sfx('level'); if (pkMap() && v && v.pkStart && !pkFree()) { pkAdd(0.4); log('PK Penalty +0.4% (now ' + P.pkp.toFixed(1) + '%).', '#ff9a6a'); spawnText('PK Penalty +0.4%', P.pos, 'fl hurt', 3); } }
     else if (m.victim === PVP.id) log('You were defeated by ' + (m.kn || 'someone') + '.', '#ff7a7a');
     else log(m.kn + ' defeated ' + m.vn, '#c9b8ff');
     [m.killer, m.victim].forEach(function (id) { var q = pvpPeer(id); if (q) q.pkStart = 0; if (q && q.hostile < 1e8) { q.hostile = 0; if (P.target === q) P.target = null; } });   // after a death PK mode ends: nobody can attack again until PK is pressed
@@ -189,6 +192,7 @@ function pvpOnMsg(m) {
 /* ----- combat ----- */
 function pvpHit(e, base, o) {                                   // called from hurtEnemy() when the target is a remote player
   if (e.state === 'dead' || !PVP.ws || PVP.ws.readyState !== 1) return 0;
+  if (duelBlocks(e.pid)) return 0;                               // in a duel: only hit your opponent; right after a duel: no more hits
   if (!(e.hostile > 0)) return 0;                                // normal maps: press PK on the player first
   if (inSafeZone() || aiInSafe(e)) return 0;                     // no PK inside a safe zone
   if (e.hostile < 1e8) e.hostile = 60;
@@ -201,6 +205,7 @@ function pvpHit(e, base, o) {                                   // called from h
   return shown;
 }
 function pvpTakeHit(m) {
+  if (duelBlocks(m.from)) return;                                // duelists can't be PK'd by others, and late hits after a duel never hurt
   var atk = pvpPeer(m.from); if (atk && atk.hostile < 1e8) { atk.hostile = 60; atk.hitMeAt = gameTime; }      // whoever hits me is PK-flagged for me, so I can hit back and defend myself
   if (P.dead || P.invuln > 0 || !PVP.on || inSafeZone()) return;
   var dmg = Math.max(1, Math.round(m.d * PVP_DMG_MUL - defVal() * 0.5));

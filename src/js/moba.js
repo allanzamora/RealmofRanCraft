@@ -265,5 +265,5 @@ function updateMoba(dt) {
 (function () {
   var rm = document.getElementById('moba-rematch'), lv = document.getElementById('moba-leave');
   if (rm) rm.addEventListener('click', function () { loadMap('moba', true); });
-  if (lv) lv.addEventListener('click', function () { loadMap('plains', true); });
+  if (lv) lv.addEventListener('click', function () { loadMap('starter', true); });
 })();

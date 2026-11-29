@@ -3,9 +3,9 @@
    WORLD: every map is built on demand (terrain, props, camp/village, portal, weather)
    ===================================================================== */
 var obstacles = [], bigObs = [], obGrid = {};
-var OB_CELL = 12, OBS_TAG = null;   // OBS_TAG: 'sc' = scatter() prop, 'rk' = addRocks() rock, 'ed' = placed by the Map Editor data
+var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;   // OBS_TAG: 'sc' = scatter() prop, 'rk' = addRocks() rock, 'ed' = placed by the Map Editor data. OBS_FY = height of the floor an obstacle stands on
 function addObstacle(x, z, r) {
-  var o = { x: x, z: z, r: r, tag: OBS_TAG };
+  var o = { x: x, z: z, r: r, tag: OBS_TAG, fy: OBS_FY };
   obstacles.push(o);
   if (r > 5) { bigObs.push(o); return; }
   var k = Math.floor(x / OB_CELL) + ',' + Math.floor(z / OB_CELL);
@@ -13,6 +13,7 @@ function addObstacle(x, z, r) {
   obGrid[k].push(o);
 }
 function pushOut(pos, o, rad) {
+  if (o.fy !== (pos.y || 0) && Math.abs((pos.y || 0) - o.fy) > 1.2) return;   // different floor level
   var dx = pos.x - o.x, dz = pos.z - o.z, min = o.r + rad, d2 = dx * dx + dz * dz;
   if (d2 < min * min && d2 > 1e-6) { var d = Math.sqrt(d2), push = (min - d) / d; pos.x += dx * push; pos.z += dz * push; }
 }
@@ -23,6 +24,7 @@ function resolveObstacles(pos, rad) {
     if (cell) for (i = 0; i < cell.length; i++) pushOut(pos, cell[i], rad);
   }
   for (i = 0; i < bigObs.length; i++) pushOut(pos, bigObs[i], rad);
+  if (typeof BL !== 'undefined' && BL.on) blockPush(pos, rad);
   var r = Math.hypot(pos.x, pos.z);
   if (r > WORLD_R) { pos.x *= WORLD_R / r; pos.z *= WORLD_R / r; }
 }
