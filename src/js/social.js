@@ -1,5 +1,4 @@
-/* social.js - PARTY + GUILD. Both run through the online server (server/pvp_server.js v3+): parties are live (invite, shared EXP, chat),
-   guilds are saved on the server (create / search / join / members / chat). Menu > Party, Menu > Guild. */
+
 var PARTY = { lead: 0, m: [], inv: null, chat: [] };
 var GUILD = { g: null, list: null, q: '', tab: 'my', chat: [], err: '', pend: false };
 var GUILD_COST = 50000, GUILD_MIN_LVL = 10, PARTY_XP_SHARE = 0;

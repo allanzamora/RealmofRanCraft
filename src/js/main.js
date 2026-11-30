@@ -7,6 +7,7 @@ function loadMap(id, quiet) {
   if (typeof duelCancel === 'function') duelCancel();
   if (typeof tradeCancel === 'function') tradeCancel('Trade cancelled (map changed).');
   mapEditBegin(m);
+  if (curMap && curMap.id !== m.id) { if (typeof DRAGON_PREV !== 'undefined') DRAGON_PREV = curMap.id; if (typeof DRAGON_EXIT !== 'undefined') DRAGON_EXIT = -1; }
   curMap = m; WORLD_R = m.R; SAFE_R = m.safeR; AREA = 4; P.map = m.id;
   arenaReset(); mobaClear(); stopAuto(true); pvpClearPeers(); clearPopulation(); clearPickups(); P.target = null;
   timers.length = 0;
@@ -34,10 +35,11 @@ function loadMap(id, quiet) {
 function travelTo(id) {
   var m = mapById(id);
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
-  if (m.key && !hasGoldenPass()) {
-    if ((P.inv.golden_key | 0) <= 0) { log('You need a Golden Key to enter ' + m.name + '. Dark Swordman drops them (10%).', '#ff9a9a'); return; }
-    P.inv.golden_key--; P.inv.golden_pass = nowSec() + GOLD_PASS_MIN * 60; saveGame();
-    log('Used a Golden Key. You may enter ' + m.name + ' freely for ' + GOLD_PASS_MIN + ' minutes.', '#ffd54f');
+  if (m.key && !hasMapPass(m)) {
+    var kid = mapKeyId(m), kn = ITEMS[kid].name;
+    if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }
+    P.inv[kid]--; P.inv[mapPassId(m)] = nowSec() + GOLD_PASS_MIN * 60; saveGame();
+    log('Used a ' + kn + '. You may enter ' + m.name + ' freely for ' + GOLD_PASS_MIN + ' minutes.', '#ffd54f');
   }
   ringFx(P.pos.x, P.pos.z, 4, 0x66ccff, 0.6); pillarFx(P.pos.x, P.pos.z, 0x66ccff); sfx('level');
   mapLoading(m.name, function () { loadMap(id); });
@@ -89,7 +91,7 @@ P.c.name = P.name;
 applyEquipVisuals(); P.c.lvl = P.lvl; 
 P.hp = maxHp(); P.mp = maxMp(); refreshPlayerTag(true);
 layoutActions(); refreshSkillButtons();
-(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasGoldenPass()) && !m.online ? m.id : 'starter', true); })();
+(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online ? m.id : 'starter', true); })();
 updateHud();
 log('Welcome to Realm of RanCraft! Talk to Elder Rowan (!) to begin.', '#ffe066');
 log('Joystick: bottom-left. Pinch or +/- to zoom. Portal ring = World Map.', '#cfd8ff');

@@ -23,6 +23,7 @@ function spawnEnemies0(m) {
     CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], s[3] || 0, s[2]); e.spawn.set(s[1], s[3] || 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
     return;
   }
+  if (m.oneBoss) { var ob = makeEnemy(m.enemies[0], 20, 20, true); ob.c.g.rotation.y = 0; return; }      // Dragon Realm: just the one boss
   if (m.prison) {               // Prison: 4 cell rooms (one per quadrant), 7-8 mobs each, none near the central yard
     var quads = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
     m.perRoom.forEach(function (n, qi) {
@@ -87,6 +88,7 @@ function makeEnemy0(key, rLo, rHi, boss) {
   var c = newChar(Object.assign({ scale: T.scale }, T.look), T.name, T.lvl, T.boss ? '#ff8a3a' : '#ff9a9a', true, T.weapon);
   if (T.croc) attachCroc(c);
   if (T.box) attachBox(c);
+  if (T.dragon) attachDragon(c);
   var a = boss ? Math.PI * 1.5 : Math.random() * TAU, r = rLo + Math.random() * (rHi - rLo);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;
   c.g.position.set(x, 0, z); c.g.rotation.y = rand(0, TAU);
@@ -103,7 +105,7 @@ function refreshNoXpTags(dt) {                       // name turns white once a 
 function updateEnemies(dt) {
   refreshNoXpTags(dt);
   var inSafe = inSafeZone();
-  var edgeOn = !!(curMap && !curMap.starter && !curMap.arena && !curMap.bossR && !curMap.prison && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
+  var edgeOn = !!(curMap && !curMap.starter && !curMap.arena && !curMap.bossR && !curMap.boss && !curMap.prison && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
   if (edgeOn !== edgeWas) { edgeWas = edgeOn; if (edgeOn) { var tl = mapTopLvl(curMap); log('You reached the edge of the world... Edge Elites (Lv ' + Math.max(1, tl - 4) + '-' + tl + ') awaken!', '#d08aff'); sfx('level'); } }
   for (var i = 0; i < enemies.length; i++) {
     var e = enemies[i], T = e.T, c = e.c, pos = e.pos;
@@ -242,8 +244,8 @@ function bossSkills(e, dt, d) {
       schedule(1.2 + i * 0.25, function () { if (e.state === 'dead') return; pillarFx(gx, gz, 0xff8a1a); burst(new THREE.Vector3(gx, 0.5, gz), 0xffd54f, 18, 5, 4); hitIf(gx, gz, 4, 1.6); });
     })(i);
   } else {
-    spawnText(SN.nova, e.pos, 'fl info', 9); ringFx(bx, bz, 18, 0x8ad8ff, 1.4);
-    schedule(1.4, function () { if (e.state === 'dead') return; ringFx(bx, bz, 18, 0xffffff, 0.5); burst(new THREE.Vector3(bx, 0.5, bz), 0x8ad8ff, 30, 8, 3); hitIf(bx, bz, 18, 1.5); });
+    spawnText(SN.nova, e.pos, 'fl info', 9); ringFx(bx, bz, 18, T.novaColor || 0x8ad8ff, 1.4);
+    schedule(1.4, function () { if (e.state === 'dead') return; ringFx(bx, bz, 18, 0xffffff, 0.5); burst(new THREE.Vector3(bx, 0.5, bz), T.novaColor || 0x8ad8ff, 30, 8, 3); hitIf(bx, bz, 18, 1.5); });
   }
 }
 
@@ -254,7 +256,7 @@ function bossAlert(sub) {
   var el = $('boss-alert'); if (!el) return; $('ba-sub').textContent = sub; el.className = 'show'; clearTimeout(wbAlertT);
   wbAlertT = setTimeout(function () { el.className = ''; }, 7000);
 }
-function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.boss && !m.bossR && !m.prison && !m.starter; }); }
+function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
 function wbSpawn(m) {
   var e = makeEnemy('darksword', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;
   log('Dark Swordman lurks somewhere in ' + m.name + '! (HP 15,000,000 - Loot: 10-15 Godzilla Fragments)', '#ff5a5a');

@@ -5,18 +5,34 @@ function seVec(o) { var v = [0]; SK_CH.forEach(function (c) { v.push(o && o[c[0]
 function seSlashKeys() { var ks = [], T = [0, 0.14, 0.28, 0.41, 0.55, 0.78, 1]; T.forEach(function (k) { var p = slashPose(k), v = seVec({ aR: p[0], eR: p[1], tw: p[2], lean: p[3], lunge: p[4], aL: -0.41 }); v[0] = k; ks.push(v); }); return ks; }
 function seCastKeys() { var ks = []; [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (k) { var s = Math.sin(Math.min(1, k * 1.2) * Math.PI), v = seVec({ aR: -2.5 * s - 0.2 * (1 - s), aL: -2.5 * s, eR: -0.5, eL: -0.4, headX: -0.3 * s, lean: -0.1 * s }); v[0] = k; ks.push(v); }); return ks; }
 function seSpinKeys() { var ks = []; [0, 0.25, 0.5, 0.75, 1].forEach(function (k) { var v = seVec({ yaw: k * 6.283, aR: -1.4, eR: -0.2, aL: -1.4, eL: -0.2, armRZ: 0.6, armLZ: -0.6, lean: 0.15 }); v[0] = k; ks.push(v); }); return ks; }
+function seSk() { return SKILLS[SE.id] || { name: SE.id, cd: 0.6, mp: 0, color: 0xfff2a0 }; }
+function seBK() { return basicKind(SE.id); }
+function seWeapon(bow) { try { P.equip.weapon = bow ? 'bow1' : 'weapon0'; applyEquipVisuals(); } catch (e) {} }
 function seNeutralKeys() { var a = seVec(), b = seVec(); b[0] = 1; return [a, b]; }
-function seHold() { var a = seAn(); if (SE.busy > performance.now() || !P.c) return; if (a && a.keys && a.keys.length) { var c = P.c.anim; if (!c || !c.hold || c.keys !== a.keys) P.c.anim = { type: 'cast', t: 0, dur: a.dur || 0.6, keys: a.keys, hold: true }; P.c.anim.t = SE.t * (a.dur || 0.6); P.c.anim.dur = a.dur || 0.6; } else if (P.c.anim && P.c.anim.hold) P.c.anim = null; }
+function seHold() {
+  var a = seAn(), bk = seBK(); if (SE.busy > performance.now() || !P.c) return;
+  if (bk === 'w') { if (a && a.keys && a.keys.length) { P.c.anim = null; P.c.demo = { spd: SE.id === 'mv_run' ? 5.6 : 2.6, phase: SE.t * TAU / (a.rate || 1) }; } else P.c.demo = null; return; }
+  if (P.c.demo) P.c.demo = null;
+  if (a && a.keys && a.keys.length) { var c = P.c.anim, ty = bk === 'b' ? 'shoot' : 'cast'; if (!c || !c.hold || c.keys !== a.keys) P.c.anim = { type: ty, t: 0, dur: a.dur || 0.6, keys: a.keys, hold: true }; P.c.anim.t = SE.t * (a.dur || 0.6); P.c.anim.dur = a.dur || 0.6; } else if (P.c.anim && P.c.anim.hold) P.c.anim = null;
+}
 function seCommit() { skAnimApply(SE.id); try { localStorage.setItem('se_wip', JSON.stringify(SKILL_ANIMS)); } catch (e) {} }
 function seLoadWip() { try { var w = JSON.parse(localStorage.getItem('se_wip') || 'null'); if (w) for (var k in w) if (!SKILL_ANIMS[k]) SKILL_ANIMS[k] = w[k]; skAnimApplyAll(); } catch (e) {} }
 function seReset() { P.pos.set(0, 0, 7); P.c.g.rotation.y = Math.PI; P.dest = null; P.dash = 0; P.mp = maxMp(); P.hp = maxHp(); P.skcd = {}; P.xp = 0; if (SE.dummy) { SE.dummy.pos.set(0, 0, 0.5); SE.dummy.spawn && SE.dummy.spawn.set(0, 0, 0.5); SE.dummy.hp = SE.dummy.maxHp || 1e15; if (SE.dummy.state === 'dead') SE.dummy.state = 'idle'; P.target = SE.dummy; } }
 function sePlay() {
-  var a = seAn(); P.c.anim = null; seReset(); var sk = SKILLS[SE.id]; SE.busy = performance.now() + ((a && a.dur) || 0.6) * 1000 + ((a && a.pre) || 0) * 1000 + 1800;
+  var a = seAn(), bk = seBK(); P.c.anim = null; P.c.demo = null; seReset();
+  if (bk) {
+    seWeapon(bk === 'b');
+    if (bk === 'w') { P.c.demo = { spd: SE.id === 'mv_run' ? 5.6 : 2.6 }; SE.busy = performance.now() + 4000; return; }
+    SE.busy = performance.now() + ((a && a.dur) || 0.6) * 1000 + 900;
+    try { P.cd.atk = 0; if (bk === 'm') { P.combo = +SE.id.slice(-1) - 1; P.comboT = gameTime; } tryBasic(); } catch (e) { SE.msg = 'Error: ' + e.message; }
+    return;
+  }
+  seWeapon(false); var sk = SKILLS[SE.id]; SE.busy = performance.now() + ((a && a.dur) || 0.6) * 1000 + ((a && a.pre) || 0) * 1000 + 1800;
   try { useSkill(SE.id); } catch (e) { SE.msg = 'Error: ' + e.message; }
 }
 function seCode() {
   var out = ['/* >>> SKILL ANIMS >>> */', "var SKILL_ANIMS = (typeof SKILL_ANIMS !== 'undefined' && SKILL_ANIMS) || {};"], n = 0;
-  SKILL_ORDER.concat(Object.keys(SKILLS).filter(function (k) { return SKILL_ORDER.indexOf(k) < 0; })).forEach(function (id) {
+  BASIC_IDS.map(function (b) { return b[0]; }).concat(SKILL_ORDER).concat(Object.keys(SKILLS).filter(function (k) { return SKILL_ORDER.indexOf(k) < 0; })).forEach(function (id) {
     var a = SKILL_ANIMS[id]; if (!a) return; var o = {}, has = false;
     for (var k in a) { if (a[k] == null) continue; if (k === 'keys') { if (!a.keys || !a.keys.length) continue; o.keys = a.keys.map(function (r) { return r.map(function (x) { return +x.toFixed(3); }); }); has = true; } else { o[k] = a[k]; if (k !== 'dur') has = true; } }
     if (!has) return; out.push('SKILL_ANIMS[' + JSON.stringify(id) + '] = ' + JSON.stringify(o) + ';'); n++;
@@ -44,8 +60,9 @@ function openSkillEditor() {
   function B(l, f, p, bg) { var b = mk('button', bcss, l, p); if (bg) b.style.background = bg; b.addEventListener('click', f); return b; }
   var top = mk('div', 'pointer-events:auto;background:#161bde0;background:rgba(22,27,46,.92);padding:4px;display:flex;flex-wrap:wrap;align-items:center');
   var sel = mk('select', 'max-width:42vw;padding:6px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px;font-weight:700', null, top);
+  BASIC_IDS.forEach(function (b) { var o = document.createElement('option'); o.value = b[0]; o.textContent = b[1]; sel.appendChild(o); });
   SKILL_ORDER.forEach(function (id) { var o = document.createElement('option'); o.value = id; o.textContent = (SKILLS[id].emoji || '') + ' ' + SKILLS[id].name; sel.appendChild(o); });
-  sel.addEventListener('change', function () { SE.id = sel.value; SE.sel = 0; SE.t = 0; P.c.anim = null; SE.busy = 0; render(); });
+  sel.addEventListener('change', function () { SE.id = sel.value; P.c.demo = null; seWeapon(seBK() === 'b'); SE.sel = 0; SE.t = 0; P.c.anim = null; SE.busy = 0; render(); });
   B('▶ Play', sePlay, top, '#2a4a9a'); var lp = B('🔁 Loop: off', function () { SE.loop = !SE.loop; lp.textContent = '🔁 Loop: ' + (SE.loop ? 'on' : 'off'); }, top);
   B('👁 View', function () { SE.view = (SE.view + 1) % 4; cam.yaw = [0, 1.57, 3.14, -1.57][SE.view]; }, top);
   function zoom(f) { cam.dist = Math.max(2, Math.min(90, cam.dist * f)); }
@@ -67,7 +84,7 @@ function openSkillEditor() {
     s.addEventListener('input', function () { n.textContent = (+s.value).toFixed(2); fn(+s.value); }); return s;
   }
   function render() {
-    body.innerHTML = ''; sel.value = SE.id; var a = seAn(), sk = SKILLS[SE.id];
+    body.innerHTML = ''; sel.value = SE.id; var a = seAn(), sk = seSk(), bk = seBK();
     var tabs = mk('div', 'display:flex;margin-bottom:4px', null, body);
     [['motion', '🕺 Motion'], ['fx', '✨ Effects'], ['time', '⏱ Timing']].forEach(function (t) { var b = B(t[1], function () { SE.tab = t[0]; render(); }, tabs); b.style.flex = '1'; if (SE.tab === t[0]) b.style.background = '#2a4a9a'; });
     if (SE.msg) mk('div', 'color:#ffd54f;margin:2px 0', SE.msg, body);
@@ -75,12 +92,13 @@ function openSkillEditor() {
       var keys = a && a.keys, dur = (a && a.dur) || 0.6;
       var sc = slider(0, 1, 0.01, SE.t, function (v) { SE.t = v; SE.busy = 0; seHold(); }, body, 'Scrub (time)');
       var kr = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0', null, body);
-      if (!keys || !keys.length) mk('div', 'color:#9ab;padding:4px', 'No custom pose - the game default plays. Pick a preset to start:', kr);
+      if (bk === 'w' && keys && keys.length) mk('div', 'color:#9ab;padding:4px', 'Walk/run cycle: first and last key should match so it loops. The scrub slider shows one full stride.', kr);
+      if (!keys || !keys.length) mk('div', 'color:#9ab;padding:4px', bk === 'w' ? 'No custom cycle - the game default plays. Pick a preset to start:' : 'No custom pose - the game default plays. Pick a preset to start:', kr);
       else keys.forEach(function (k, i) { var b = B('K' + (i + 1) + ' · ' + k[0].toFixed(2), function () { SE.sel = i; SE.t = k[0]; SE.busy = 0; render(); seHold(); }, kr); if (i === SE.sel) b.style.background = '#b8860b'; });
       var br = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0', null, body);
       var ps = mk('select', 'padding:7px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px;margin:2px', null, br);
-      [['', 'Preset pose…'], ['slash', 'Slash swing'], ['cast', 'Cast / raise arms'], ['spin', 'Spin'], ['neutral', 'Neutral (blank)']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
-      ps.addEventListener('change', function () { if (!ps.value) return; var f = { slash: seSlashKeys, cast: seCastKeys, spin: seSpinKeys, neutral: seNeutralKeys }[ps.value]; seAn(true).keys = f(); if (ps.value === 'slash') a = seAn(), a.dur = 0.6; if (ps.value === 'spin') seAn().dur = 0.8; SE.sel = 0; SE.t = 0; seCommit(); render(); seHold(); });
+      (bk === 'w' ? [['', 'Preset pose…'], ['walk', 'Walk cycle'], ['run', 'Run cycle'], ['neutral', 'Neutral (blank)']] : bk === 'b' ? [['', 'Preset pose…'], ['bow', 'Bow draw & release'], ['neutral', 'Neutral (blank)']] : bk === 'm' ? [['', 'Preset pose…'], ['slash', 'Slash swing'], ['back', 'Backhand sweep'], ['slam', 'Overhead slam'], ['thrust', 'Thrust'], ['spin', 'Spin'], ['neutral', 'Neutral (blank)']] : [['', 'Preset pose…'], ['slash', 'Slash swing'], ['cast', 'Cast / raise arms'], ['spin', 'Spin'], ['neutral', 'Neutral (blank)']]).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
+      ps.addEventListener('change', function () { if (!ps.value) return; var f = { slash: seSlashKeys, cast: seCastKeys, spin: seSpinKeys, neutral: seNeutralKeys }[ps.value] || function () { return basicPreset(ps.value); }; seAn(true).keys = f(); if (bk === 'w') { seAn().dur = 1; } else if (bk) { seAn().dur = ps.value === 'slam' ? 0.7 : ps.value === 'bow' ? 0.65 : 0.55; } if (ps.value === 'slash') a = seAn(), a.dur = 0.6; if (ps.value === 'spin') seAn().dur = 0.8; SE.sel = 0; SE.t = 0; seCommit(); render(); seHold(); });
       if (keys && keys.length) {
         B('+ Key here', function () { var v = skPoseAt(keys, SE.t); v.unshift(SE.t); keys.push(v); keys.sort(function (x, y) { return x[0] - y[0]; }); SE.sel = keys.indexOf(v); seCommit(); render(); seHold(); }, br, '#1f7a3a');
         B('Delete key', function () { if (keys.length > 2) { keys.splice(SE.sel, 1); SE.sel = Math.max(0, SE.sel - 1); seCommit(); render(); seHold(); } else SE.msg = 'Keep at least 2 keys.'; }, br, '#8a2a2a');
@@ -89,17 +107,26 @@ function openSkillEditor() {
         slider(0, 1, 0.01, k[0], function (v) { k[0] = v; SE.t = v; seCommit(); seHold(); }, body, 'Key ' + (SE.sel + 1) + ' time');
         SK_CH.forEach(function (c, ci) { slider(c[3], c[4], 0.01, k[ci + 1], function (v) { k[ci + 1] = v; SE.t = k[0]; SE.busy = 0; seCommit(); seHold(); }, body, c[1]); });
       }
+    } else if (SE.tab === 'fx' && bk && bk !== 'm') {
+      mk('div', 'color:#9ab;margin:6px 0', bk === 'b' ? 'The bow uses the standard arrow effect - nothing to change here. Use Motion and Timing.' : 'Walking/running has no visual effects - use Motion and Timing.', body);
     } else if (SE.tab === 'fx') {
-      mk('div', 'color:#9ab;margin:2px 0', 'Skill colour works for skills that use a colour (Whirlwind, Frost Nova, Fire Bolt, Quake, Holy Nova, Dragon Wrath, bolts…).', body);
+      if (bk === 'm') mk('div', 'color:#9ab;margin:2px 0', 'Slash colour and size of this attack.', body); else mk('div', 'color:#9ab;margin:2px 0', 'Skill colour works for skills that use a colour (Whirlwind, Frost Nova, Fire Bolt, Quake, Holy Nova, Dragon Wrath, bolts…).', body);
       var cc = mk('input', 'width:60px;height:30px', null, null); cc.type = 'color'; cc.value = seHex(a && a.color != null ? a.color : (sk.color || 0xffffff));
       field('Skill colour', body, cc); var ck = mk('input', '', null, null); ck.type = 'checkbox'; ck.checked = !!(a && a.color != null); field('Override colour', body, ck);
       function setCol() { var an = seAn(true); if (ck.checked) an.color = parseInt(cc.value.slice(1), 16); else delete an.color; seCommit(); }
       cc.addEventListener('input', function () { ck.checked = true; setCol(); }); ck.addEventListener('change', setCol);
       slider(0.4, 2.5, 0.05, (a && a.size) || 1, function (v) { seAn(true).size = v; seCommit(); }, body, 'Size (radius/range)');
-      var bs = mk('select', 'padding:7px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, null);
-      [['none', 'None'], ['ring', 'Ring on cast'], ['pillar', 'Light pillar'], ['both', 'Ring + pillar']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; bs.appendChild(op); }); bs.value = (a && a.burst) || 'none';
-      bs.addEventListener('change', function () { seAn(true).burst = bs.value; seCommit(); }); field('Cast burst', body, bs);
-      var bc = mk('input', 'width:60px;height:30px', null, null); bc.type = 'color'; bc.value = seHex(a && a.bcolor != null ? a.bcolor : 0xffffff); bc.addEventListener('input', function () { seAn(true).bcolor = parseInt(bc.value.slice(1), 16); seCommit(); }); field('Burst colour', body, bc);
+      var bs = bk ? mk('select', 'display:none', null, null) : mk('select', 'padding:7px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, null);
+      if (!bk) [['none', 'None'], ['ring', 'Ring on cast'], ['pillar', 'Light pillar'], ['both', 'Ring + pillar']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; bs.appendChild(op); }); bs.value = (a && a.burst) || 'none';
+      bs.addEventListener('change', function () { seAn(true).burst = bs.value; seCommit(); }); if (!bk) field('Cast burst', body, bs);
+      var bc = mk('input', 'width:60px;height:30px', null, null); bc.type = 'color'; bc.value = seHex(a && a.bcolor != null ? a.bcolor : 0xffffff); bc.addEventListener('input', function () { seAn(true).bcolor = parseInt(bc.value.slice(1), 16); seCommit(); }); if (!bk) field('Burst colour', body, bc);
+    } else if (bk) {
+      if (bk === 'w') slider(0.3, 3, 0.05, (a && a.rate) || 1, function (v) { seAn(true).rate = v; seCommit(); }, body, 'Step speed x');
+      else {
+        slider(0.2, 2, 0.05, (a && a.dur) || (bk === 'b' ? 0.65 : 0.55), function (v) { seAn(true).dur = v; seCommit(); }, body, 'Animation length (s)');
+        slider(0.1, 0.9, 0.01, (a && a.hit != null) ? a.hit : (bk === 'b' ? 0.5 : 0.47), function (v) { seAn(true).hit = v; seCommit(); }, body, bk === 'b' ? 'Arrow release at' : 'Hit lands at');
+      }
+      mk('div', 'color:#9ab;margin:4px 0', bk === 'w' ? 'Walking plays when you move the stick slowly, running when you push it far. The pose blends in smoothly.' : 'Basic melee is a 3-hit combo: attack 1, 2, 3 (finisher, +35% damage). It resets after a short pause.', body);
     } else {
       slider(0.2, 3, 0.05, (a && a.dur) || 0.6, function (v) { seAn(true).dur = v; seCommit(); }, body, 'Animation length (s)');
       slider(0, 1.5, 0.05, (a && a.pre) || 0, function (v) { seAn(true).pre = v; seCommit(); }, body, 'Wind-up delay (s)');

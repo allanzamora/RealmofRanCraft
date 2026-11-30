@@ -13,7 +13,7 @@ function mkDesc(d) {
 }
 function mkRow(parent, d) {
   var b = ITEMS[d.b], r = h('div', 'item', null, parent), ic = iconEl(r, b.icon, b.emoji || '?');
-  if (d.s > 0) { ic.style.position = 'relative'; h('span', 'sbadge', '★' + d.s, ic); }
+  if (d.s > 0) starNeon(ic, d.s);
   var nm = h('div', 'nm', null, r); h('div', b.rare ? 'rare' : null, (b.rare ? '★ ' : '') + b.name + (d.u ? ' +' + d.u : ''), nm); h('div', 'ds', mkDesc(d), nm);
   return { row: r, nm: nm };
 }

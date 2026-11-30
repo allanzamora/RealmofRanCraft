@@ -129,11 +129,11 @@ function mapEditBuild(m) {
     (ed.decor || []).forEach(function (d) {
       var y0 = d[5] || 0; OBS_FY = y0;
       var g = meDecorMesh(d[0], d[3], d); g.position.set(d[1], y0, d[2]);
-      var isSt = d[0] === 'stairs' || d[0] === 'rstairs', sq = d[0] === 'cube' || isSt || ME_SQ[d[0]], ry = sq ? (d[4] || 0) : (d[1] * 7.3 + d[2] * 3.1) % 6.28; g.rotation.y = ry; worldGroup.add(g);
+      var isSt = d[0] === 'stairs' || d[0] === 'rstairs', sq = d[0] === 'cube' || isSt || ME_SQ[d[0]], ry = sq ? (d[4] || 0) : (d[1] * 7.3 + d[2] * 3.1) % 6.28; g.rotation.y = ry; var sw = isSt ? 1 : (d[9] || 1), shh = isSt ? 1 : (d[10] || 1); if (sw !== 1 || shh !== 1) g.scale.set(sw, shh, sw); worldGroup.add(g);   // Map Editor: width / height multipliers
       if (g.userData && g.userData.an) g.userData.an.forEach(function (fn) { ME_ANIMS.push({ f: fn, x: d[1], z: d[2], ph: (d[1] * 0.37 + d[2] * 0.21) % 6 }); });
       var cs = Math.cos(ry), sn = Math.sin(ry);
       function at(u, v, r) { addObstacle(d[1] + u * cs + v * sn, d[2] - u * sn + v * cs, r); }
-      if (d[0] === 'cube') { for (var u = -d[3]; u <= d[3] + 0.01; u += Math.min(1.5, d[3])) for (var v = -d[3]; v <= d[3] + 0.01; v += Math.min(1.5, d[3])) at(u, v, 1.0); }
+      if (d[0] === 'cube') { var cw = d[3] * sw; for (var u = -cw; u <= cw + 0.01; u += Math.min(1.5, cw)) for (var v = -cw; v <= cw + 0.01; v += Math.min(1.5, cw)) at(u, v, 1.0); }
       else if (isSt) {   // walkable ramp; side rails + the tall end block people at ground level (the low end is the entrance)
         var s = d[3], R = d[6] || 2.4 * s, L = d[7] || 3 * s; FL.stairs.push({ x: d[1], z: d[2], s: s, R: R, L: L, rot: ry, y0: y0 });
         for (var u2 = -L / 2; u2 <= L / 2 + 0.01; u2 += 1.5) { at(u2, s + 0.6, 0.6); at(u2, -s - 0.6, 0.6); }
@@ -143,12 +143,12 @@ function mapEditBuild(m) {
           OBS_FY = y0;
         }
       }
-      else if (ME_FOOT[d[0]]) ME_FOOT[d[0]](d[3], at);
-      else addObstacle(d[1], d[2], d[3] * (d[0] === 'tree' ? 1 : 1.1));
+      else if (ME_FOOT[d[0]]) ME_FOOT[d[0]](d[3] * sw, at);
+      else addObstacle(d[1], d[2], d[3] * sw * (d[0] === 'tree' ? 1 : 1.1));
     });
     (ed.walls || []).forEach(function (w) {
-      var dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz), y0 = w[4] || 0; if (L < 0.5) return; OBS_FY = y0;
-      if (!w[5]) { var b = new THREE.Mesh(new THREE.BoxGeometry(L, 5, 1.2), meMats().wall); b.position.set((w[0] + w[2]) / 2, y0 + 2.5, (w[1] + w[3]) / 2); b.rotation.y = -Math.atan2(dz, dx); b.castShadow = true; b.receiveShadow = true; worldGroup.add(b); }   // w[5] = invisible wall: collision only
+      var dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz), y0 = w[4] || 0, wh = w[6] || 5, wt = w[7] || 1.2; if (L < 0.5) return; OBS_FY = y0;
+      if (!w[5]) { var b = new THREE.Mesh(new THREE.BoxGeometry(L, wh, wt), meMats().wall); b.position.set((w[0] + w[2]) / 2, y0 + wh / 2, (w[1] + w[3]) / 2); b.rotation.y = -Math.atan2(dz, dx); b.castShadow = true; b.receiveShadow = true; worldGroup.add(b); }   // w[5] = invisible wall: collision only
       for (var t = 0; t <= L + 0.01; t += 1.5) addObstacle(w[0] + dx * t / L, w[1] + dz * t / L, 1.0);
     });
     BL.cols = {}; BL.on = false;

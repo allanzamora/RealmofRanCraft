@@ -1,5 +1,5 @@
 /* mapedit_props.js - extra Map Editor props: buildings, ruins, bridges, fences, themed objects from the other maps. ME_PREFAB[kind](s, g, d) builds the mesh (s = size), ME_FOOT[kind](s, at) adds the collision circles (at(u, v, r) in local coords), ME_SQ = kinds that rotate in 90-degree steps. */
-var ME_SQ = { house: 1, tower: 0, castlewall: 1, ruins: 1, gate: 1, temple: 1, fence: 1, bridge: 1, stall: 1, wagon: 1, windmill: 1, igloo: 1, throne: 1, signpost: 1, hut: 1, wall2: 1 };
+var ME_SQ = { roadtile: 1, roadtile2: 1, house: 1, tower: 0, castlewall: 1, ruins: 1, gate: 1, temple: 1, fence: 1, bridge: 1, stall: 1, wagon: 1, windmill: 1, igloo: 1, throne: 1, signpost: 1, hut: 1, wall2: 1 };
 var ME_PREFAB = {}, ME_FOOT = {};
 (function () {
   function glow(c, e) { return new THREE.MeshStandardMaterial({ color: c, emissive: e == null ? c : e, emissiveIntensity: 0.9, roughness: 0.6 }); }
@@ -79,4 +79,28 @@ var ME_PREFAB = {}, ME_FOOT = {};
   ME_FOOT.wall2 = function (s, at) { row(s * 4, s * 0.5, function (u) { at(u, 0, s * 0.45); }); };
   ME_PREFAB.statue2 = function (s, g) { var m = mc(0xb0aa9a); B(g, s * 1.2, s * 0.6, s * 1.2, 0, s * 0.3, 0, mc(0x8a8478)); C(g, s * 0.35, s * 0.5, s * 1.8, 0, s * 1.5, 0, m, 8); S(g, s * 0.3, 0, s * 2.7, 0, m); B(g, s * 0.2, s * 1.4, s * 0.2, s * 0.55, s * 2.2, 0, m).rotation.z = -0.5; B(g, s * 0.1, s * 1.2, s * 0.1, s * 0.9, s * 3.0, 0, glow(0xcfd8e8)); };
   ME_FOOT.statue2 = function (s, at) { at(0, 0, s * 0.8); };
+})();
+
+/* ---- road tiles (flat, walkable, snap to a grid in the editor): 1 = cobblestone, 2 = brick. One textured slab each, so long roads stay cheap. ---- */
+(function () {
+  var mats = {};
+  function tex(kind) {
+    try {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d');
+      if (kind === 1) {      // cobblestone: rounded grey stones with dark mortar
+        g.fillStyle = '#4a4a50'; g.fillRect(0, 0, 128, 128);
+        for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) { var sh = 108 + ((r * 5 + c * 3) % 5) * 9; g.fillStyle = 'rgb(' + sh + ',' + (sh - 2) + ',' + (sh + 4) + ')'; var x = c * 32 + (r % 2 ? 16 : 0) - 16 * 0, y = r * 32; g.beginPath(); if (g.roundRect) g.roundRect(x + 2 - (r % 2 ? 0 : 0), y + 2, 28, 28, 7); else g.rect(x + 2, y + 2, 28, 28); g.fill(); if (r % 2 && c === 3) { g.beginPath(); g.rect(x - 128 + 2, y + 2, 28, 28); g.fill(); } }
+      } else {               // brick: red-brown bricks in running bond with a lighter edge trim
+        g.fillStyle = '#6a4a3a'; g.fillRect(0, 0, 128, 128);
+        for (var r2 = 0; r2 < 8; r2++) for (var c2 = -1; c2 < 4; c2++) { var cl = 150 + ((r2 * 7 + c2 * 11) % 4) * 12; g.fillStyle = 'rgb(' + cl + ',' + Math.round(cl * 0.42) + ',' + Math.round(cl * 0.3) + ')'; g.fillRect(c2 * 32 + (r2 % 2 ? 16 : 0) + 1.5, r2 * 16 + 1.5, 29, 13); }
+        g.strokeStyle = '#e8c27a'; g.lineWidth = 6; g.strokeRect(0, 0, 128, 128);
+      }
+      var t = new THREE.CanvasTexture(cv); return t;
+    } catch (e) { return null; }
+  }
+  function mat(kind) { if (!mats[kind]) { var t = tex(kind); mats[kind] = new THREE.MeshStandardMaterial(t ? { map: t, roughness: 1 } : { color: kind === 1 ? 0x8d8d92 : 0xa8523a, roughness: 1 }); } return mats[kind]; }
+  [['roadtile', 1], ['roadtile2', 2]].forEach(function (rt) {
+    ME_PREFAB[rt[0]] = function (s, g) { var o = new THREE.Mesh(new THREE.BoxGeometry(s * 2, 0.16, s * 2), mat(rt[1])); o.position.y = 0.08; o.receiveShadow = true; g.add(o); };
+    ME_FOOT[rt[0]] = function () {};      // flat: you walk over it
+  });
 })();

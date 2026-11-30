@@ -1,9 +1,6 @@
-/* world.js - shared world building: obstacles, textures, scatter, portal, camp, environment, weather */
-/* =====================================================================
-   WORLD: every map is built on demand (terrain, props, camp/village, portal, weather)
-   ===================================================================== */
+
 var obstacles = [], bigObs = [], obGrid = {};
-var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;   // OBS_TAG: 'sc' = scatter() prop, 'rk' = addRocks() rock, 'ed' = placed by the Map Editor data. OBS_FY = height of the floor an obstacle stands on
+var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;  
 function addObstacle(x, z, r) {
   var o = { x: x, z: z, r: r, tag: OBS_TAG, fy: OBS_FY };
   obstacles.push(o);
@@ -141,6 +138,15 @@ function addMountains(g, m, color) {
   }
 }
 
+function addBoundaryWall(g, m, color) {   // a solid stone wall around the edge of the map (like the PvP arena) - replaces the far-away mountains
+  if (m.arena || m.moba || m.noWall) return;
+  var c = new THREE.Color(color || 0x6a5a4a), R = m.R + 1, hh = 13;
+  var mat = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.8), side: THREE.DoubleSide, roughness: 1, flatShading: true });
+  var wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, hh, 72, 1, true), mat); wall.position.y = hh / 2; g.add(wall);
+  var top = new THREE.Mesh(new THREE.TorusGeometry(R, 0.9, 6, 72), new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(1.15), roughness: 1 })); top.rotation.x = Math.PI / 2; top.position.y = hh; g.add(top);
+  var band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 1.6, 72, 1, true), new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.55), side: THREE.DoubleSide, roughness: 1 })); band.position.y = 1.0; g.add(band);
+  for (var i = 0; i < 36; i++) { var a = i / 36 * TAU, tw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 2.6), mat); tw.position.set(Math.cos(a) * R, hh + 1.2, Math.sin(a) * R); tw.rotation.y = -a; g.add(tw); }   // battlements
+}
 function makePortal(g, x, z) {
   var pg = new THREE.Group(); pg.position.set(x, 0, z);
   var stone = stdMat(0x555a66), glow = new THREE.MeshBasicMaterial({ color: 0x66ccff });
@@ -173,7 +179,7 @@ function buildEnvironment(m) {
 
   if (m.build && !(CUR_EDIT && CUR_EDIT.nb)) { var bt = OBS_TAG; OBS_TAG = 'bd'; try { m.build(g, m); } finally { OBS_TAG = bt; } }   // 'bd' = the map's own built-in walls/furniture (the Map Editor can unlock these)
   if (!m.hub && !m.noCamp) buildCamp(g, m);
-  addMountains(g, m, T.mount);
+  addBoundaryWall(g, m, T.mount);
 
   // clouds
   var cmat = new THREE.MeshBasicMaterial({ color: T.cloud, transparent: true, opacity: 0.88, fog: false });
@@ -196,6 +202,7 @@ function buildEnvironment(m) {
 }
 
 function updateWeather(dt) {
+  if (curMap && curMap.tick) curMap.tick(dt);
   if (!weather) return;
   var p = weather.pos, px = P.pos.x, pz = P.pos.z, up = weather.kind === 'ember';
   for (var i = 0; i < weather.N; i++) {

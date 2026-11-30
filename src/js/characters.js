@@ -1,7 +1,4 @@
-/* characters.js - procedural humanoid rig, weapons, name tags, animation, NPCs/bots/enemy creation */
-/* =====================================================================
-   HUMANOID CHARACTER RIG (procedural, articulated)
-   ===================================================================== */
+
 function makeHumanoid(o) {
   var def = { scale: 1, bulk: 1, thin: false, skin: 0xffcc99, shirt: 0x3366cc, pants: 0x333344, boots: 0x2a1c10, hair: 0x3a2616, eye: 0x111111 };
   for (var key in def) if (o[key] === undefined) o[key] = def[key];
@@ -32,7 +29,7 @@ function makeHumanoid(o) {
   var hairStyles = null, crownG = null, maskG = null, ssjWings = null, cwings = null, hmodels = null, ssjG = null, aura = null, hm = null, padMeshes = [], gloveMeshes = [], helmMeshes = [], hairMeshes = [], wings = [];
   var gzTrim = o.gear ? M(0x1adcff, { emissive: 0x0a8cb0, emissiveIntensity: 0.7, roughness: 0.4 }) : null;
   var gzPanel = o.gear ? M(0x174650, { roughness: 0.6 }) : null;
-  var gzArmorMeshes = [], gzGloveMeshes = [], gzPantsMeshes = [], radArmorMeshes = [], radGloveMeshes = [], radPantsMeshes = [], snArmorMeshes = [], snGloveMeshes = [], snPantsMeshes = [], santaG = null;
+  var dragonG = null, dragonFlame = null, gzArmorMeshes = [], gzGloveMeshes = [], gzPantsMeshes = [], radArmorMeshes = [], radGloveMeshes = [], radPantsMeshes = [], snArmorMeshes = [], snGloveMeshes = [], snPantsMeshes = [], santaG = null;
   var snWhite = o.gear ? M(0xf6f6f6, { roughness: 0.95 }) : null, snBlack = o.gear ? M(0x16161a, { roughness: 0.5 }) : null, snGold = o.gear ? M(0xffd54f, { emissive: 0x6a4a00, emissiveIntensity: 0.6, metalness: 0.7, roughness: 0.3 }) : null, snRed = o.gear ? M(0xd01c1c, { roughness: 0.8 }) : null;
   var radGold = o.gear ? M(0xffd54f, { emissive: 0x8a6a00, emissiveIntensity: 0.8, metalness: 0.6, roughness: 0.3 }) : null;
   var radTeal = o.gear ? M(0x3ff0e0, { emissive: 0x10a090, emissiveIntensity: 1.1, roughness: 0.3 }) : null;
@@ -304,6 +301,16 @@ function makeHumanoid(o) {
     add(box(0.45, 0.1, 0.45), snWhite, santaG, 0, 0.3, 0); add(box(0.37, 0.15, 0.37), snRed, santaG, 0, 0.4, -0.01);
     add(box(0.29, 0.14, 0.3), snRed, santaG, 0, 0.5, -0.06); var hatTip = add(box(0.2, 0.12, 0.3), snRed, santaG, 0, 0.55, -0.22); hatTip.rotation.x = 0.55;
     add(box(0.13, 0.13, 0.13), snWhite, santaG, 0, 0.5, -0.4);
+    dragonFlame = M(0xff6a1a, { emissive: 0xff3a00, emissiveIntensity: 1 });      // Dragon Helmet: red horned dragon-head helm with a flame crest
+    var dgR = M(0x8a1210, { metalness: 0.6, roughness: 0.35, emissive: 0x2a0000 }), dgD = M(0x3a0808, { metalness: 0.5, roughness: 0.5 }), dgH = M(0xf0e2b8, { roughness: 0.5 }), dgE = M(0xffe14a, { emissive: 0xffc21a, emissiveIntensity: 1.2 });
+    dragonG = new THREE.Group(); head.add(dragonG); dragonG.visible = false;
+    add(box(0.45, 0.3, 0.45), dgR, dragonG, 0, 0.22, 0); add(box(0.47, 0.07, 0.12), dgD, dragonG, 0, 0.35, 0.2); add(box(0.13, 0.22, 0.1), dgD, dragonG, 0, 0.12, 0.25);
+    [-1, 1].forEach(function (sx) {
+      add(box(0.06, 0.22, 0.3), dgD, dragonG, sx * 0.24, 0.08, 0.02); add(box(0.08, 0.04, 0.04), dgE, dragonG, sx * 0.11, 0.24, 0.23, true);
+      var h1 = add(box(0.08, 0.26, 0.08), dgH, dragonG, sx * 0.2, 0.46, -0.02); h1.rotation.z = -sx * 0.35; h1.rotation.x = -0.25;
+      var h2 = add(box(0.06, 0.2, 0.06), dgH, dragonG, sx * 0.3, 0.62, -0.1); h2.rotation.z = -sx * 0.7; h2.rotation.x = -0.45;
+    });
+    for (var di = 0; di < 4; di++) { var sp2 = add(box(0.07, 0.2 - di * 0.025, 0.09), dragonFlame, dragonG, 0, 0.44 - di * 0.02, 0.12 - di * 0.12, true); sp2.rotation.x = -0.4; }
     helmMeshes.push(dome, visor, crest, side);
     helmMeshes.forEach(function (m) { m.visible = false; });
   }
@@ -458,6 +465,31 @@ function makeHumanoid(o) {
     });
   }
 
+  // Dragon Wings (Red Dragon drop): red bone arms with ivory claws and a glowing red bat-wing membrane
+  var wingsG4 = null;
+  if (o.gear) {
+    var dwBone = M(0x5a0c0a, { roughness: 0.6 }), dwClaw = M(0xf0e2b8, { roughness: 0.5 }), dwMem = M(0xd02a14, { roughness: 0.5, transparent: true, opacity: 0.75, side: THREE.DoubleSide, emissive: 0x2a0000 });
+    wingsG4 = new THREE.Group(); wingsG4.position.set(0, 0.42, -0.17); torso.add(wingsG4); wingsG4.visible = false; wingsG4.userData.mem = dwMem;
+    var dJ = [0.5, 0.3], dT = [0.95, 0.72], dE = [[0.05, -0.28], [0.32, -0.42], [0.64, -0.36], [1.02, -0.1]];
+    function dseg(g, mat, x0, y0, x1, y1, th2, d) {
+      var L = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), gg = new THREE.BoxGeometry(L, th2, d); gg.translate(L / 2, 0, 0);
+      var m = new THREE.Mesh(gg, mat); m.position.set(x0, y0, 0); m.rotation.z = Math.atan2(y1 - y0, x1 - x0); g.add(m); return m;
+    }
+    [-1, 1].forEach(function (sx) {
+      var wg4 = new THREE.Group(); wg4.position.x = sx * 0.08; wg4.rotation.y = sx * 0.7; wingsG4.add(wg4);
+      var inn = new THREE.Group(); inn.scale.x = sx; wg4.add(inn);
+      dseg(inn, dwBone, 0, 0, dJ[0], dJ[1], 0.08, 0.05); dseg(inn, dwBone, dJ[0], dJ[1], dT[0], dT[1], 0.06, 0.05);
+      var cl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 4), dwClaw); cl.position.set(dJ[0], dJ[1] + 0.08, 0); inn.add(cl);
+      var cl2 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 4), dwClaw); cl2.position.set(dT[0] + 0.05, dT[1] + 0.05, 0); cl2.rotation.z = -1.1; inn.add(cl2);
+      dE.forEach(function (e) { dseg(inn, dwBone, dT[0], dT[1], e[0], e[1], 0.04, 0.035); });
+      if (THREE.ShapeGeometry && THREE.Shape) {
+        var sh4 = new THREE.Shape(); sh4.moveTo(dJ[0], dJ[1]); sh4.lineTo(dT[0], dT[1]); sh4.lineTo(dE[3][0], dE[3][1]); sh4.lineTo(dE[2][0], dE[2][1]); sh4.lineTo(dE[1][0], dE[1][1]); sh4.lineTo(dE[0][0], dE[0][1]); sh4.lineTo(0.05, 0.02);
+        var ms4 = new THREE.Mesh(new THREE.ShapeGeometry(sh4), dwMem); ms4.position.z = -0.01; inn.add(ms4);
+      }
+      wings.push({ g: wg4, sx: sx });
+    });
+  }
+
   // "God of Helmet": Godzilla-style armoured head with blue glowing spines (Croczilla drop)
   var godG = null, godMat = null, flameMat = null;
   if (o.gear) {
@@ -486,7 +518,7 @@ function makeHumanoid(o) {
   root.scale.setScalar(o.scale);
   return { root: root, mats: mats, groundAura: gAura, rig: { groundAura: gAura, body: body, hips: hips, torso: torso, head: head, armL: armL, armR: armR, legL: legL, legR: legR, cape: cape, wpn: wpn, armor: armor, armorMat: armorMat,
     pantsMat: pantsMat, padMat: padMat, padMeshes: padMeshes, glovesMat: glovesMat, gloveMeshes: gloveMeshes, helmMat: helmMat, helmMeshes: helmMeshes,
-    hairMeshes: hairMeshes, hairStyles: hairStyles, faceSets: faceSets, cwings: cwings, ctArmor: ctArmor, ctGlove: ctGlove, ctPants: ctPants, ctMats: CT, hmodels: hmodels, santaG: santaG, snArmorMeshes: snArmorMeshes, snGloveMeshes: snGloveMeshes, snPantsMeshes: snPantsMeshes, necklaceG: necklaceG, ringL: armL.ring, ringR: armR.ring, crownG: crownG, maskG: maskG, ssjWings: ssjWings, ssjG: ssjG, aura: aura, skirt: skirt, hairMat: hm, shirtMats: shirtMats, wingMat: wingMat, wingsG: wingsG, wingsG2: wingsG2, wingsG3: wingsG3, wingMat2: wingMat2, gzTrim: gzTrim, radArmorMeshes: radArmorMeshes, radGloveMeshes: radGloveMeshes, radPantsMeshes: radPantsMeshes, gzArmorMeshes: gzArmorMeshes, gzGloveMeshes: gzGloveMeshes, gzPantsMeshes: gzPantsMeshes, wings: wings, godG: godG, godMat: godMat, flameMat: flameMat } };
+    hairMeshes: hairMeshes, hairStyles: hairStyles, faceSets: faceSets, cwings: cwings, ctArmor: ctArmor, ctGlove: ctGlove, ctPants: ctPants, ctMats: CT, hmodels: hmodels, santaG: santaG, dragonG: dragonG, wingsG4: wingsG4, dragonFlame: dragonFlame, snArmorMeshes: snArmorMeshes, snGloveMeshes: snGloveMeshes, snPantsMeshes: snPantsMeshes, necklaceG: necklaceG, ringL: armL.ring, ringR: armR.ring, crownG: crownG, maskG: maskG, ssjWings: ssjWings, ssjG: ssjG, aura: aura, skirt: skirt, hairMat: hm, shirtMats: shirtMats, wingMat: wingMat, wingsG: wingsG, wingsG2: wingsG2, wingsG3: wingsG3, wingMat2: wingMat2, gzTrim: gzTrim, radArmorMeshes: radArmorMeshes, radGloveMeshes: radGloveMeshes, radPantsMeshes: radPantsMeshes, gzArmorMeshes: gzArmorMeshes, gzGloveMeshes: gzGloveMeshes, gzPantsMeshes: gzPantsMeshes, wings: wings, godG: godG, godMat: godMat, flameMat: flameMat } };
 }
 
 
@@ -499,6 +531,7 @@ function setWeapon(c, kind, color, glow) {
   }
   var metal = new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.3, emissive: glow ? color : 0x000000, emissiveIntensity: glow ? 0.7 : 0 });
   c.wMat = metal;
+  if (kind === 'none') return;                 // Item Editor: preview without any weapon
   var wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1c, roughness: 0.9 });
   function add(geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; holder.add(m); return m; }
   if (kind === 'axe') {
@@ -718,11 +751,11 @@ function startDeath(c, pos) {
 function setSheath(c, mode) {            // mode: 'hand' | 'back' | 'shoulder' (walk carry)
   if (c.sheathed === mode) return; c.sheathed = mode;
   var w = c.rig.wpn; if (w.parent) w.parent.remove(w);
-  if (mode === 'back' && (c.wKind === 'bow' || c.wKind === 'godbow')) { c.rig.torso.add(w); w.position.set(0.05, 0.5, -0.3); w.rotation.set(Math.PI / 2, -0.6, -Math.PI / 2); w.scale.setScalar(1.0); }   // bow slung diagonally across the back like the sword, curve facing outward
-  else if (mode === 'back') { c.rig.torso.add(w); w.position.set(0.28, 0.72, -0.3); w.rotation.set(0.05, 0, Math.PI - 0.55); w.scale.setScalar(0.72); }   // handle level with the helmet, blade points down across the back
-  else if (mode === 'carry') { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(4.0, 0, 0.1); w.scale.setScalar(1); }   // walk: relaxed grip, blade trails pointing down/back (Ran Online style)
-  else if ((c.wKind === 'bow' || c.wKind === 'godbow')) { c.rig.armL.el.add(w); w.position.set(0, -0.26, 0); w.scale.setScalar(1.3); }       // bow is held in the left hand
-  else { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(1.9, 0, 0); w.scale.setScalar(1); }
+  if (mode === 'back' && (c.wKind === 'bow' || c.wKind === 'godbow')) { c.rig.torso.add(w); w.position.set(0.05, 0.5, -0.3); w.rotation.set(Math.PI / 2, -0.6, -Math.PI / 2); w.scale.setScalar(1.0 * (c.wSize || 1)); }   // bow slung diagonally across the back like the sword, curve facing outward
+  else if (mode === 'back') { c.rig.torso.add(w); w.position.set(0.28, 0.72, -0.3); w.rotation.set(0.05, 0, Math.PI - 0.55); w.scale.setScalar(0.72 * (c.wSize || 1)); }   // handle level with the helmet, blade points down across the back
+  else if (mode === 'carry') { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(4.0, 0, 0.1); w.scale.setScalar(1 * (c.wSize || 1)); }   // walk: relaxed grip, blade trails pointing down/back (Ran Online style)
+  else if ((c.wKind === 'bow' || c.wKind === 'godbow')) { c.rig.armL.el.add(w); w.position.set(0, -0.26, 0); w.scale.setScalar(1.3 * (c.wSize || 1)); }       // bow is held in the left hand
+  else { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(1.9, 0, 0); w.scale.setScalar(1 * (c.wSize || 1)); }
 }
 function updateSheath(c, a, dt) {
   if (!c.sheath) return;
@@ -809,10 +842,14 @@ function danceFx(id, t) {
 function animateChar(c, dt, spd) {
   if (c.croc) animCroc(c, dt, spd);
   if (c.box) animBox(c, dt, spd);
+  if (c.dragon) animDragon(c, dt, spd);
   var r = c.rig, t = performance.now() / 1000;
+  if (c.demo) spd = c.demo.spd;      // Skill Animation Editor: preview walking / running in place
   if (r.ringL) ringFxUpdate(r, t);
+  if (c.demo) c.mv = clamp(spd / 4.2, 0, 1.3);
   c.mv = lerp(c.mv, clamp(spd / 4.2, 0, 1.3), Math.min(1, dt * 12));
   c.phase += dt * spd * (c.carry ? 3.0 : 1.9) / Math.sqrt(c.scale);
+  if (c.demo && c.demo.phase != null) c.phase = c.demo.phase;
   var mv = c.mv, sw = Math.sin(c.phase), co = Math.cos(c.phase);
   var aR = -0.2 + sw * 0.25 * mv, eR = -0.9 - 0.15 * mv;
   var aL = -sw * 0.55 * mv, eL = -0.25 - 0.25 * mv * (sw > 0 ? 1 : 0.3);
@@ -821,7 +858,7 @@ function animateChar(c, dt, spd) {
   if (a) {
     if (!a.hold) a.t += dt;
     var k = Math.min(1, a.t / a.dur);
-    if (a.keys) { CL = skPoseAt(a.keys, k); aR = CL[0]; eR = CL[1]; aL = CL[2]; eL = CL[3]; armRZ = CL[4]; armLZ = CL[5]; tw = CL[6]; lean = CL[7]; headX = CL[8]; bodyYaw = CL[9]; lunge = CL[10]; bodyY = CL[11]; }
+    if (a.keys) { CL = skPoseAt(a.keys, k); aR = CL[0]; eR = CL[1]; aL = CL[2]; eL = CL[3]; armRZ = CL[4]; armLZ = CL[5]; tw = CL[6]; lean = CL[7]; headX = CL[8]; bodyYaw = CL[9]; lunge = CL[10]; bodyY = CL[11]; if (a.type === 'shoot') shoot = true; }
     else if (a.type === 'attack') {
       var p = slashPose(k); aR = p[0]; eR = p[1]; tw = p[2]; lean = p[3]; lunge = p[4]; aL = lerp(aL, -0.5, 0.7);
     } else if (a.type === 'shoot') {            // archer pose: wide bent-knee stance, left arm straight at the target holding the bow, right hand draws the string to the cheek
@@ -838,6 +875,15 @@ function animateChar(c, dt, spd) {
       c.deathKnee = kneel * (1 - fall * 0.35);
     }
     if (a.type !== 'death' && !a.hold && a.t >= a.dur) c.anim = null;
+  }
+  var MV = null, mvW = 0;      // custom walking / running cycle (Skill Animation Editor) for the player
+  if (c === P.c && !a && mv > 0.06 && typeof SKILL_ANIMS !== 'undefined') {
+    var ma = SKILL_ANIMS[mv > 0.9 ? 'mv_run' : 'mv_walk'];
+    if (ma && ma.keys && ma.keys.length > 1) {
+      MV = skPoseAt(ma.keys, (((c.phase * (ma.rate || 1) / TAU) % 1) + 1) % 1); mvW = Math.min(1, mv * 1.6);
+      aR = lerp(aR, MV[0], mvW); eR = lerp(eR, MV[1], mvW); aL = lerp(aL, MV[2], mvW); eL = lerp(eL, MV[3], mvW); armRZ = lerp(armRZ, MV[4], mvW); armLZ = lerp(armLZ, MV[5], mvW);
+      tw = lerp(tw, MV[6], mvW); lean = lerp(lean, MV[7], mvW); headX = lerp(headX, MV[8], mvW); bodyYaw = lerp(bodyYaw, MV[9], mvW); lunge = lerp(lunge, MV[10], mvW); bodyY = lerp(bodyY, MV[11], mvW);
+    }
   }
   updateSheath(c, a, dt);
   if (c.hitT > 0) { c.hitT -= dt; lean -= c.hitT * 1.2; }
@@ -862,12 +908,13 @@ function animateChar(c, dt, spd) {
   if ((c.wKind === 'bow' || c.wKind === 'godbow') && c.rig.wpn.parent === r.armL.el) c.rig.wpn.rotation.set(Math.PI / 2 - (aL + eL), 0, 0);   // keep the bow upright whatever the arm does
   if (c.nock) c.nock.visible = !!(a && a.type === 'shoot' && a.t / a.dur < 0.5);
   if (DN && DN.legs) { r.legR.hp.rotation.x = DN.legs[0]; r.legL.hp.rotation.x = DN.legs[1]; r.legR.kn.rotation.x = DN.legs[2]; r.legL.kn.rotation.x = DN.legs[3]; }
+  if (MV) { r.legR.hp.rotation.x = lerp(r.legR.hp.rotation.x, MV[12], mvW); r.legL.hp.rotation.x = lerp(r.legL.hp.rotation.x, MV[13], mvW); r.legR.kn.rotation.x = lerp(r.legR.kn.rotation.x, MV[14], mvW); r.legL.kn.rotation.x = lerp(r.legL.kn.rotation.x, MV[15], mvW); }
   if (CL) { r.legR.hp.rotation.x = CL[12]; r.legL.hp.rotation.x = CL[13]; r.legR.kn.rotation.x = CL[14]; r.legL.kn.rotation.x = CL[15]; }
   r.hips.position.y = 0.97 - kneeB * 0.12 + Math.abs(co) * 0.035 * mv;
   if (a && a.type === 'death') { var dk = c.deathKnee || 0; r.legR.hp.rotation.x = r.legL.hp.rotation.x = -1.0 * dk; r.legR.kn.rotation.x = r.legL.kn.rotation.x = 1.7 * dk; r.hips.position.y = 0.97 - 0.4 * dk; }
   r.body.rotation.y = bodyYaw; r.body.rotation.x = bodyRX; r.body.position.y = bodyY; r.body.position.z = lunge * 0.3;
   if (r.cape) r.cape.rotation.x = 0.08 + mv * 0.5 + Math.sin(t * 3 + c.phase) * 0.05;
-  if (r.wings && r.wings.length && (r.wingsG.visible || r.wingsG2.visible || r.wingsG3.visible)) {
+  if (r.wings && r.wings.length && (r.wingsG.visible || r.wingsG2.visible || r.wingsG3.visible || (r.wingsG4 && r.wingsG4.visible))) {
     var flap = Math.sin(t * (4 + mv * 5)) * (0.1 + mv * 0.14);
     for (var wi = 0; wi < r.wings.length; wi++) { var w = r.wings[wi]; w.g.rotation.y = w.sx * (0.7 - flap); w.g.rotation.z = flap * 0.5 * w.sx * -1; }
   }
@@ -959,12 +1006,14 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   r.snArmorMeshes.forEach(function (m) { m.visible = snA; }); r.snGloveMeshes.forEach(function (m) { m.visible = snG; }); r.snPantsMeshes.forEach(function (m) { m.visible = snP; });
   r.gloveMeshes.forEach(function (m) { m.visible = !!g; }); if (g) r.glovesMat.color.setHex(gzG ? 0x141414 : g.color);
   var godH = !!(hm && hm.model === 'god');
-  var snH = !!(hm && hm.model === 'santa');
-  r.helmMeshes.forEach(function (m) { m.visible = !!hm && !godH && !snH; }); r.hairMeshes.forEach(function (m) { m.visible = (!hm || snH) && !ssj && !mask && hcw < 0; }); if (r.santaG) r.santaG.visible = snH; if (r.godG) r.godG.visible = godH; if (hm) r.helmMat.color.setHex(hm.color);
+  var snH = !!(hm && hm.model === 'santa'), dgH = !!(hm && hm.model === 'dragon');
+  if (r.dragonG) r.dragonG.visible = dgH;
+  r.helmMeshes.forEach(function (m) { m.visible = !!hm && !godH && !snH && !dgH; }); r.hairMeshes.forEach(function (m) { m.visible = (!hm || snH) && !ssj && !mask && hcw < 0; }); if (r.santaG) r.santaG.visible = snH; if (r.godG) r.godG.visible = godH; if (hm) r.helmMat.color.setHex(hm.color);
   if (r.wingsG) {
     var gearW = !!(wg && wg.model === 'gear');
-    r.wingsG.visible = !!wg && !gearW && !gzW; r.wingsG2.visible = gearW; r.wingsG3.visible = gzW;
-    if (wg && !gearW && !gzW) r.wingMat.color.setHex(wg.color);
+    var drW = !!(wg && wg.model === 'dragon');
+    r.wingsG.visible = !!wg && !gearW && !gzW && !drW; r.wingsG2.visible = gearW; r.wingsG3.visible = gzW; if (r.wingsG4) r.wingsG4.visible = drW;
+    if (wg && !gearW && !gzW && !drW) r.wingMat.color.setHex(wg.color);
   }
   var rare = [];
   if (w.rare && pc.wMat) rare.push({ m: pc.wMat, fx: w.fx });
@@ -972,8 +1021,8 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   if (a && a.rare) { if (gzA) gzRare(a.fx); else { rare.push({ m: r.armorMat, fx: a.fx }); rare.push({ m: r.padMat, fx: a.fx }); } }
   if (p && p.rare) { if (gzP) gzRare(p.fx); else rare.push({ m: r.pantsMat, fx: p.fx }); }
   if (g && g.rare) { if (gzG) gzRare(g.fx); else rare.push({ m: r.glovesMat, fx: g.fx }); }
-  if (hm && hm.rare) rare.push({ m: godH ? r.flameMat : r.helmMat, fx: hm.fx });
-  if (wg && wg.rare) { if (gzW) { gzRare(wg.fx); rare.push({ m: r.wingsG3.userData.mem, fx: wg.fx }); } else rare.push({ m: (wg.model === 'gear' ? r.wingMat2 : r.wingMat), fx: wg.fx }); }
+  if (hm && hm.rare) rare.push({ m: godH ? r.flameMat : (dgH && r.dragonFlame ? r.dragonFlame : r.helmMat), fx: hm.fx });
+  if (wg && wg.rare) { if (gzW) { gzRare(wg.fx); rare.push({ m: r.wingsG3.userData.mem, fx: wg.fx }); } else if (wg.model === 'dragon' && r.wingsG4) rare.push({ m: r.wingsG4.userData.mem, fx: wg.fx }); else rare.push({ m: (wg.model === 'gear' ? r.wingMat2 : r.wingMat), fx: wg.fx }); }
   pc.rare = rare;
   var rareMats = rare.map(function (x) { return x.m; });
   pc.mats.forEach(function (m) { if (m.emissive && rareMats.indexOf(m) < 0) { m.emissive.setHex(m.userData.em || 0); m.emissiveIntensity = m.userData.emi || 1; } });
@@ -985,6 +1034,7 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   ug(pc.wMat, eqU('weapon')); ug(gm(r.armorMat, a), eqU('armor')); if (!gzA) ug(r.padMat, eqU('armor')); ug(gm(r.pantsMat, p), eqU('pants'));
   ug(gm(r.glovesMat, g), eqU('gloves')); ug(godH ? r.flameMat : r.helmMat, eqU('helmet')); ug(gzW ? r.gzTrim : (wg && wg.model === 'gear' ? r.wingMat2 : r.wingMat), eqU('wings'));
   pc.upg = up;
+  if (typeof applyItemParts === 'function') applyItemParts(pc, { weapon: w, helmet: vis('helmet'), armor: a, pants: p, gloves: g, wings: vis('wings') });
 }
 var UPG_COL = [0x9bd0ff, 0x6dff9a, 0xffd54f, 0xff7a2a, 0xff4fd8, 0xff3a3a, 0xffffff, 0x3affef];
 function upgColor(l, t) { return l >= MAX_UPG ? new THREE.Color().setHSL((t * 0.6) % 1, 1, 0.6).getHex() : UPG_COL[Math.min(7, Math.floor(l / 10))]; }
@@ -1023,6 +1073,7 @@ function updateUpg(c, dt, t) {
 /* rare (boss) gear: animated neon colours + sparkles */
 var FX_RANGE = { rainbow: [0, 1, 0.35], fire: [0, 0.11, 0.9], ice: [0.48, 0.58, 0.7], galaxy: [0.72, 0.88, 0.5], neon: [0.42, 0.95, 0.45], gold: [0.1, 0.16, 0.8], teal: [0.44, 0.52, 0.6], celestial: [0.1, 0.55, 0.45], atomic: [0.55, 0.62, 0.55] };
 function rareHue(fx, t, off) {
+  if (fx && fx.charAt(0) === '#') return 0;
   var r = FX_RANGE[fx] || FX_RANGE.rainbow;
   if (fx === 'rainbow') return (t * r[2] + off) % 1;
   return r[0] + (r[1] - r[0]) * (0.5 + 0.5 * Math.sin(t * r[2] * 6.28 + off * 6.28));
@@ -1031,12 +1082,13 @@ function updateRare(c, dt, t) {
   if (!c.rare || !c.rare.length || c.flash > 0) return;
   for (var i = 0; i < c.rare.length; i++) {
     var r = c.rare[i], hh = rareHue(r.fx, t, i * 0.11);
+    if (r.fx && r.fx.charAt(0) === '#') { var cc = parseInt(r.fx.slice(1), 16); r.m.color.setHex(cc); r.m.emissive.setHex(cc); r.m.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 4 + i); continue; }
     r.m.color.setHSL(hh, 0.85, 0.55); r.m.emissive.setHSL(hh, 1, 0.5); r.m.emissiveIntensity = 0.85;
   }
   c.spT = (c.spT || 0) - dt;
   if (c.spT <= 0) {
     c.spT = 0.12;
-    var hq = Math.round(rareHue(c.rare[0].fx, t, 0) * 11) / 11, col = new THREE.Color().setHSL(hq, 1, 0.6).getHex();
+    var fx0 = c.rare[0].fx, hq = Math.round(rareHue(fx0, t, 0) * 11) / 11, col = (fx0 && fx0.charAt(0) === '#') ? parseInt(fx0.slice(1), 16) : new THREE.Color().setHSL(hq, 1, 0.6).getHex();
     burst({ x: c.g.position.x + rand(-0.45, 0.45), y: rand(0.2, 2), z: c.g.position.z + rand(-0.45, 0.45) }, col, 1, 0.5, 1.6);
   }
 }
