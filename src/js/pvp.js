@@ -53,7 +53,8 @@ function pvpWanted(m) { return !!(m && !m.key && !m.moba); }          // every m
 function pvpMapEnter(m) {                                       // called by loadMap() after the map is built
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
   if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
-  PVP.fight = !!(m.online || m.arena); PVP.room = m.id; PVP.top = []; PVP.n = 0;
+  PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.id; PVP.top = []; PVP.n = 0;
+  if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
   if (m.online) {
     var a = rand(0, TAU), r = rand(14, 44); P.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); P.invuln = 3;
     log('ONLINE PvP ARENA: fight real players! Free PK, no drops, no penalty.', '#7fd0ff');
@@ -89,11 +90,11 @@ function pvpClearPeers() { while (PEERS.length) pvpRemovePeer(PEERS[0].pid, true
 function pvpAddPeer(p) {
   if (!p || pvpPeer(p.id)) return;
   var L = Object.assign({ scale: 1, hairStyles: true, gear: true, pads: true, padColor: 0x8a97a6, skin: 0xf0c8a0, boots: 0x3a2a1a }, P.look, p.look || {});   // full player rig so costumes / wings / helmets / hair styles can be shown
-  var c = newChar(L, p.name, p.lvl, (curMap && (curMap.online || curMap.arena)) ? '#ff9a7a' : '#9fe3ff', true, { kind: 'sword', color: 0x9b7653 });
+  var c = newChar(L, p.name, p.lvl, (curMap && (curMap.online || curMap.arena || (curMap.gw && !gwAlly(p)))) ? '#ff9a7a' : '#9fe3ff', true, { kind: 'sword', color: 0x9b7653 });
   pvpDress(L, p.eq, p.cw, function () { applyEquipVisuals(c); });   // dress the model with the other player's look / gear
   c.sheath = true; c.pvpLook = L;
   c.g.position.set(p.x || 0, 0, p.z || 0); c.g.rotation.y = p.ry || 0;
-  var a = { isAI: true, remote: true, pid: p.id, name: p.name, lvl: p.lvl, c: c, pos: c.g.position, state: 'alive', hostile: (curMap && (curMap.online || curMap.arena)) ? 1e9 : 0, hp: p.hp || 1, maxHp: p.mh || 1, mp: 0, maxMp: 0, atk: 0, def: 0, shield: 0, cd: {}, deadT: 0, tx: p.x || 0, tz: p.z || 0, tr: p.ry || 0, spd: 0,
+  var a = { isAI: true, remote: true, pid: p.id, name: p.name, lvl: p.lvl, c: c, pos: c.g.position, state: 'alive', hostile: (curMap && (curMap.online || curMap.arena || (curMap.gw && !gwAlly(p)))) ? 1e9 : 0, hp: p.hp || 1, maxHp: p.mh || 1, mp: 0, maxMp: 0, atk: 0, def: 0, shield: 0, cd: {}, deadT: 0, tx: p.x || 0, tz: p.z || 0, tr: p.ry || 0, spd: 0,
     T: { name: p.name, lvl: p.lvl, scale: 1, boss: false, def: 0, atk: 0, xp: 0, gold: [0, 0] } };
   c.tag.draw(Math.max(0, a.hp / a.maxHp)); PEERS.push(a); ais.push(a); pvpExtras(a, p.cw || {});
 }
@@ -149,6 +150,7 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
   o.visible = a.c.g.visible && a.state !== 'dead';
 }
 function pvpOnMsg(m) {
+  if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
   if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;
@@ -184,7 +186,8 @@ function pvpOnMsg(m) {
     [m.killer, m.victim].forEach(function (id) { var q = pvpPeer(id); if (q) q.pkStart = 0; if (q && q.hostile < 1e8) { q.hostile = 0; if (P.target === q) P.target = null; } });   // after a death PK mode ends: nobody can attack again until PK is pressed
     if (m.victim === PVP.id) pvpPeers().forEach(function (q) { if (q.hostile < 1e8) q.hostile = 0; });
     PVP.top = m.top || PVP.top;
-  } else if (m.t === 'mk') { mobSyncApply(m.s, m.rt, false);
+  } else if (m.t === 'ms' || m.t === 'mr' || m.t === 'md' || m.t === 'mh') { mobSyncIn(m);
+  } else if (m.t === 'mk') { mobSyncApply(m.s, m.rt, false, m.c);
   } else if (m.t === 'top') { PVP.top = m.top || []; PVP.n = m.n || PVP.n; }
   else if (m.t === 'p') { PVP.ping = Math.round(performance.now() - m.ts); PVP.n = m.n || PVP.n; }
   else if (m.t === 'full') { log('The PvP arena is full (40 players). Try again later.', '#ff9a9a'); PVP.on = false; }
@@ -272,6 +275,7 @@ function pvpSkillFx(b, id, tx, tz) {
 }
 function pvpAnim(type, dur) { if (!PVP.on || type === 'death' || performance.now() - (PVP.skT || 0) < 200) return; pvpSend({ t: 'a', k: type, d: dur }); }
 function pvpRespawn() {
+  if (curMap && curMap.gw) { gwSpawn(); pvpSend({ t: 's', x: P.pos.x, z: P.pos.z, r: P.c.g.rotation.y, hp: P.hp, mh: maxHp(), m: 0 }); return; }
   var a = rand(0, TAU), r = rand(14, 48); P.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); P.invuln = 3; P.dest = null;
   pvpSend({ t: 's', x: P.pos.x, z: P.pos.z, r: P.c.g.rotation.y, hp: P.hp, mh: maxHp(), m: 0 });
 }

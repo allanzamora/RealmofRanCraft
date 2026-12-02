@@ -12,7 +12,7 @@ function loadMap(id, quiet) {
   arenaReset(); mobaClear(); stopAuto(true); pvpClearPeers(); clearPopulation(); clearPickups(); P.target = null;
   timers.length = 0;
   clearWorld(); buildEnvironment(m);
-  makePortal(worldGroup, m.portalAt ? m.portalAt[0] : (m.arena ? 0 : 9.5), m.portalAt ? m.portalAt[1] : (m.arena ? 0 : 9.5));   // Blood Arena: only the portal, in the centre
+  if (!(CUR_EDIT && CUR_EDIT.noPortal)) makePortal(worldGroup, m.portalAt ? m.portalAt[0] : (m.arena ? 0 : 9.5), m.portalAt ? m.portalAt[1] : (m.arena ? 0 : 9.5));   // Blood Arena: only the portal, in the centre
   P.dest = null; mapEditBuild(m);
   if (!m.arena) populateTown(m); spawnEnemies(m); spawnAIs(m); worldBossOnMap(m);
   (function () {       // arrive next to the portal (it may have been moved), facing away from it toward the middle of the map
@@ -35,6 +35,7 @@ function loadMap(id, quiet) {
 function travelTo(id) {
   var m = mapById(id);
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
+  if (m.gw && !gwGate()) return;
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
     if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }
@@ -57,9 +58,9 @@ function frame(now) {
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { $('fpsv').textContent = Math.round(fpsN / fpsAcc) + ' FPS'; fpsAcc = 0; fpsN = 0; var pg = $('ping'), on = PVP.ws && PVP.ws.readyState === 1 && PVP.status === 'online'; pg.textContent = on ? PVP.ping + ' ms  ·  ' : '-- ms  ·  '; pg.style.color = !on ? '#999' : PVP.ping < 90 ? '#7dff9a' : PVP.ping < 180 ? '#ffd66a' : '#ff7a7a'; }
   updateZoomHold(dt); updateAntiCheat(dt);
-  if (welcomeOn) cam.yaw += dt * 0.05;
+  if (welcomeOn && !(typeof ME3 !== 'undefined' && ME3.on)) cam.yaw += dt * 0.05;
   if (ui.open !== 'name' && !welcomeOn) {      // popups no longer pause the game (only the first-launch name screen does)
-    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
+    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); gwUpdate(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
     saveT += dt; if (saveT > 15) { saveT = 0; saveGame(); }
   }
   npcs.forEach(function (n) {
@@ -91,7 +92,7 @@ P.c.name = P.name;
 applyEquipVisuals(); P.c.lvl = P.lvl; 
 P.hp = maxHp(); P.mp = maxMp(); refreshPlayerTag(true);
 layoutActions(); refreshSkillButtons();
-(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online ? m.id : 'starter', true); })();
+(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online && !m.gw ? m.id : 'starter', true); })();
 updateHud();
 log('Welcome to Realm of RanCraft! Talk to Elder Rowan (!) to begin.', '#ffe066');
 log('Joystick: bottom-left. Pinch or +/- to zoom. Portal ring = World Map.', '#cfd8ff');

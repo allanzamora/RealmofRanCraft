@@ -56,6 +56,22 @@ function slashFx(x, z, yaw, color, radius, arc) {
   g.position.set(x, 0.9, z); g.rotation.y = yaw - Math.PI / 2; scene.add(g);
   fxList.push({ t: 0, dur: 0.28, obj: g, geoOwner: m, update: function (k) { m.material.opacity = 0.85 * (1 - k); var s = 0.85 + 0.25 * k; g.scale.set(s, s, s); } });
 }
+/* "slide slash": an upright diagonal crescent that sweeps across the front of the hero. side = -1: starts on the LEFT and slides right (2nd hit), +1: starts on the RIGHT and slides left (3rd hit) */
+function slideSlashFx(x, z, yaw, color, size, side) {
+  if (lowFx()) return;
+  var g = new THREE.Group(), arc = Math.PI * 0.85, r = 1.5 * size;
+  var m1 = new THREE.Mesh(new THREE.RingGeometry(r * 0.62, r, 28, 1, -arc / 2, arc), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  var m2 = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r * 0.98, 28, 1, -arc * 0.45, arc * 0.9), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
+  var inner = new THREE.Group(); inner.add(m1); inner.add(m2); inner.rotation.z = side < 0 ? Math.PI - 0.6 : 0.6; g.add(inner);      // the crescent leads the way it slides (local +x = the hero's left)
+  var rx = -Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);           // the hero's right-hand and forward directions
+  g.rotation.y = yaw; scene.add(g);
+  function place(lat) { g.position.x = x + fx * 1.2 + rx * lat; g.position.z = z + fz * 1.2 + rz * lat; }
+  place(side * 1.5); g.position.y = 1.2;
+  fxList.push({ t: 0, dur: 0.32, obj: g, geoOwner: m1, update: function (k) {
+    place(lerp(side * 1.5, -side * 1.2, ease(k)));       // slides from one side across to the other
+    var s = 0.8 + 0.4 * k; g.scale.set(s, s, s); m1.material.opacity = 0.9 * (1 - k * k); m2.material.opacity = 0.95 * (1 - k);
+  } });
+}
 function pillarFx(x, z, color) {
   if (lowFx()) return;
   var m = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 8, 20, 1, true), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));

@@ -1,6 +1,6 @@
 /* auto.js - Auto Attack: pick 1-8 skills (Basic Attack counts as one), the hero walks to mobs inside a circle around where you started and fights them. */
 var AUTO = { on: false, skills: ['basic'], R: 20, cx: 0, cz: 0, ring: null };
-(function () { try { var s = JSON.parse(localStorage.getItem('moviex_auto') || 'null'); if (s) { if (s.skills && s.skills.length) AUTO.skills = s.skills.slice(0, 8); if (s.R) AUTO.R = clamp(+s.R || 20, 8, 45); } } catch (e) {} })();
+(function () { try { var s = JSON.parse(localStorage.getItem('moviex_auto') || 'null'); if (s) { if (s.skills && s.skills.length) AUTO.skills = s.skills.slice(0, 20); if (s.R) AUTO.R = clamp(+s.R || 20, 8, 45); } } catch (e) {} })();
 function saveAuto() { try { localStorage.setItem('moviex_auto', JSON.stringify({ skills: AUTO.skills, R: AUTO.R })); } catch (e) {} }
 function autoCleanSkills() { AUTO.skills = AUTO.skills.filter(function (id) { return id === 'basic' || (SKILLS[id] && P.skills.indexOf(id) >= 0); }); if (!AUTO.skills.length) AUTO.skills = ['basic']; }
 function refreshAutoBtn() { var b = $('b-auto'); b.classList.toggle('autoon', AUTO.on); b.querySelector('.lb').textContent = AUTO.on ? 'AUTO ON' : 'AUTO'; }
@@ -82,13 +82,13 @@ function renderAuto(body) {
   rg.addEventListener('input', function () { AUTO.R = +rg.value; rl.textContent = 'Circle radius: ' + AUTO.R + ' m'; if (AUTO.on && AUTO.ring) AUTO.ring.scale.set(AUTO.R, AUTO.R, AUTO.R); saveAuto(); });
   var br = h('div', 'setrow', null, top);
   btn(br, AUTO.on ? 'STOP AUTO ATTACK' : 'START AUTO ATTACK', function () { closePanel(); if (AUTO.on) stopAuto(); else startAuto(); }, { cls: AUTO.on ? 'danger' : 'good' });
-  h('div', 'ds', 'Pick 1 to 8 skills to use while auto attacking (' + AUTO.skills.length + '/8). Your hero walks to mobs inside the circle and fights them.', body);
+  h('div', 'ds', 'Pick 1 to 20 skills to use while auto attacking (' + AUTO.skills.length + '/20). Your hero walks to mobs inside the circle and fights them.', body);
   function row(id, name, icon, emoji, desc) {
     var on = AUTO.skills.indexOf(id) >= 0, r = h('div', 'item', null, body); iconEl(r, icon, emoji);
     var nm = h('div', 'nm', null, r); h('div', null, name, nm); h('div', 'ds', desc, nm);
     btn(r, on ? 'Remove' : 'Add', function () {
       if (on) { if (AUTO.skills.length <= 1) { log('Auto attack needs at least 1 skill.', '#ff9a9a'); return; } AUTO.skills.splice(AUTO.skills.indexOf(id), 1); }
-      else { if (AUTO.skills.length >= 8) { log('Maximum 8 skills.', '#ff9a9a'); return; } AUTO.skills.push(id); }
+      else { if (AUTO.skills.length >= 20) { log('Maximum 20 skills.', '#ff9a9a'); return; } AUTO.skills.push(id); }
       saveAuto(); rerender();
     }, { cls: on ? 'danger' : 'good' });
   }

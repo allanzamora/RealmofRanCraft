@@ -1,4 +1,6 @@
-
+/* basic_anims.js - editable BASIC ATTACK, BOW and MOVEMENT animations (Skill Animation Editor: pick them at the top of the list).
+   basic_m1 / basic_m2 / basic_m3 = 3-hit melee combo (m3 is the finisher, +35% damage) · basic_bow = bow shot · mv_walk / mv_run = walking and running cycles.
+   Custom poses are stored in SKILL_ANIMS (skill_anims.js) like skills. Melee 2/3 ship with a default pose so the combo is not boring. */
 var BASIC_IDS = [['basic_m1', '⚔ Basic attack 1 (melee)', 'm'], ['basic_m2', '⚔ Basic attack 2 (melee)', 'm'], ['basic_m3', '⚔ Basic attack 3 (melee finisher)', 'm'], ['basic_bow', '🏹 Basic attack (Bow)', 'b'], ['mv_walk', '🚶 Walking', 'w'], ['mv_run', '🏃 Running', 'w']];
 function basicKind(id) { for (var i = 0; i < BASIC_IDS.length; i++) if (BASIC_IDS[i][0] === id) return BASIC_IDS[i][2]; return null; }
 var BV_N = ['aR', 'eR', 'aL', 'eL', 'armRZ', 'armLZ', 'tw', 'lean', 'headX', 'yaw', 'lunge', 'bodyY', 'hipR', 'hipL', 'knR', 'knL'], BV_D = [-0.2, -0.9, -0.2, -0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1];

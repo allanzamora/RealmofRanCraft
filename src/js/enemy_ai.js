@@ -4,21 +4,87 @@ var SIDN = {}, SPAWNING = false, SEEDMAP = '';
 function MOBQ() { return 1; }   // Low / Medium / High graphics all spawn the same number of mobs (only visuals differ)
 function seedRng(str) { var hh = 1779033703 ^ str.length, i; for (i = 0; i < str.length; i++) { hh = Math.imul(hh ^ str.charCodeAt(i), 3432918353); hh = hh << 13 | hh >>> 19; } var a = hh >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function spawnEnemies(m) { SIDN = {}; SEEDMAP = String(m.id); SPAWNING = true; var rm = Math.random; Math.random = seedRng(String(m.id)); try { spawnEnemies0(m); } finally { Math.random = rm; SPAWNING = false; } }
+/* ---- shared mob state: whoever aggroes a mob first is its OWNER (runs the AI); everyone else sees a ghost that copies the owner's position/HP,
+   and their hits are sent to the owner (event 'md'). The owner gets the kill rewards; players who hit it get their own reward when the kill arrives (mobContribReward). ---- */
+function mobNet() { return PVP.on && !PVP.hidden && PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 3; }
+var SIDC = { m: '', n: -1, k: {} };
+function mobBySid(sid) {
+  if (SIDC.m !== (curMap && curMap.id) || SIDC.n !== enemies.length || SIDC.f !== enemies[0]) { SIDC.k = {}; enemies.forEach(function (e) { if (e.sid) SIDC.k[e.sid] = e; }); SIDC.m = curMap && curMap.id; SIDC.n = enemies.length; SIDC.f = enemies[0]; }
+  return SIDC.k[sid] || null;
+}
+var msT = 0;
+function mobSyncTick(dt) {
+  msT += dt; if (msT < 0.2) return; msT = 0;
+  if (!mobNet()) return;
+  var a = [], i, e;
+  for (i = 0; i < enemies.length; i++) {
+    e = enemies[i]; if (!e.sid || e.edge || e.world || e.moba || e.rOwn) continue;
+    if (e.state === 'chase' || e.state === 'attack') { if (a.length < 50) a.push([e.sid, +e.pos.x.toFixed(2), +e.pos.z.toFixed(2), +e.c.g.rotation.y.toFixed(2), Math.round(e.hp), e.state === 'attack' ? 2 : 1, +e.pos.y.toFixed(2)]); e.snt = true; }
+    else if (e.snt) { e.snt = false; if (e.state !== 'dead') pvpSend({ t: 'mr', s: e.sid, x: +e.pos.x.toFixed(2), z: +e.pos.z.toFixed(2) }); }
+  }
+  if (a.length) pvpSend({ t: 'ms', a: a });
+}
+function mobSyncIn(m) {
+  var now = performance.now(), i;
+  if (m.t === 'ms') (m.a || []).forEach(function (r) {
+    var e = mobBySid(r[0]); if (!e || e.state === 'dead') return;
+    if (!e.rOwn && (e.state === 'chase' || e.state === 'attack') && PVP.id < m.f) return;      // both aggroed it at once: the lower player id keeps it
+    e.rOwn = m.f; e.rUntil = now + 900; e.rx = r[1]; e.rz = r[2]; e.rrot = r[3]; e.rhp = r[4]; e.rst = r[5]; e.rY = r[6] || 0; e.snt = false;
+    if (e.state === 'idle' || e.state === 'return') e.state = 'chase';
+  });
+  else if (m.t === 'mr') { var e2 = mobBySid(m.s); if (e2 && e2.rOwn === m.f && e2.state !== 'dead') { e2.rOwn = 0; e2.pos.x = m.x; e2.pos.z = m.z; e2.state = 'return'; } }
+  else if (m.t === 'mh') {          // a mob owned by another player is attacking ME (I was the nearest): take the hit
+    var e4 = mobBySid(m.s); if (!e4 || e4.state === 'dead' || e4.rOwn !== m.f) return;
+    if (Math.hypot(e4.pos.x - P.pos.x, e4.pos.z - P.pos.z) > e4.T.range + 6 || performance.now() - (e4.mhT || 0) < Math.max(250, (e4.T.cd || 1.5) * 500)) return;
+    e4.mhT = performance.now(); damagePlayer(e4);
+  }
+  else if (m.t === 'md') {          // another player hit a mob that I own
+    var e3 = mobBySid(m.s); if (!e3 || e3.state === 'dead' || e3.rOwn) return;
+    e3.hp -= m.d; e3.c.flash = 0.12; e3.c.hitT = 0.2; e3.c.tag.draw(Math.max(0, e3.hp / e3.maxHp));
+    if (distP(e3.pos) < 42) spawnText(String(Math.round(m.d)), e3.pos, 'fl dmg', 2.1 * e3.T.scale);
+    (e3.contrib || (e3.contrib = {}))[m.f] = gameTime;
+    if (e3.state === 'idle' || e3.state === 'return') e3.state = 'chase';
+    if (e3.hp <= 0) killEnemy(e3, null);
+  }
+}
+function mobContribList(e) { var o = []; if (e.contrib) for (var k in e.contrib) if (gameTime - e.contrib[k] < 25) o.push(k | 0); return o; }
+function mobContribReward(e) {      // I hit a mob that someone else owned and it died: I get my own EXP, gold and drops
+  if (typeof inParty === 'function' && inParty()) return;        // party members already get the owner's shared EXP + loot
+  achCount(e);
+  var xp = xpFor(e.T); if (xp > 0) { xp = Math.round(xp * (1 + (costumeSum('exp') + gearSum('exp')) / 100)); spawnText('+' + xp + ' XP', P.pos, 'xp', 2.4); gainXp(xp); }
+  dropGold(e.pos, randInt(e.T.gold[0], e.T.gold[1])); rollDrops(e).forEach(function (id) { dropItem(e.pos, id); });
+  if (e.T.boss) log(e.T.name + ' has fallen! (you helped)', '#ff9a3a');
+}
+function mobGhost(e, dt, d) {         // a mob owned by another player: copy their position / HP / state instead of running my own AI
+  var now = performance.now();
+  if (now > e.rUntil) { e.rOwn = 0; if (e.state === 'chase' || e.state === 'attack') e.state = 'return'; return false; }
+  var c = e.c, pos = e.pos, k = Math.min(1, dt * 10), ox = pos.x, oz = pos.z;
+  pos.x += (e.rx - pos.x) * k; pos.z += (e.rz - pos.z) * k; pos.y += (e.rY - pos.y) * k;
+  var spd = Math.hypot(pos.x - ox, pos.z - oz) / Math.max(dt, 1e-3);
+  var da = ((e.rrot - c.g.rotation.y + Math.PI * 3) % TAU) - Math.PI; c.g.rotation.y += da * k;
+  e.state = e.rst === 2 ? 'attack' : 'chase';
+  e.gAt = (e.gAt || 0) - dt; if (e.rst === 2 && !c.anim && e.gAt <= 0) { startAnim(c, 'attack', 0.9); e.gAt = e.T.cd || 1.5; }
+  if (e.hp !== e.rhp) { e.hp = e.rhp; c.tag.draw(Math.max(0, e.hp / e.maxHp)); }
+  var vis = d < GQ().vis; c.g.visible = vis; c.tag.spr.visible = d < 26 || P.target === e;
+  if (vis) animateChar(c, dt, spd);
+  return true;
+}
 function mobSyncKill(e) {
   if (!e.sid || e.edge || e.world || e.moba || !PVP.on || PVP.hidden || !PVP.ws || PVP.ws.readyState !== 1 || !(PVP.ver >= 3)) return;
-  var rt = Math.round((RESPAWN_TIME[0] + RESPAWN_TIME[1]) / 2 * (e.T.boss ? 6 : 1)); e.fixedResp = rt; pvpSend({ t: 'mk', s: e.sid, rt: rt });
+  var rt = Math.round((RESPAWN_TIME[0] + RESPAWN_TIME[1]) / 2 * (e.T.boss ? 6 : 1)); e.fixedResp = rt; pvpSend({ t: 'mk', s: e.sid, rt: rt, c: mobContribList(e) });
 }
-function mobSyncApply(sid, secs, late) {
+function mobSyncApply(sid, secs, late, m_c) {
   for (var i = 0; i < enemies.length; i++) {
     var e = enemies[i]; if (e.sid !== sid || e.state === 'dead') continue;
-    e.state = 'dead'; e.hp = 0; e.target = null; if (P.target === e) P.target = null;
+    if (!late && m_c && m_c.indexOf(PVP.id) >= 0 && e.myHitT && gameTime - e.myHitT < 25) mobContribReward(e);
+    e.rOwn = 0; e.state = 'dead'; e.hp = 0; e.target = null; if (P.target === e) P.target = null;
     if (late) { e.deadT = 3.3; e.c.g.visible = false; e.c.tag.spr.visible = false; e.respawnT = secs; }
     else { e.deadT = 0; e.fixedResp = secs; startDeath(e.c, e.pos); e.c.tag.spr.visible = false; }
     return;
   }
 }
 function spawnEnemies0(m) {
-  if (m.arena || m.starter) return;
+  if (m.arena || m.starter || m.gw) return;
   if (CUR_EDIT && CUR_EDIT.spawns) {          // Map Editor: exact mob positions
     CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], s[3] || 0, s[2]); e.spawn.set(s[1], s[3] || 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
     return;
@@ -55,7 +121,7 @@ function spawnEnemies0(m) {
     });
     return;
   }
-  var regular = m.enemies.slice(0, m.enemies.length - 1), bossKey = m.enemies[m.enemies.length - 1];
+  var regular = m.noBoss ? m.enemies.slice() : m.enemies.slice(0, m.enemies.length - 1), bossKey = m.noBoss ? null : m.enemies[m.enemies.length - 1];
   var r0 = m.safeR + 2, r1 = m.R - 3, n = regular.length, step = (r1 - r0) / n;
   regular.forEach(function (key, i) {           // main bands (area-weighted so big outer bands do not look empty)
     var lo = r0 + i * step, hi = lo + step, cnt = Math.round(ENEMIES_PER_TYPE * MOBQ() * (0.7 + 0.6 * (i + 0.5) / n));
@@ -65,11 +131,11 @@ function spawnEnemies0(m) {
     for (var k2 = 0, c9 = Math.max(2, Math.round(9 * MOBQ())); k2 < c9; k2++) makeEnemy(regular[q], m.safeR + 2, m.safeR + 16);
     for (var k3 = 0, c9b = Math.max(2, Math.round(9 * MOBQ())); k3 < c9b; k3++) makeEnemy(regular[n - 1 - q], m.R - 14, m.R - 3);
   }
-  makeEnemy(bossKey, r1 - 4, r1 - 4, true);
+  if (bossKey) makeEnemy(bossKey, r1 - 4, r1 - 4, true);
   var mid0 = Math.max(r0, m.R * 0.35), mid1 = m.R * 0.65;      // extra mobs in the middle of the map (all types mixed)
   regular.forEach(function (key) { for (var q = 0, c6 = Math.max(2, Math.round(6 * MOBQ())); q < c6; q++) makeEnemy(key, mid0, mid1); });
   var top = mapTopLvl(m);
-  EDGE_TYPES.forEach(function (k, i) {          // edge elites: levels capped to this map's top level; dormant until the player reaches the edge
+  if (!m.noEdge) EDGE_TYPES.forEach(function (k, i) {          // edge elites: levels capped to this map's top level; dormant until the player reaches the edge
     var ek = edgeType(k, Math.max(1, top - (2 - i) * 2));
     for (var q2 = 0, ce = Math.max(3, Math.round(EDGE_PER_TYPE * MOBQ())); q2 < ce; q2++) { var ee = makeEnemy(ek, m.R - 20, m.R - 3); ee.edge = true; edgeSleep(ee, rand(1, 4)); }
   });
@@ -105,12 +171,21 @@ function refreshNoXpTags(dt) {                       // name turns white once a 
 function updateEnemies(dt) {
   refreshNoXpTags(dt);
   var inSafe = inSafeZone();
-  var edgeOn = !!(curMap && !curMap.starter && !curMap.arena && !curMap.bossR && !curMap.boss && !curMap.prison && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
+  var edgeOn = !!(curMap && !curMap.starter && !curMap.arena && !curMap.bossR && !curMap.boss && !curMap.prison && !curMap.noEdge && Math.hypot(P.pos.x, P.pos.z) > curMap.R - EDGE_ACTIVE);
   if (edgeOn !== edgeWas) { edgeWas = edgeOn; if (edgeOn) { var tl = mapTopLvl(curMap); log('You reached the edge of the world... Edge Elites (Lv ' + Math.max(1, tl - 4) + '-' + tl + ') awaken!', '#d08aff'); sfx('level'); } }
   for (var i = 0; i < enemies.length; i++) {
     var e = enemies[i], T = e.T, c = e.c, pos = e.pos;
     if (e.moba) continue;
-    var dxp = P.pos.x - pos.x, dzp = P.pos.z - pos.z, d = Math.hypot(dxp, dzp), spd = 0;
+    var dMe = Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z), spd = 0;
+    /* nearest player is the target (me or a remote co-player), so the mob hits whoever is closest - like a server mob */
+    var tx = P.pos.x, tz = P.pos.z, ty = P.pos.y, tdead = P.dead, tsafe = inSafe, tpeer = null;
+    if (e.sid && PEERS.length && !PVP.fight && !e.rOwn && e.state !== 'dead' && mobNet()) {
+      var bd = (!P.dead && !inSafe) ? dMe : 1e9, bp = null;
+      for (var pi = 0; pi < PEERS.length; pi++) { var pr = PEERS[pi]; if (!(pr.hp > 0) || aiInSafe(pr) || Math.abs((pr.pos.y || 0) - pos.y) > 3) continue; var pd = Math.hypot(pr.pos.x - pos.x, pr.pos.z - pos.z); if (pd < bd - 0.5) { bd = pd; bp = pr; } }
+      if (bp) { tpeer = bp; tx = bp.pos.x; tz = bp.pos.z; ty = bp.pos.y || 0; tdead = false; tsafe = false; }
+    }
+    var dxp = tx - pos.x, dzp = tz - pos.z, d = Math.hypot(dxp, dzp);
+    var tfl = Math.abs(ty - pos.y) <= 3;
 
     if (e.state === 'dead') {
       e.deadT += dt;
@@ -128,9 +203,10 @@ function updateEnemies(dt) {
     }
     if (e.edge && !edgeOn && (e.state === 'idle' || e.state === 'return')) { edgeSleep(e, rand(1, 3)); continue; }   // player left the edge: elites vanish
 
-    var vis = d < GQ().vis;
+    if (e.rOwn && mobGhost(e, dt, dMe)) continue;
+    var vis = dMe < GQ().vis;
     c.g.visible = vis;
-    c.tag.spr.visible = d < 26 || P.target === e;
+    c.tag.spr.visible = dMe < 26 || P.target === e;
     if (!vis && e.state === 'idle') continue;      // far-away idle enemies sleep (saves CPU)
     e.atkCd -= dt;
     var stunned = e.stun > 0; if (stunned) e.stun -= dt;
@@ -145,19 +221,19 @@ function updateEnemies(dt) {
         if (e.wanderT <= 0) { var a = Math.random() * TAU, r = rand(1, 5); e.wx = e.spawn.x + Math.cos(a) * r; e.wz = e.spawn.z + Math.sin(a) * r; e.wanderT = rand(2.5, 6); }
         var wd = Math.hypot(e.wx - pos.x, e.wz - pos.z);
         if (wd > 0.5) { var k = T.speed * 0.35 * dt / wd; pos.x += (e.wx - pos.x) * k; pos.z += (e.wz - pos.z) * k; faceTo(c, e.wx, e.wz, dt, 6); spd = T.speed * 0.35; }
-        if (!inSafe && !P.dead && d < T.aggro) e.state = 'chase';
+        if (!tsafe && !tdead && d < T.aggro && tfl) e.state = 'chase';
         break;
       case 'chase':
-        if (inSafe || P.dead || distSpawn > T.aggro * 2.6) { e.state = 'return'; break; }
-        var wp = FL.on ? floorWaypoint(pos, P.pos.x, P.pos.z, P.pos.y) : null;      // target on another floor: walk to the stairs first
+        if (tsafe || tdead || distSpawn > T.aggro * 2.6 || !tfl) { e.state = 'return'; break; }      // lost him: he went to another floor
+        var wp = FL.on ? floorWaypoint(pos, tx, tz, ty) : null;      // target on another floor: walk to the stairs first
         if (!wp && d <= T.range * 0.95) { e.state = 'attack'; break; }
         if (wp) { var wd2 = Math.max(0.001, Math.hypot(wp[0] - pos.x, wp[1] - pos.z)), k2 = T.speed * sm * dt / wd2; pos.x += (wp[0] - pos.x) * k2; pos.z += (wp[1] - pos.z) * k2; spd = T.speed * sm; faceTo(c, wp[0], wp[1], dt, 10); break; }
         var kk = T.speed * sm * dt / Math.max(d, 0.001); pos.x += dxp * kk; pos.z += dzp * kk; spd = T.speed * sm;
-        faceTo(c, P.pos.x, P.pos.z, dt, 10);
+        faceTo(c, tx, tz, dt, 10);
         break;
       case 'attack':
-        if (inSafe || P.dead) { e.state = 'return'; break; }
-        faceTo(c, P.pos.x, P.pos.z, dt, 12);
+        if (tsafe || tdead || !tfl) { e.state = 'return'; break; }
+        faceTo(c, tx, tz, dt, 12);
         if (!c.anim && e.atkCd <= 0 && d <= T.range * 1.1) { startAnim(c, 'attack', 0.9); e.atkCd = T.cd / sm; e.hitDone = false; }
         if (!c.anim && d > T.range * 1.5) e.state = 'chase';
         break;
@@ -174,7 +250,8 @@ function updateEnemies(dt) {
     if (T.skills && !stunned && (e.state === 'chase' || e.state === 'attack')) bossSkills(e, dt, d);
     if (c.anim && c.anim.type === 'attack' && !e.hitDone && c.anim.t >= c.anim.dur * 0.48) {
       e.hitDone = true;
-      if (!P.dead && !stunned && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) <= T.range + 0.7 && Math.abs(P.pos.y - pos.y) < 2.5) {
+      if (tpeer) { if (!stunned && Math.hypot(tx - pos.x, tz - pos.z) <= T.range + 0.7 && mobNet()) pvpSend({ t: 'mh', to: tpeer.pid, s: e.sid }); }     // my co-player is the nearest: he takes the hit on his own device
+      else if (!P.dead && !stunned && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) <= T.range + 0.7 && Math.abs(P.pos.y - pos.y) < 2.5) {
         if (T.throwKind) throwFx(T.throwKind, pos, function () { if (!P.dead && e.state !== 'dead') damagePlayer(e); });   // ranged: card / camera flies to you
         else damagePlayer(e);
       }
@@ -191,6 +268,7 @@ function updateEnemies(dt) {
       animateChar(c, dt, spd);
     }
   }
+  mobSyncTick(dt);
 }
 
 /* ---------- bots + world chat ---------- */
@@ -212,24 +290,25 @@ function updateBots(dt) {
   if (chatT <= 0 && bots.length) { chatT = rand(10, 24); var b2 = bots[randInt(0, bots.length - 1)]; log('[World] ' + b2.name + ': ' + chatLines[randInt(0, chatLines.length - 1)], '#9be3ff'); }
 }
 
+function sameFloorP(y) { return Math.abs((y || 0) - (P.pos.y || 0)) <= 3; }      // mobs / bosses only notice and hit a player standing on THEIR floor
 /* ---------- boss skills (Bad Santa): Candy Slam / Gift Bombs / Frost Nova ---------- */
 function bossSkills(e, dt, d) {
   e.skT = (e.skT === undefined ? 4 : e.skT) - dt;
-  if (e.skT > 0 || d > 30 || P.dead || e.c.anim) return;
+  if (e.skT > 0 || d > 30 || P.dead || e.c.anim || !sameFloorP(e.pos.y)) return;
   var T = e.T, pick = T.skills[randInt(0, T.skills.length - 1)], bx = e.pos.x, bz = e.pos.z, SN = T.skillNames || { slam: 'Candy Slam!', gifts: 'Gift Bombs!', nova: 'Frost Nova!' };
   e.skT = rand(4, 7); startAnim(e.c, 'attack', 0.9);
-  function hitIf(x, z, r, mul) { if (!P.dead && Math.hypot(P.pos.x - x, P.pos.z - z) <= r) damagePlayer(e, mul); }
+  function hitIf(x, z, r, mul) { if (!P.dead && sameFloorP(e.pos.y) && Math.hypot(P.pos.x - x, P.pos.z - z) <= r) damagePlayer(e, mul); }
   if (pick === 'leap') {          // Dark Swordman: jumps high into the air and crashes down on where you stood
-    var tx = P.pos.x, tz = P.pos.z, sx0 = e.pos.x, sz0 = e.pos.z, LT = 1.2, RAD = 10, holder = new THREE.Object3D();
+    var tx = P.pos.x, tz = P.pos.z, sx0 = e.pos.x, sz0 = e.pos.z, by0 = e.pos.y || 0, LT = 1.2, RAD = 10, holder = new THREE.Object3D();
     e.skT = rand(3.5, 5.5); e.stun = LT + 0.1; faceTo(e.c, tx, tz, 1, 100);
     spawnText(SN.leap, e.pos, 'fl info', 9); ringFx(tx, tz, RAD, 0xff2222, LT); ringFx(tx, tz, RAD * 0.5, 0xffaa00, LT);
     fxList.push({ t: 0, dur: LT, obj: holder, shared: true, update: function (k) {
       if (e.state === 'dead') return;
-      e.pos.x = lerp(sx0, tx, k); e.pos.z = lerp(sz0, tz, k); e.pos.y = Math.sin(k * Math.PI) * 14;
-      if (k >= 1) e.pos.y = 0;
+      e.pos.x = lerp(sx0, tx, k); e.pos.z = lerp(sz0, tz, k); e.pos.y = by0 + Math.sin(k * Math.PI) * 14;
+      if (k >= 1) e.pos.y = by0;
     } });
     schedule(LT, function () {
-      if (e.state === 'dead') return; e.pos.y = 0; startAnim(e.c, 'attack', 0.6);
+      if (e.state === 'dead') return; e.pos.y = by0; startAnim(e.c, 'attack', 0.6);
       ringFx(tx, tz, RAD, 0xffffff, 0.5); ringFx(tx, tz, RAD * 1.4, 0xff2222, 0.8); pillarFx(tx, tz, 0xff2222); burst(new THREE.Vector3(tx, 0.6, tz), 0xff4a2a, 40, 9, 6); sfx('quake');
       hitIf(tx, tz, RAD, 1.5);
     });
@@ -256,7 +335,7 @@ function bossAlert(sub) {
   var el = $('boss-alert'); if (!el) return; $('ba-sub').textContent = sub; el.className = 'show'; clearTimeout(wbAlertT);
   wbAlertT = setTimeout(function () { el.className = ''; }, 7000);
 }
-function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
+function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
 function wbSpawn(m) {
   var e = makeEnemy('darksword', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;
   log('Dark Swordman lurks somewhere in ' + m.name + '! (HP 15,000,000 - Loot: 10-15 Godzilla Fragments)', '#ff5a5a');

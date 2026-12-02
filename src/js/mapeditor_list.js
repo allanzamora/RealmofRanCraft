@@ -17,6 +17,18 @@ function melName(key) {
   var n = it[0] === 'rstairs' ? 'Stairs (rails)' : it[0] === 'roadtile' ? 'Road tile · cobblestone' : it[0] === 'roadtile2' ? 'Road tile · brick' : it[0].charAt(0).toUpperCase() + it[0].slice(1);
   return (ME_ICON[it[0]] || '•') + ' ' + n + ' · size ' + it[3];
 }
+function melFlagIdx(k) { return k === 'd' ? 11 : k === 'w' ? 8 : 5; }
+function meFlagsOf(kind, it) { return it ? ((it[kind === 'd' ? 11 : kind === 'w' ? 8 : 5]) | 0) : 0; }
+function melFlags(key) { var p = melParse(key); return meFlagsOf(p.k, melItem(key)); }
+function melHidden(key) { return !!(melFlags(key) & 1); }
+function melLocked(key) { return !!(melFlags(key) & 2); }
+function melSetFlag(key, bit, on) { var p = melParse(key), it = melItem(key); if (!it) return; var f = melFlags(key); melSet(it, melFlagIdx(p.k), on ? (f | bit) : (f & ~bit)); }
+function melFree(ks) { var f = ks.filter(function (k) { return !melLocked(k); }); if (f.length < ks.length) { ME.msg = '🔒 ' + (ks.length - f.length) + ' locked item(s) were not changed (unlock them first).'; } return f; }
+function melFlagSel(bit, on) {          // bulk hide / show / lock / unlock of the selection
+  var ks = melTargets(); if (!ks.length) { ME.msg = 'Select an obstacle first.'; meDraw(); return; }
+  melUndo(); ks.forEach(function (k) { melSetFlag(k, bit, on); }); meSaveWip();
+  if (bit === 1) { meReload(ME.id, true); } melRender(); meDraw();
+}
 function melRound(v) { return +(+v).toFixed(2); }
 function melSet(d, i, v) { while (d.length <= i) d.push(null); d[i] = v; }
 function melUndo() { meUndoPush(); }
@@ -43,7 +55,7 @@ function melShift(key, dx, dz) {
   var p = melParse(key), it = melItem(key); if (!it) return;
   if (p.k === 'd') { it[1] = melRound(it[1] + dx); it[2] = melRound(it[2] + dz); } else { it[0] = melRound(it[0] + dx); it[1] = melRound(it[1] + dz); it[2] = melRound(it[2] + dx); it[3] = melRound(it[3] + dz); }
 }
-function melMove(dx, dz) { var ks = melTargets(); if (!ks.length) { ME.msg = 'Select an obstacle in the list first.'; meDraw(); return; } ks.forEach(function (k) { melShift(k, dx, dz); }); melSave(); }
+function melMove(dx, dz) { var ks = melFree(melTargets()); if (!ks.length) { ME.msg = 'Select an obstacle in the list first.'; meDraw(); return; } ks.forEach(function (k) { melShift(k, dx, dz); }); melSave(); }
 function melScale(key, kw, kh) {      // width / height factors for one item
   var p = melParse(key), it = melItem(key); if (!it) return;
   if (p.k === 'd') {
@@ -58,11 +70,11 @@ function melScale(key, kw, kh) {      // width / height factors for one item
   }
 }
 function melScaleAll(kw, kh, about) {      // about = true: also scale the distances between the items (a group gets bigger as a whole)
-  var ks = melTargets(); if (!ks.length) return; melUndo(); var c = melCentre(ks);
+  var ks = melFree(melTargets()); if (!ks.length) return; melUndo(); var c = melCentre(ks);
   ks.forEach(function (k) { if (about) { var p = melPos(k); melShift(k, (p[0] - c[0]) * (kw - 1), (p[1] - c[1]) * (kw - 1)); } melScale(k, kw, kh); }); melSave(); melRender();
 }
 function melRaise(dy) {
-  var ks = melTargets(); if (!ks.length) return; melUndo();
+  var ks = melFree(melTargets()); if (!ks.length) return; melUndo();
   ks.forEach(function (k) { var p = melParse(k), it = melItem(k); if (p.k === 'd') melSet(it, 5, melRound(Math.max(0, (it[5] || 0) + dy))); else if (p.k === 'w') { while (it.length < 5) it.push(0); it[4] = melRound(Math.max(0, (it[4] || 0) + dy)); } else it[4] = melRound(Math.max(0.5, (it[4] || 0) + dy)); });
   melSave(); melRender();
 }
@@ -90,7 +102,7 @@ function melUngroup() {
   if (!ed.groups.length) delete ed.groups; MEL.chk = {}; MEL.focus = null; ME.msg = 'Ungrouped.'; melSave(); melRender();
 }
 function melDelete() {
-  var ks = melTargets(); if (!ks.length) return; melUndo();
+  var ks = melFree(melTargets()); if (!ks.length) return; melUndo();
   ks.map(melParse).sort(function (a, b) { return b.i - a.i; }).forEach(function (p) { meSplice(p.k, p.i); });
   MEL.chk = {}; MEL.focus = null; ME.msg = 'Deleted ' + ks.length + ' obstacle(s). Undo brings them back.'; melSave(); melRender();
 }
@@ -100,7 +112,7 @@ function melDuplicate() {
   var gcopy = (ed.groups || []).filter(function (g) { return g.i.length > 1 && g.i.every(function (k) { return ks.indexOf(k) >= 0; }); });      // groups that are fully inside the selection are copied as groups
   ks.forEach(function (k) {
     var p = melParse(k), arr = melArr(p.k), it = melItem(k); if (!arr || !it) return;
-    var c = JSON.parse(JSON.stringify(it)); arr.push(c); var nk = p.k + ':' + (arr.length - 1); map[k] = nk; fresh.push(nk); melShift(nk, off, off);
+    var c = JSON.parse(JSON.stringify(it)); c[melFlagIdx(p.k)] = 0; arr.push(c); var nk = p.k + ':' + (arr.length - 1); map[k] = nk; fresh.push(nk); melShift(nk, off, off);
   });
   var newG = -1; gcopy.forEach(function (g) { var mem = g.i.map(function (k) { return map[k]; }).filter(Boolean); if (mem.length > 1) { ed.groups.push({ n: g.n + ' copy', i: mem }); newG = ed.groups.length - 1; mem.forEach(function (k) { }); } });
   MEL.chk = {}; if (newG >= 0 && gcopy.length === 1 && fresh.length === gcopy[0].i.length) MEL.focus = { g: newG }; else { fresh.forEach(function (k) { MEL.chk[k] = true; }); MEL.focus = null; }
@@ -152,15 +164,17 @@ function melRender() {
   [['all', 'All'], ['props', 'Props'], ['roads', 'Road tiles'], ['walls', 'Walls'], ['floors', 'Floors'], ['stairs', 'Stairs'], ['grouped', 'Grouped']].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; fs.appendChild(op); }); fs.value = MEL.filter; fs.addEventListener('change', function () { MEL.filter = fs.value; MEL.limit = 250; melRender(); });
   B('Select all', function () { all.forEach(function (k) { if (MEL.filter === 'all' || melCat(k) === MEL.filter || (MEL.filter === 'grouped' && melGroupOf(k) >= 0)) MEL.chk[k] = true; }); meDraw(); melRender(); }, r1);
   B('None', function () { MEL.chk = {}; meDraw(); melRender(); }, r1);
-  B('🔗 Group', melGroup, r1, '#1f5a9a'); B('⧉ Duplicate', melDuplicate, r1, '#2a7a5a'); B('Ungroup', melUngroup, r1); B('🗑 Delete', melDelete, r1, '#8a1a2a'); B(MEL.tall === false ? '⇱' : '⇲', function () { MEL.tall = MEL.tall === false; MEL.el.style.height = MEL.tall === false ? '24vh' : '42vh'; melRender(); setTimeout(function () { if (ME.fit) ME.fit(); }, 30); }, r1); B('✕', function () { melToggle(false); }, r1);
+  B('🔗 Group', melGroup, r1, '#1f5a9a'); B('⧉ Duplicate', melDuplicate, r1, '#2a7a5a'); B('Ungroup', melUngroup, r1); B('🗑 Delete', melDelete, r1, '#8a1a2a'); B('✕', function () { melToggle(false); }, r1);
   var r2 = mk('div', 'display:flex;flex-wrap:wrap;align-items:center', null, MEL.tools);
   mk('span', 'margin:0 4px;color:#bcd', nchk ? nchk + ' ticked' : (targets.length ? 'selected: ' + targets.length : 'tap an item'), r2);
   var iv = null; function dp(l, dx, dz) { var b = mk('button', bcss + ';font-size:16px;min-width:34px;padding:3px 6px', l, r2); function go() { melMove(dx * MEL.step, dz * MEL.step); } function st(e) { e.preventDefault(); melUndo(); go(); clearInterval(iv); iv = setInterval(go, 140); } function sp() { clearInterval(iv); melRender(); } b.addEventListener('pointerdown', st); ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { if (iv) { clearInterval(iv); iv = null; melRender(); } }); }); }
   dp('◀', -1, 0); dp('▲', 0, -1); dp('▼', 0, 1); dp('▶', 1, 0);
   var ss = mk('select', 'padding:5px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, r2); [0.5, 1, 2, 5, 10].forEach(function (v) { var op = document.createElement('option'); op.value = v; op.textContent = 'step ' + v; ss.appendChild(op); }); ss.value = MEL.step; ss.addEventListener('change', function () { MEL.step = +ss.value; });
   B('⬆ Raise', function () { melRaise(1); }, r2); B('⬇ Lower', function () { melRaise(-1); }, r2);
+  B('🚫 Hide', function () { melFlagSel(1, true); }, r2); B('👁 Show', function () { melFlagSel(1, false); }, r2); B('🔒 Lock', function () { melFlagSel(2, true); }, r2); B('🔓 Unlock', function () { melFlagSel(2, false); }, r2);
   var r3 = mk('div', 'display:flex;flex-wrap:wrap;align-items:center', null, MEL.tools);
-  if (targets.length === 1) {
+  if (targets.length === 1 && melLocked(targets[0])) mk('span', 'margin:0 6px;color:#ffcf5a', '🔒 locked - unlock to move / resize / delete', r3);
+  else if (targets.length === 1) {
     melDims(targets[0]).forEach(function (f) {
       mk('span', 'margin:0 3px 0 6px;color:#bcd;font-size:11px', f.l, r3);
       var i = mk('input', 'width:56px;padding:4px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px', null, r3); i.type = 'number'; i.step = '0.1'; i.value = melRound(f.v);
@@ -181,6 +195,9 @@ function melRender() {
     var cb = mk('input', 'width:22px;height:22px;flex:none', null, r); cb.type = 'checkbox'; cb.checked = !!MEL.chk[key]; cb.addEventListener('change', function () { MEL.chk[key] = cb.checked; meDraw(); melRender(); });
     var nm = mk('div', 'flex:1;margin-left:6px;min-width:0', melName(key), r); var ps = melPos(key); mk('div', 'color:#8fa0c8;font-size:10px', 'x ' + ps[0].toFixed(1) + '  z ' + ps[1].toFixed(1) + '  y ' + melLevel(key), nm);
     nm.addEventListener('click', function () { melPick(key, false); });
+    var hid = melHidden(key), lk = melLocked(key); if (hid) { r.style.opacity = '0.5'; }
+    var hb = mk('button', bcss + ';padding:3px 7px;font-size:14px', hid ? '🚫' : '👁', r); hb.title = hid ? 'Hidden - tap to show' : 'Visible - tap to hide'; hb.addEventListener('click', function (e) { e.stopPropagation(); melUndo(); melSetFlag(key, 1, !hid); meSaveWip(); meReload(ME.id, true); melRender(); });
+    var lb = mk('button', bcss + ';padding:3px 7px;font-size:14px' + (lk ? ';background:#7a5a10' : ''), lk ? '🔒' : '🔓', r); lb.title = lk ? 'Locked (cannot move/resize/delete) - tap to unlock' : 'Tap to lock the position'; lb.addEventListener('click', function (e) { e.stopPropagation(); melUndo(); melSetFlag(key, 2, !lk); meSaveWip(); melRender(); meDraw(); });
   }
   var used = {}, groups = (ed && ed.groups) || [];
   groups.forEach(function (g, gi) {
@@ -200,14 +217,13 @@ function melRender() {
 function melToggle(on) {
   if (on === undefined) on = !MEL.open; if (on === MEL.open || !ME.root) return; MEL.open = on;
   if (on) {
-    if (!MEL.el) {
-      MEL.el = document.createElement('div'); MEL.el.style.cssText = 'flex:none;height:42vh;display:flex;flex-direction:column;background:#10142a;border-top:2px solid #ffe14a;touch-action:pan-y;color:#fff';
-      MEL.tools = document.createElement('div'); MEL.tools.style.cssText = 'flex:none;padding:2px 4px;background:#161b34'; MEL.body = document.createElement('div'); MEL.body.style.cssText = 'flex:1;overflow-y:auto;min-height:0;touch-action:pan-y';
+    if (!MEL.el) {      // the Obstacles list is a slide-in panel on the RIGHT side
+      MEL.el = document.createElement('div'); MEL.el.style.cssText = 'position:absolute;top:0;right:0;bottom:0;width:min(84vw,370px);z-index:30;display:flex;flex-direction:column;background:rgba(16,20,42,.97);border-left:2px solid #ffe14a;touch-action:pan-y;color:#fff;transform:translateX(105%);transition:transform .22s ease;box-shadow:-6px 0 18px rgba(0,0,0,.5)';
+      MEL.tools = document.createElement('div'); MEL.tools.style.cssText = 'flex:none;padding:2px 4px;background:#161b34;max-height:46%;overflow-y:auto'; MEL.body = document.createElement('div'); MEL.body.style.cssText = 'flex:1;overflow-y:auto;min-height:0;touch-action:pan-y';
       MEL.el.appendChild(MEL.tools); MEL.el.appendChild(MEL.body);
     }
     ME.root.appendChild(MEL.el); var ed = meEdit(false); if (ME.base && !(ed && ed.nb)) meUnlockAll();   // the map's own trees / rocks / buildings become listable
-    MEL.limit = 250; melRender();
-  } else if (MEL.el && MEL.el.parentNode) MEL.el.parentNode.removeChild(MEL.el);
+    MEL.limit = 250; melRender(); var el0 = MEL.el; setTimeout(function () { el0.style.transform = 'translateX(0)'; }, 20);
+  } else if (MEL.el) { var el1 = MEL.el; el1.style.transform = 'translateX(105%)'; setTimeout(function () { if (!MEL.open && el1.parentNode) el1.parentNode.removeChild(el1); }, 240); }
   if (MEL.btn) MEL.btn.style.background = on ? '#b8860b' : '#222a44';
-  setTimeout(function () { if (ME.fit) ME.fit(); }, 30);
 }

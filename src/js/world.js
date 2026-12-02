@@ -1,6 +1,9 @@
-
+/* world.js - shared world building: obstacles, textures, scatter, portal, camp, environment, weather */
+/* =====================================================================
+   WORLD: every map is built on demand (terrain, props, camp/village, portal, weather)
+   ===================================================================== */
 var obstacles = [], bigObs = [], obGrid = {};
-var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;  
+var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;   // OBS_TAG: 'sc' = scatter() prop, 'rk' = addRocks() rock, 'ed' = placed by the Map Editor data. OBS_FY = height of the floor an obstacle stands on
 function addObstacle(x, z, r) {
   var o = { x: x, z: z, r: r, tag: OBS_TAG, fy: OBS_FY };
   obstacles.push(o);
@@ -179,7 +182,12 @@ function buildEnvironment(m) {
 
   if (m.build && !(CUR_EDIT && CUR_EDIT.nb)) { var bt = OBS_TAG; OBS_TAG = 'bd'; try { m.build(g, m); } finally { OBS_TAG = bt; } }   // 'bd' = the map's own built-in walls/furniture (the Map Editor can unlock these)
   if (!m.hub && !m.noCamp) buildCamp(g, m);
+  if (CUR_EDIT && CUR_EDIT.nb) {          // Map Editor 'unlock / empty': the map's own build() was removed, so rebuild the DEFAULT edge wall + safe zone design
+    if (m.gw) gwDefaultZones(g);
+    else if (m.noCamp && !m.hub && m.safeR > 0) buildCamp(g, m);
+  }
   addBoundaryWall(g, m, T.mount);
+  if (CUR_EDIT && CUR_EDIT.nb && (m.arena || m.moba || m.noWall)) { var wm = { R: m.R }; addBoundaryWall(g, wm, T.mount); }
 
   // clouds
   var cmat = new THREE.MeshBasicMaterial({ color: T.cloud, transparent: true, opacity: 0.88, fog: false });

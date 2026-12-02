@@ -1,4 +1,5 @@
-
+/* social.js - PARTY + GUILD. Both run through the online server (server/pvp_server.js v3+): parties are live (invite, shared EXP, chat),
+   guilds are saved on the server (create / search / join / members / chat). Menu > Party, Menu > Guild. */
 var PARTY = { lead: 0, m: [], inv: null, chat: [] };
 var GUILD = { g: null, list: null, q: '', tab: 'my', chat: [], err: '', pend: false };
 var GUILD_COST = 50000, GUILD_MIN_LVL = 10, PARTY_XP_SHARE = 0;
@@ -19,6 +20,7 @@ function inParty() { return PARTY.m.length > 1; }
 function socialOnMsg(m) {
   switch (m.t) {
     case 'sm': log(m.msg, '#ffd27a'); return true;
+    case 'pdr': { var pp = new THREE.Vector3(m.x || 0, 0, m.z || 0); if (m.g > 0) dropGold(pp, m.g); (m.ids || []).forEach(function (id) { if (ITEMS[id]) dropItem(pp, id); }); return true; }
     case 'pi': PARTY.inv = { from: m.from, n: m.fn, l: m.fl, at: Date.now() }; showInvite(); sfx('ui'); log('👥 ' + m.fn + ' (Lv' + m.fl + ') invited you to a party.', '#9fe3ff'); return true;
     case 'ps':
       PARTY.lead = m.lead || 0; PARTY.m = m.m || [];

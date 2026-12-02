@@ -1,4 +1,7 @@
-
+/* characters.js - procedural humanoid rig, weapons, name tags, animation, NPCs/bots/enemy creation */
+/* =====================================================================
+   HUMANOID CHARACTER RIG (procedural, articulated)
+   ===================================================================== */
 function makeHumanoid(o) {
   var def = { scale: 1, bulk: 1, thin: false, skin: 0xffcc99, shirt: 0x3366cc, pants: 0x333344, boots: 0x2a1c10, hair: 0x3a2616, eye: 0x111111 };
   for (var key in def) if (o[key] === undefined) o[key] = def[key];

@@ -10,7 +10,8 @@ function mapEditSkipScatter() { return !!(CUR_EDIT && CUR_EDIT.decor); }
 function mapEditBegin(m) {
   if (m._R0 === undefined) { m._R0 = m.R; m._S0 = m.safeR; m._P0 = m.portalAt || null; }
   var ed = MAP_EDITS[m.id] || null; CUR_EDIT = ed;
-  SAFE_C = (ed && ed.safeC) ? [ed.safeC[0], ed.safeC[1]] : [0, 0]; BL.on = false; BL.cols = {}; if (typeof ME_ANIMS !== 'undefined') ME_ANIMS.length = 0; FL.floors = []; FL.stairs = []; FL.on = !!(ed && ((ed.floors && ed.floors.length) || (ed.blocks && ed.blocks.length) || (ed.decor || []).some(function (d) { return d[0] === 'stairs' || d[0] === 'rstairs'; }))); FL.vy = 0; try { P.pos.y = 0; } catch (e) {}
+  SAFE_C = (ed && ed.safeC) ? [ed.safeC[0], ed.safeC[1]] : [0, 0]; BL.on = false; BL.cols = {}; if (typeof ME_ANIMS !== 'undefined') ME_ANIMS.length = 0; FL.floors = []; FL.stairs = []; FL.on = !!(ed && ((ed.floors && ed.floors.length) || (ed.blocks && ed.blocks.length) || (ed.decor || []).some(function (d) { return d[0] === 'stairs' || d[0] === 'rstairs' || d[0] === 'cylinder' || d[0] === 'cube'; }))); FL.vy = 0; try { P.pos.y = 0; } catch (e) {}
+  if (m.gw) GW_SAFE = ((ed && ed.gwSafe) || GW_SAFE_DEF).map(function (z) { return z.slice(); });
   m.R = (ed && ed.R) || m._R0; m.safeR = (ed && ed.safeR != null) ? ed.safeR : m._S0; m.portalAt = (ed && ed.portal) || m._P0;
 }
 function meMats() {
@@ -121,18 +122,25 @@ function mapEditBuild(m) {
   try { meSafeVisual(m, ed); } catch (e) {}
   var pt = OBS_TAG, pf = OBS_FY; OBS_TAG = 'ed';
   try {
+    var meHid = function (fl) { return !!(typeof ME !== 'undefined' && ME.on && ((fl | 0) & 1)); };      // items hidden in the Map Editor are not built while editing
     (ed.floors || []).forEach(function (f) {
+      if (meHid(f[5])) return;
       var x1 = Math.min(f[0], f[2]), x2 = Math.max(f[0], f[2]), z1 = Math.min(f[1], f[3]), z2 = Math.max(f[1], f[3]), h = f[4] || 0; if (x2 - x1 < 0.5 || z2 - z1 < 0.5) return;
       FL.floors.push([x1, z1, x2, z2, h]);
       var b = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, 0.5, z2 - z1), meMats().floor); b.position.set((x1 + x2) / 2, h - 0.25, (z1 + z2) / 2); b.castShadow = true; b.receiveShadow = true; worldGroup.add(b);
     });
     (ed.decor || []).forEach(function (d) {
+      if (meHid(d[11])) return;
       var y0 = d[5] || 0; OBS_FY = y0;
       var g = meDecorMesh(d[0], d[3], d); g.position.set(d[1], y0, d[2]);
       var isSt = d[0] === 'stairs' || d[0] === 'rstairs', sq = d[0] === 'cube' || isSt || ME_SQ[d[0]], ry = sq ? (d[4] || 0) : (d[1] * 7.3 + d[2] * 3.1) % 6.28; g.rotation.y = ry; var sw = isSt ? 1 : (d[9] || 1), shh = isSt ? 1 : (d[10] || 1); if (sw !== 1 || shh !== 1) g.scale.set(sw, shh, sw); worldGroup.add(g);   // Map Editor: width / height multipliers
       if (g.userData && g.userData.an) g.userData.an.forEach(function (fn) { ME_ANIMS.push({ f: fn, x: d[1], z: d[2], ph: (d[1] * 0.37 + d[2] * 0.21) % 6 }); });
       var cs = Math.cos(ry), sn = Math.sin(ry);
       function at(u, v, r) { addObstacle(d[1] + u * cs + v * sn, d[2] - u * sn + v * cs, r); }
+      if (d[0] === 'cylinder' || d[0] === 'cube') {     // the top of a cylinder / cube is a walkable platform (so you can stand on it after climbing stairs / a floor next to it)
+        var sB = Math.max(0.3, d[3]), topY = y0 + 2 * sB * shh, hx = sB * sw * (d[0] === 'cylinder' ? 0.9 : 1 / (Math.abs(cs) + Math.abs(sn)));
+        FL.floors.push([d[1] - hx, d[2] - hx, d[1] + hx, d[2] + hx, +topY.toFixed(2)]);
+      }
       if (d[0] === 'cube') { var cw = d[3] * sw; for (var u = -cw; u <= cw + 0.01; u += Math.min(1.5, cw)) for (var v = -cw; v <= cw + 0.01; v += Math.min(1.5, cw)) at(u, v, 1.0); }
       else if (isSt) {   // walkable ramp; side rails + the tall end block people at ground level (the low end is the entrance)
         var s = d[3], R = d[6] || 2.4 * s, L = d[7] || 3 * s; FL.stairs.push({ x: d[1], z: d[2], s: s, R: R, L: L, rot: ry, y0: y0 });
@@ -147,6 +155,7 @@ function mapEditBuild(m) {
       else addObstacle(d[1], d[2], d[3] * sw * (d[0] === 'tree' ? 1 : 1.1));
     });
     (ed.walls || []).forEach(function (w) {
+      if (meHid(w[8])) return;
       var dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz), y0 = w[4] || 0, wh = w[6] || 5, wt = w[7] || 1.2; if (L < 0.5) return; OBS_FY = y0;
       if (!w[5]) { var b = new THREE.Mesh(new THREE.BoxGeometry(L, wh, wt), meMats().wall); b.position.set((w[0] + w[2]) / 2, y0 + wh / 2, (w[1] + w[3]) / 2); b.rotation.y = -Math.atan2(dz, dx); b.castShadow = true; b.receiveShadow = true; worldGroup.add(b); }   // w[5] = invisible wall: collision only
       for (var t = 0; t <= L + 0.01; t += 1.5) addObstacle(w[0] + dx * t / L, w[1] + dz * t / L, 1.0);

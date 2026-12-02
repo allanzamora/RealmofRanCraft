@@ -20,7 +20,7 @@ function meLoadWip() { try { var w = JSON.parse(localStorage.getItem('moviex_map
 function meSnap() {
   var m = mapById(ME.id), ed = meEdit(false);
   ME.base = {
-    R: m.R, safeR: m.safeR, portal: m.portalAt || (m.arena ? [0, 0] : [9.5, 9.5]),
+    R: m.R, safeR: m.safeR, gwSafe: m.gw ? GW_SAFE.map(function (z) { return z.slice(); }) : null, portal: m.portalAt || (m.arena ? [0, 0] : [9.5, 9.5]),
     obs: obstacles.map(function (o) { return { x: o.x, z: o.z, r: o.r, tag: o.tag }; }),
     mobs: enemies.filter(function (e) { return !e.edge && !e.world && !e.moba; }).map(function (e) { return { key: e.type, x: e.spawn.x, z: e.spawn.z, boss: !!e.T.boss, ed: !!e.ed }; }),
     npcs: npcs.map(function (n) { return { name: n.name, x: n.pos.x, z: n.pos.z }; }), frozenDecor: !!(ed && ed.decor), frozenMobs: !!(ed && ed.spawns)
@@ -61,10 +61,70 @@ function meReload(id, keepView) {
   meUI(); meDraw();
 }
 function meColor(key) { var keys = Object.keys(ENEMY_TYPES), i = Math.max(0, keys.indexOf(key)); return 'hsl(' + ((i * 47) % 360) + ',85%,60%)'; }
-function meS(x, z) { return [(x - ME.cx) * ME.zoom + ME.cv.width / 2, (z - ME.cz) * ME.zoom + ME.cv.height / 2]; }
-function meW(sx, sy) { return [(sx - ME.cv.width / 2) / ME.zoom + ME.cx, (sy - ME.cv.height / 2) / ME.zoom + ME.cz]; }
+/* ---- 3D view: the game's own camera orbits the map; taps / drags hit the ground plane, so every tool works in 3D too ---- */
+var ME3 = { on: false, yaw: 0.6, pitch: 0.95, dist: 0, t: null, btn: null };
+function me3Basis() {
+  var cp = Math.cos(ME3.pitch), tx = ME.cx, ty = 1.5, tz = ME.cz, lx = tx, ly = ty + 0.2, lz = tz;
+  var px = tx + Math.sin(ME3.yaw) * cp * ME3.dist, py = Math.max(0.6, ty + Math.sin(ME3.pitch) * ME3.dist), pz = tz + Math.cos(ME3.yaw) * cp * ME3.dist;
+  var fx = lx - px, fy = ly - py, fz = lz - pz, fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+  var rx = -fz, rz = fx, rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+  var ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;      // up = right x forward
+  var fov = (camera.fov || 58) * Math.PI / 360;
+  return { px: px, py: py, pz: pz, fx: fx, fy: fy, fz: fz, rx: rx, rz: rz, ux: ux, uy: uy, uz: uz, th: Math.tan(fov), asp: window.innerWidth / window.innerHeight };
+}
+function me3Ray(sx, sy) {      // canvas pixel -> point on the ground plane (height ME.level)
+  var b = me3Basis(), rc = ME.cv.getBoundingClientRect(), cx = rc.left + sx * rc.width / ME.cv.width, cy = rc.top + sy * rc.height / ME.cv.height;
+  var nx = cx / window.innerWidth * 2 - 1, ny = 1 - cy / window.innerHeight * 2, a = nx * b.th * b.asp, u = ny * b.th;
+  var dx = b.fx + b.rx * a + b.ux * u, dy = b.fy + 0 * a + b.uy * u, dz = b.fz + b.rz * a + b.uz * u, lvl = ME.level || 0;
+  if (dy > -1e-4) { return [ME.cx, ME.cz]; }
+  var t = (lvl - b.py) / dy, R = ((meEdit(false) && meEdit(false).R) || (ME.base && ME.base.R) || 200) + 40;
+  var x = b.px + dx * t, z = b.pz + dz * t, r = Math.hypot(x, z); if (r > R) { x *= R / r; z *= R / r; }
+  return [x, z];
+}
+function me3Proj(x, y, z) {
+  var b = me3Basis(), vx = x - b.px, vy = y - b.py, vz = z - b.pz, d = vx * b.fx + vy * b.fy + vz * b.fz; if (d < 0.2) return [-9999, -9999];
+  var nx = (vx * b.rx + vz * b.rz) / (d * b.th * b.asp), ny = (vx * b.ux + vy * b.uy + vz * b.uz) / (d * b.th);
+  var cx = (nx + 1) / 2 * window.innerWidth, cy = (1 - ny) / 2 * window.innerHeight, rc = ME.cv.getBoundingClientRect();
+  return [(cx - rc.left) * ME.cv.width / rc.width, (cy - rc.top) * ME.cv.height / rc.height];
+}
+function me3Tick() {
+  if (!ME3.on || !ME.on) return;
+  try {
+    P.pos.set(ME.cx, 0, ME.cz); P.pos.y = 0; P.c.g.visible = false; cam.yaw = ME3.yaw; cam.pitch = ME3.pitch; cam.dist = ME3.dist;
+    var b = me3Basis(); camera.position.set(b.px, b.py, b.pz); camera.lookAt(ME.cx, 1.7, ME.cz);
+    if (scene.fog) { scene.fog.near = 3000; scene.fog.far = 6000; }
+    if (camera.far < 1500) { camera.far = 1500; if (camera.updateProjectionMatrix) camera.updateProjectionMatrix(); }
+    ME.zoom = Math.max(0.02, ME.cv.height / (2 * b.th * ME3.dist));
+  } catch (e) {}
+  meDraw();
+}
+function me3Draw() {
+  var cv = ME.cv, g = cv.getContext('2d'), ed = meEdit(false), b = ME.base; g.clearRect(0, 0, cv.width, cv.height);
+  function mark(x, z, col, txt, sq) { var p = me3Proj(x, 0.5, z); if (p[0] < -50 || p[1] < -50 || p[0] > cv.width + 50 || p[1] > cv.height + 50) return; g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 1; if (sq) g.fillRect(p[0] - 5, p[1] - 5, 10, 10); else { g.beginPath(); g.arc(p[0], p[1], 6, 0, 6.2832); g.fill(); g.stroke(); } if (txt) { g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(txt, p[0] + 9, p[1] + 4); } }
+  if (b) {
+    var pp = (ed && ed.portal) || b.portal; if (!(ed && ed.noPortal)) mark(pp[0], pp[1], '#c070ff', 'portal');
+    var sc = (ed && ed.safeC) || [0, 0]; if (((ed && ed.safeR != null) ? ed.safeR : b.safeR) > 0) mark(sc[0], sc[1], '#46d878', 'safe zone');
+    if (b.gwSafe) ((ed && ed.gwSafe) || b.gwSafe).forEach(function (z, zi) { mark(z[0], z[1], zi ? '#6aa0ff' : '#ff7a6a', (zi ? 'bottom' : 'top') + ' safe zone'); });
+    b.npcs.forEach(function (n) { mark(n.x, n.z, '#4fb4ff', n.name, true); });
+  }
+  if (typeof meListDraw === 'function') meListDraw(g);
+  if (ME.info) ME.info.textContent = (ME.msg ? ME.msg + '   ' : '') + '3D view · Pan tool: drag = orbit, pinch = zoom, 2 fingers = move view · other tools: tap / drag on the ground';
+}
+function me3Toggle(on) {
+  if (on === undefined) on = !ME3.on; if (on === ME3.on || !ME.root) return; ME3.on = on;
+  if (on) {
+    if (!ME3.dist) ME3.dist = Math.min(500, ((meEdit(false) && meEdit(false).R) || mapById(ME.id).R) * 1.5 + 20);
+    ME.root.style.background = 'transparent'; ME.cv.style.background = 'transparent'; ME3.t = setInterval(me3Tick, 33); me3Tick();
+  } else {
+    clearInterval(ME3.t); ME3.t = null; ME.root.style.background = '#0b0d14'; ME.cv.style.background = ''; try { P.c.g.visible = true; } catch (e) {} meReload(ME.id, true);
+  }
+  if (ME3.btn) { ME3.btn.style.background = on ? '#b8860b' : '#222a44'; ME3.btn.textContent = on ? '🗺 2D view' : '🧊 3D view'; }
+}
+function meS(x, z) { if (ME3.on) return me3Proj(x, ME.level || 0, z); return [(x - ME.cx) * ME.zoom + ME.cv.width / 2, (z - ME.cz) * ME.zoom + ME.cv.height / 2]; }
+function meW(sx, sy) { if (ME3.on) return me3Ray(sx, sy); return [(sx - ME.cv.width / 2) / ME.zoom + ME.cx, (sy - ME.cv.height / 2) / ME.zoom + ME.cz]; }
 function meDraw() {
   if (!ME.on || !ME.base) return;
+  if (ME3.on) { me3Draw(); return; }
   var cv = ME.cv, g = cv.getContext('2d'), b = ME.base, ed = meEdit(false), R = (ed && ed.R) || b.R, SR = (ed && ed.safeR != null) ? ed.safeR : b.safeR, pt, i;
   g.fillStyle = '#10131c'; g.fillRect(0, 0, cv.width, cv.height);
   var step = ME.zoom > 3 ? 10 : ME.zoom > 1 ? 20 : 50; g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1;
@@ -74,6 +134,10 @@ function meDraw() {
   pt = meS(0, 0); g.fillStyle = '#1b2236'; g.beginPath(); g.arc(pt[0], pt[1], R * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = '#5aa0ff'; g.lineWidth = 2; g.stroke();
   var sc = (ed && ed.safeC) || [0, 0], sp = meS(sc[0], sc[1]);
   g.fillStyle = 'rgba(80,220,120,.15)'; g.beginPath(); g.arc(sp[0], sp[1], SR * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = '#46d878'; g.lineWidth = 1.5; g.stroke();
+  if (b.gwSafe) {                                   // Guild War: two safe zones (top / bottom), draggable with the Move tool, size set below
+    var gz = (ed && ed.gwSafe) || b.gwSafe; gz.forEach(function (z, zi) { var zp = meS(z[0], z[1]); g.fillStyle = zi ? 'rgba(80,130,230,.25)' : 'rgba(220,90,80,.25)'; g.beginPath(); g.arc(zp[0], zp[1], z[2] * ME.zoom, 0, 6.2832); g.fill(); g.strokeStyle = zi ? '#6aa0ff' : '#ff7a6a'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.font = '10px sans-serif'; g.fillText((zi ? 'bottom' : 'top') + ' safe zone r' + z[2], zp[0] - 30, zp[1] + 3); });
+    var fp = meS(0, 0); g.fillStyle = '#ffd54f'; g.fillText('🚩 flag', fp[0] - 12, fp[1] - 6);
+  }
   if (SR > 0) { g.strokeStyle = '#46d878'; g.lineWidth = 2; g.beginPath(); g.moveTo(sp[0] - 9, sp[1]); g.lineTo(sp[0] + 9, sp[1]); g.moveTo(sp[0], sp[1] - 9); g.lineTo(sp[0], sp[1] + 9); g.stroke(); g.fillStyle = '#9fffb8'; g.font = '10px sans-serif'; g.fillText('safe zone', sp[0] + 11, sp[1] - 4); }
   function dot(x, z, r, col, ring) { var p = meS(x, z); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], Math.max(1.5, r * ME.zoom), 0, 6.2832); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } }
   b.obs.forEach(function (o) { if (o.tag === 'ed' || (o.tag === 'bd' && ed && ed.nb)) return; if ((o.tag === 'sc' || o.tag === 'rk') && b.frozenDecor) return; dot(o.x, o.z, o.r, o.tag ? '#5f7a66' : '#7d8493'); });
@@ -86,20 +150,21 @@ function meDraw() {
       g.fillStyle = 'rgba(255,255,255,' + Math.min(0.5, k[2] * 0.07) + ')'; g.fillRect(p[0], p[1], cs + 0.6, cs + 0.6);
       if (cs >= 16) { g.fillStyle = '#000'; g.font = '10px sans-serif'; g.fillText(String(k[2] + 1), p[0] + 3, p[1] + 11); } });
   }
-  if (ed && ed.floors) ed.floors.forEach(function (f) { var p1 = meS(Math.min(f[0], f[2]), Math.min(f[1], f[3])), p2 = meS(Math.max(f[0], f[2]), Math.max(f[1], f[3])); g.globalAlpha = meDim(f[4]) * 0.9; g.fillStyle = 'rgba(150,120,80,.45)'; g.fillRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.strokeStyle = '#d9b36a'; g.lineWidth = 2; g.strokeRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.fillStyle = '#ffe9a8'; g.font = '11px sans-serif'; g.fillText('floor y=' + f[4], p1[0] + 4, p1[1] + 13); g.globalAlpha = 1; [[f[0], f[1]], [f[2], f[3]], [f[0], f[3]], [f[2], f[1]]].forEach(function (c) { var q = meS(c[0], c[1]); g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); });
+  if (ed && ed.floors) ed.floors.forEach(function (f) { if ((f[5] | 0) & 1) return; var p1 = meS(Math.min(f[0], f[2]), Math.min(f[1], f[3])), p2 = meS(Math.max(f[0], f[2]), Math.max(f[1], f[3])); g.globalAlpha = meDim(f[4]) * 0.9; g.fillStyle = 'rgba(150,120,80,.45)'; g.fillRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.strokeStyle = '#d9b36a'; g.lineWidth = 2; g.strokeRect(p1[0], p1[1], p2[0] - p1[0], p2[1] - p1[1]); g.fillStyle = '#ffe9a8'; g.font = '11px sans-serif'; g.fillText('floor y=' + f[4], p1[0] + 4, p1[1] + 13); g.globalAlpha = 1; [[f[0], f[1]], [f[2], f[3]], [f[0], f[3]], [f[2], f[1]]].forEach(function (c) { var q = meS(c[0], c[1]); g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); });
   if (ed && ed.decor) ed.decor.forEach(function (d) {
+    if ((d[11] | 0) & 1) return;
     g.globalAlpha = meDim(d[5]);
     if (d[0] === 'cube' || d[0] === 'stairs' || d[0] === 'rstairs' || d[0] === 'roadtile' || d[0] === 'roadtile2') {
       var p = meS(d[1], d[2]), a = d[4] || 0, sx = d[3] * ME.zoom, st = d[0] === 'stairs' || d[0] === 'rstairs', hw = sx, hl = st ? ((d[7] || 3 * d[3]) / 2) * ME.zoom : sx; g.save(); g.translate(p[0], p[1]); g.rotate(-a); g.fillStyle = ME_KIND[d[0]][1]; g.fillRect(-hl, -hw, 2 * hl, 2 * hw); g.strokeStyle = '#ffffff88'; g.lineWidth = 1.5; g.strokeRect(-hl, -hw, 2 * hl, 2 * hw);
       if (st) { var nst = Math.max(6, Math.round((d[6] || 2.4 * d[3]) / 0.6)); g.strokeStyle = '#7a6a4a'; g.lineWidth = 1; for (var q = 1; q < nst; q++) { g.beginPath(); g.moveTo(-hl + q * 2 * hl / nst, -hw); g.lineTo(-hl + q * 2 * hl / nst, hw); g.stroke(); } g.fillStyle = '#5a4a2a'; g.beginPath(); g.moveTo(hl * 0.9, 0); g.lineTo(hl * 0.9 - Math.max(8, hw * 0.6), -Math.max(5, hw * 0.35)); g.lineTo(hl * 0.9 - Math.max(8, hw * 0.6), Math.max(5, hw * 0.35)); g.fill(); g.fillStyle = '#ffe9a8'; g.font = '10px sans-serif'; g.fillText('up y+' + (d[6] || +(2.4 * d[3]).toFixed(1)), -hl + 3, 11); }
       g.restore();
     } else dot(d[1], d[2], d[3], (ME_KIND[d[0]] || [0, '#ccc'])[1], '#ffffff55'); g.globalAlpha = 1; });
-  if (ed && ed.walls) ed.walls.forEach(function (w) { g.globalAlpha = meDim(w[4]); var p1 = meS(w[0], w[1]), p2 = meS(w[2], w[3]); g.strokeStyle = w[5] ? '#b28cff' : '#d0c8b0'; if (w[5]) g.setLineDash([8, 6]); g.lineWidth = Math.max(2, 1.2 * ME.zoom); g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.setLineDash([]); g.fillStyle = '#ffd54f'; [p1, p2].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); g.globalAlpha = 1; });
+  if (ed && ed.walls) ed.walls.forEach(function (w) { if ((w[8] | 0) & 1) return; g.globalAlpha = meDim(w[4]); var p1 = meS(w[0], w[1]), p2 = meS(w[2], w[3]); g.strokeStyle = w[5] ? '#b28cff' : '#d0c8b0'; if (w[5]) g.setLineDash([8, 6]); g.lineWidth = Math.max(2, 1.2 * ME.zoom); g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke(); g.setLineDash([]); g.fillStyle = '#ffd54f'; [p1, p2].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 6.2832); g.fill(); }); g.globalAlpha = 1; });
   if (ME.wallA) dot(ME.wallA[0], ME.wallA[1], 0.8, '#ffffff');
   var mobs = (ed && ed.spawns) ? ed.spawns.map(function (s) { return { key: s[0], x: s[1], z: s[2], y: s[3], boss: !!(ENEMY_TYPES[s[0]] && ENEMY_TYPES[s[0]].boss), ed: 1 }; }) : b.mobs;
   mobs.forEach(function (s) { dot(s.x, s.z, s.boss ? 3 : 1.6, meColor(s.key), s.boss ? '#fff' : (s.ed ? '#000' : null)); });
   b.npcs.forEach(function (n) { var p = meS(n.x, n.z); g.fillStyle = '#4fb4ff'; g.fillRect(p[0] - 4, p[1] - 4, 8, 8); if (ME.zoom >= 1.2) { g.fillStyle = '#bfe3ff'; g.font = '10px sans-serif'; g.fillText(n.name, p[0] + 6, p[1] + 3); } });
-  var pp = (ed && ed.portal) || b.portal, p3 = meS(pp[0], pp[1]); g.fillStyle = '#c070ff'; g.beginPath(); g.moveTo(p3[0], p3[1] - 9); g.lineTo(p3[0] + 7, p3[1]); g.lineTo(p3[0], p3[1] + 9); g.lineTo(p3[0] - 7, p3[1]); g.closePath(); g.fill();
+  var pp = (ed && ed.portal) || b.portal, p3 = meS(pp[0], pp[1]); if (!(ed && ed.noPortal)) { g.fillStyle = '#c070ff'; g.beginPath(); g.moveTo(p3[0], p3[1] - 9); g.lineTo(p3[0] + 7, p3[1]); g.lineTo(p3[0], p3[1] + 9); g.lineTo(p3[0] - 7, p3[1]); g.closePath(); g.fill(); }
   var c = meS(ME.pt ? ME.pt[0] : 0, ME.pt ? ME.pt[1] : 0);
   if (typeof meListDraw === 'function') meListDraw(g);
   if (ME.info) ME.info.textContent = (ME.msg ? ME.msg + '   ' : '') + 'R ' + R + '  safe ' + SR + '  props ' + (ed && ed.decor ? ed.decor.length : b.obs.filter(function (o) { return o.tag === 'sc' || o.tag === 'rk'; }).length) + '  walls ' + ((ed && ed.walls) ? ed.walls.length : 0) + '  floors ' + ((ed && ed.floors) ? ed.floors.length : 0) + '  height ' + ME.level + '  mobs ' + mobs.length + '  npcs ' + b.npcs.length + '   ' + (ME.pt ? 'x ' + ME.pt[0].toFixed(1) + ' z ' + ME.pt[1].toFixed(1) : '');
@@ -108,14 +173,15 @@ function meNearest(x, z) {
   var ed = meEdit(false), best = null, tol = 16 / ME.zoom + 0.8;
   function consider(kind, idx, d) { if (d < tol && (!best || d < best.d)) best = { kind: kind, idx: idx, d: d }; }
   if (ed) {
-    (ed.decor || []).forEach(function (o, i) { consider('decor', i, Math.max(0, Math.hypot(o[1] - x, o[2] - z) - o[3])); });
+    (ed.decor || []).forEach(function (o, i) { if ((o[11] | 0) & 1) return; consider('decor', i, Math.max(0, Math.hypot(o[1] - x, o[2] - z) - o[3])); });
     (ed.floors || []).forEach(function (f, i) {
+      if ((f[5] | 0) & 1) return;
       var cs = [[f[0], f[1], 0, 1], [f[2], f[3], 2, 3], [f[0], f[3], 0, 3], [f[2], f[1], 2, 1]], hit = false;
       cs.forEach(function (c) { var d = Math.hypot(c[0] - x, c[1] - z); if (d < tol && (!best || d - 0.6 < best.d)) { best = { kind: 'floor', idx: i, d: d - 0.6, cx: c[2], cz: c[3] }; hit = true; } });
       if (!hit && x >= Math.min(f[0], f[2]) && x <= Math.max(f[0], f[2]) && z >= Math.min(f[1], f[3]) && z <= Math.max(f[1], f[3])) consider('floor', i, tol * 0.95);
     });
     (ed.spawns || []).forEach(function (o, i) { consider('spawn', i, Math.hypot(o[1] - x, o[2] - z)); });
-    (ed.walls || []).forEach(function (w, i) { var dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / L2)); var d0 = Math.hypot(w[0] - x, w[1] - z), d1 = Math.hypot(w[2] - x, w[3] - z);
+    (ed.walls || []).forEach(function (w, i) { if ((w[8] | 0) & 1) return; var dx = w[2] - w[0], dz = w[3] - w[1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - w[0]) * dx + (z - w[1]) * dz) / L2)); var d0 = Math.hypot(w[0] - x, w[1] - z), d1 = Math.hypot(w[2] - x, w[3] - z);
       if (Math.min(d0, d1) < tol) { var bb = { kind: 'wall', idx: i, d: Math.min(d0, d1) - 0.5, end: d0 <= d1 ? 0 : 1 }; if (!best || bb.d < best.d) best = bb; } else consider('wall', i, Math.hypot(w[0] + dx * t - x, w[1] + dz * t - z)); });
   }
   return best;
@@ -156,7 +222,7 @@ function meTap(x, z) {
   if (typeof melArrowTap === 'function' && melArrowTap(x, z)) return;
   if (t === 'pan') { if (typeof MEL !== 'undefined' && MEL.open) melTapSelect(x, z); return; }
   if (t === 'bplace' || t === 'bfill' || t === 'bbreak' || t === 'btree') { meBlockTap(x, z); return; }
-  if (t === 'rotate') { var hr = meNearest(x, z); if (hr && hr.kind === 'decor') { meUndoPush(); var dd = meEdit(true).decor[hr.idx]; dd[4] = +(((dd[4] || 0) + Math.PI / 2) % (2 * Math.PI)).toFixed(3); ME.msg = 'Rotated 90° (' + dd[0] + ').'; meSaveWip(); } else ME.msg = 'Tap a prop to rotate it.'; meDraw(); return; }
+  if (t === 'rotate') { var hr = meNearest(x, z); if (hr && hr.kind === 'decor' && meHitLocked(hr)) ME.msg = '🔒 Locked item - unlock it in the Obstacles list.'; else if (hr && hr.kind === 'decor') { meUndoPush(); var dd = meEdit(true).decor[hr.idx]; dd[4] = +(((dd[4] || 0) + Math.PI / 2) % (2 * Math.PI)).toFixed(3); ME.msg = 'Rotated 90° (' + dd[0] + ').'; meSaveWip(); } else ME.msg = 'Tap a prop to rotate it.'; meDraw(); return; }
   if (ME_KIND[t]) { if (/^roadtile/.test(t)) { var ts = 2 * (ME.size || ME_KIND[t][0]); x = Math.round(x / ts) * ts; z = Math.round(z / ts) * ts; ME.msg = 'Road tile snapped to the tile grid - tap the next square to continue the road.'; } meUndoPush(); meFreezeDecor(); ed = meEdit(true); var nd = [t, +x.toFixed(1), +z.toFixed(1), +(ME.size || ME_KIND[t][0]).toFixed(2)]; if (ME.level) { nd.push(0, ME.level); } ed.decor.push(nd); }
   else if (t === 'wall') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the wall end point.'; } else { meUndoPush(); ed = meEdit(true); ed.walls = ed.walls || []; var nw = [+ME.wallA[0].toFixed(1), +ME.wallA[1].toFixed(1), +x.toFixed(1), +z.toFixed(1)]; if (ME.level) nw.push(ME.level); ed.walls.push(nw); ME.wallA = null; ME.msg = ''; } }
   else if (t === 'stairs2') {      // auto stairs: tap near a floor edge - the stairs snap to that edge, reach exactly up to that floor's height and start from whatever surface is below
@@ -192,25 +258,31 @@ function meTap(x, z) {
   else if (t === 'iwall') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the invisible wall end point.'; } else { meUndoPush(); ed = meEdit(true); ed.walls = ed.walls || []; ed.walls.push([+ME.wallA[0].toFixed(1), +ME.wallA[1].toFixed(1), +x.toFixed(1), +z.toFixed(1), ME.level || 0, 1]); ME.wallA = null; ME.msg = 'Invisible wall added (blocks movement, not visible).'; } }
   else if (t === 'floor') { if (!ME.wallA) { ME.wallA = [x, z]; ME.msg = 'Tap the opposite corner of the floor.'; } else { meUndoPush(); ed = meEdit(true); ed.floors = ed.floors || []; var fh = ME.floorH; ed.floors.push([+Math.min(ME.wallA[0], x).toFixed(1), +Math.min(ME.wallA[1], z).toFixed(1), +Math.max(ME.wallA[0], x).toFixed(1), +Math.max(ME.wallA[1], z).toFixed(1), fh]); ME.wallA = null; ME.msg = 'Floor added at height ' + fh + '. Use Pick height on it to build on top.'; } }
   else if (t === 'mob') { if (!ME.mob) { ME.msg = 'Pick a mob type first.'; } else { meUndoPush(); meFreezeMobs(); ed = meEdit(true); var ns = [ME.mob, +x.toFixed(1), +z.toFixed(1)]; if (ME.level) ns.push(ME.level); ed.spawns.push(ns); } }
-  else if (t === 'portal') { meUndoPush(); ed = meEdit(true); ed.portal = [+x.toFixed(1), +z.toFixed(1)]; }
+  else if (t === 'portal') { meUndoPush(); ed = meEdit(true); ed.portal = [+x.toFixed(1), +z.toFixed(1)]; delete ed.noPortal; }
   else if (t === 'erase') {
+    var hp0 = meNearestMisc(x, z), ed0 = meEdit(false);
+    if (hp0 && hp0.kind === 'portal' && !(ed0 && ed0.noPortal) && !(meNearest(x, z))) { meUndoPush(); meEdit(true).noPortal = true; meSaveWip(); meReload(ME.id, true); ME.msg = 'Portal removed from this map. (Use 🌀 Restore portal to bring it back.)'; return; }
     meUndoPush(); meUnlockAll(); var h = meNearest(x, z); ed = meEdit(true);
-    if (h) { meSplice(h.kind === 'decor' ? 'd' : h.kind === 'spawn' ? 's' : h.kind === 'floor' ? 'f' : 'w', h.idx); } else ME.msg = 'Nothing editable here.';
+    if (h && meHitLocked(h)) ME.msg = '🔒 Locked item - unlock it in the Obstacles list.';
+    else if (h) { meSplice(h.kind === 'decor' ? 'd' : h.kind === 'spawn' ? 's' : h.kind === 'floor' ? 'f' : 'w', h.idx); } else ME.msg = 'Nothing editable here.';
   }
   meSaveWip(); meDraw();
 }
+function meHitLocked(h) { var ed = meEdit(false); if (!ed || !h) return false; var a = h.kind === 'decor' ? ed.decor : h.kind === 'wall' ? ed.walls : h.kind === 'floor' ? ed.floors : null; return !!(a && a[h.idx] && (meFlagsOf(h.kind === 'decor' ? 'd' : h.kind === 'wall' ? 'w' : 'f', a[h.idx]) & 2)); }
 function meNearestMisc(x, z) {      // portal, safe-zone centre and NPCs (they exist in every map, so they need no unlocking)
   var ed = meEdit(false), tol = 18 / ME.zoom + 0.8, best = null;
   function c(kind, name, d) { if (d < tol && (!best || d < best.d)) best = { kind: kind, name: name, d: d }; }
-  var pp = (ed && ed.portal) || ME.base.portal; c('portal', null, Math.hypot(pp[0] - x, pp[1] - z) - 1);
+  var pp = (ed && ed.portal) || ME.base.portal; if (!(ed && ed.noPortal)) c('portal', null, Math.hypot(pp[0] - x, pp[1] - z) - 1);
   var sc = (ed && ed.safeC) || [0, 0], SR = (ed && ed.safeR != null) ? ed.safeR : ME.base.safeR; if (SR > 0) c('safe', null, Math.hypot(sc[0] - x, sc[1] - z) - 1);
+  if (ME.base.gwSafe) { var gz = (ed && ed.gwSafe) || ME.base.gwSafe; gz.forEach(function (q, zi) { c('gws' + zi, null, Math.hypot(q[0] - x, q[1] - z) - 1); }); }
   ME.base.npcs.forEach(function (n) { c('npc', n.name, Math.hypot(n.x - x, n.z - z) - 0.5); });
   return best;
 }
-function meDragStart(x, z) { if (ME.tool !== 'move') return false; var hm = meNearestMisc(x, z); if (hm) { meUndoPush(); meEdit(true); ME.drag = hm; return true; } meUndoPush(); meUnlockAll(); var h = meNearest(x, z); if (!h) return false; ME.drag = h; return true; }
+function meDragStart(x, z) { if (ME.tool !== 'move') return false; var hm = meNearestMisc(x, z); if (hm) { meUndoPush(); meEdit(true); ME.drag = hm; return true; } meUndoPush(); meUnlockAll(); var h = meNearest(x, z); if (!h) return false; if (meHitLocked(h)) { ME.msg = '🔒 Locked item - unlock it in the Obstacles list to move it.'; ME_UNDO.pop(); meDraw(); return false; } ME.drag = h; return true; }
 function meDragMove(x, z) {
   var h = ME.drag, ed = meEdit(false); if (!h || !ed) return;
   if (h.kind === 'portal') { ed.portal = [+x.toFixed(1), +z.toFixed(1)]; h.moved = 1; }
+  else if (/^gws[01]$/.test(h.kind)) { if (!ed.gwSafe) ed.gwSafe = ME.base.gwSafe.map(function (z) { return z.slice(); }); var zi2 = +h.kind.slice(3); ed.gwSafe[zi2][0] = +x.toFixed(1); ed.gwSafe[zi2][1] = +z.toFixed(1); h.moved = 1; }
   else if (h.kind === 'safe') { ed.safeC = [+x.toFixed(1), +z.toFixed(1)]; h.moved = 1; }
   else if (h.kind === 'npc') { ed.npcs = ed.npcs || {}; ed.npcs[h.name] = [+x.toFixed(1), +z.toFixed(1)]; ME.base.npcs.forEach(function (n) { if (n.name === h.name) { n.x = x; n.z = z; } }); h.moved = 1; }
   else if (h.kind === 'decor') { ed.decor[h.idx][1] = +x.toFixed(1); ed.decor[h.idx][2] = +z.toFixed(1); }
@@ -294,10 +366,18 @@ function meUI() {
   var sel = ME.sel; if (sel) { var cur = sel.value || ME.id; sel.innerHTML = ''; MAPS.forEach(function (m) { var o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (' + m.id + ')'; sel.appendChild(o); }); sel.value = ME.id || cur; }
   var ms = ME.mobSel; if (ms) { var cv = ms.value; ms.innerHTML = ''; var m0 = mapById(ME.id), keys = (m0.enemies || []).concat((m0.mobs || [])).filter(function (k, i, a) { return ENEMY_TYPES[k] && a.indexOf(k) === i; }); Object.keys(ENEMY_TYPES).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     keys.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = ENEMY_TYPES[k].name + ' Lv' + ENEMY_TYPES[k].lvl; o.style.color = meColor(k); ms.appendChild(o); }); ms.value = cv && ENEMY_TYPES[cv] ? cv : keys[0]; ME.mob = ms.value; }
-  var ed = meEdit(false), m = mapById(ME.id); if (ME.rIn) { ME.rIn.value = (ed && ed.R) || m.R; ME.sIn.value = (ed && ed.safeR != null) ? ed.safeR : m.safeR; }
+  var ed = meEdit(false), m = mapById(ME.id); if (ME.portalBtn) ME.portalBtn.textContent = (ed && ed.noPortal) ? '🌀 Restore portal' : '🌀 Remove portal';
+  if (ME.gwRow) { ME.gwRow.style.display = m.gw ? 'flex' : 'none'; var gzz = (ed && ed.gwSafe) || (ME.base && ME.base.gwSafe); if (m.gw && gzz) { ME.gwT.value = gzz[0][2]; ME.gwB.value = gzz[1][2]; } }
+  if (ME.rIn) { ME.rIn.value = (ed && ed.R) || m.R; ME.sIn.value = (ed && ed.safeR != null) ? ed.safeR : m.safeR; }
   Array.prototype.forEach.call(ME.root.querySelectorAll('[data-tool]'), function (b) { b.style.outline = b.dataset.tool === ME.tool ? '2px solid #ffd54f' : 'none'; });
   if (ME.place) ME.place.value = (ME_KIND[ME.tool] || ['stairs2', 'floor', 'fheight', 'pick', 'wall', 'iwall', 'mob', 'portal', 'bplace', 'bfill', 'bbreak', 'btree'].indexOf(ME.tool) >= 0) ? ME.tool : '';
   if (ME.brow) { ME.brow.style.display = /^b(place|fill|break|tree)$/.test(ME.tool) ? 'flex' : 'none'; if (ME.layerLab) ME.layerLab.textContent = 'Layer ' + ME.layer; }
+}
+function meMinimize(on) {      // hide every control row so the whole map is visible (a floating button brings them back)
+  if (!ME.rows) return; ME.mini = on;
+  ME.rows.forEach(function (r) { if (on) { r.dataset.d = r.style.display; r.style.display = 'none'; } else r.style.display = r.dataset.d || ''; });
+  ME.minBtn.style.display = on ? 'block' : 'none'; if (!on) meUI();
+  setTimeout(function () { if (ME.fit) ME.fit(); }, 30);
 }
 function openMapEditor() {
   if (ME.on) return; meLoadWip(); ME.on = true; ME.prevUi = ui.open; ui.open = 'editor';
@@ -315,6 +395,8 @@ function openMapEditor() {
   B('↶ Undo', function () { meUndo(); }, top);
   B('▶ Preview', function () { mePreview(); }, top).style.background = '#2a4a9a';
   MEL.btn = B('📋 Obstacles', function () { melToggle(); }, top);
+  ME3.btn = B('🧊 3D view', function () { me3Toggle(); }, top);
+  B('⤒ Minimize', function () { meMinimize(true); }, top);
   ME.place = mk('select', 'max-width:44vw;padding:6px;margin:2px;background:#222a44;color:#fff;border:1px solid #556;border-radius:7px;font-size:13px;font-weight:700', null, top);
   var og = document.createElement('option'); og.value = ''; og.textContent = '➕ Place object…'; ME.place.appendChild(og);
   [['✨ Animated', ['bonfire', 'crystalfloat', 'fireflies', 'butterflies', 'swaytree', 'flag', 'magicring', 'smoke', 'lavapool', 'pond', 'lanterns', 'snowfall', 'sparkles', 'gear', 'wisp', 'flowerbed', 'floatrock', 'tesla', 'runecircle', 'bats', 'beacon', 'spinmill', 'waterfall', 'jetfountain', 'cloudpuff', 'balloon']], ['Nature', ['tree', 'bush', 'flower', 'mushroom', 'cactus', 'stump', 'rock']], ['Floors / stairs', ['floor', 'fheight', 'pick', 'stairs2', 'stairs', 'rstairs']], ['Road tiles', ['roadtile', 'roadtile2']], ['Structures', ['wall', 'iwall', 'cube', 'cylinder', 'pillar', 'crate', 'barrel', 'hay', 'tent', 'well', 'statue', 'tomb']], ['Buildings', ['house', 'hut', 'tower', 'castlewall', 'wall2', 'ruins', 'gate', 'temple', 'pyramid', 'windmill', 'igloo', 'bridge', 'fence', 'stall', 'wagon', 'fountain', 'throne']], ['Themed props', ['obelisk', 'ruinpillar', 'statue2', 'signpost', 'anvil', 'campfire', 'cross', 'bones', 'goldpile', 'lavarock', 'giftbox', 'candycane', 'snowman', 'haybale', 'palm', 'pine', 'deadtree']], ['Lights / magic', ['lamp', 'torch', 'crystal']], ['Blocks (Minecraft)', ['bplace', 'bfill', 'btree', 'bbreak']], ['Game', ['mob', 'portal']]].forEach(function (grp) {
@@ -343,8 +425,14 @@ function openMapEditor() {
   mk('span', null, 'Safe zone', rs); ME.sIn = mk('input', 'width:54px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, rs); ME.sIn.type = 'number';
   var lab = mk('label', 'margin-right:6px', null, rs), cb = mk('input', null, null, lab); cb.type = 'checkbox'; cb.checked = true; lab.appendChild(document.createTextNode(' scale objects'));
   B('Apply resize', function () { meResize(+ME.rIn.value, +ME.sIn.value, cb.checked); }, rs);
+  ME.gwRow = mk('div', 'padding:2px 4px;background:#12162a;display:none;flex-wrap:wrap;align-items:center;width:100%');
+  mk('span', null, 'Guild War safe zones - top r', ME.gwRow); ME.gwT = mk('input', 'width:50px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.gwRow); ME.gwT.type = 'number';
+  mk('span', null, 'bottom r', ME.gwRow); ME.gwB = mk('input', 'width:50px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.gwRow); ME.gwB.type = 'number';
+  B('Apply size', function () { var m2 = mapById(ME.id); if (!ME.base || !ME.base.gwSafe) return; meUndoPush(); var ed2 = meEdit(true); if (!ed2.gwSafe) ed2.gwSafe = ME.base.gwSafe.map(function (z) { return z.slice(); }); ed2.gwSafe[0][2] = Math.max(4, Math.min(60, +ME.gwT.value || 15)); ed2.gwSafe[1][2] = Math.max(4, Math.min(60, +ME.gwB.value || 15)); meSaveWip(); meReload(ME.id, true); ME.msg = 'Safe zones resized. Move them with the Move tool (drag the circle centre).'; meDraw(); }, ME.gwRow);
+  rs.appendChild(ME.gwRow);
+  ME.portalBtn = B('🌀 Remove portal', function () { var e0 = meEdit(false); meUndoPush(); var e1 = meEdit(true); if (e0 && e0.noPortal) { delete e1.noPortal; ME.msg = 'Portal restored.'; } else { e1.noPortal = true; ME.msg = 'Portal removed from this map.'; } meSaveWip(); meReload(ME.id, true); meUI(); }, rs);
   B('🔓 Unlock everything', function () { meUnlockAll(); }, rs);
-  B('+', function () { ME.zoom = Math.min(200, ME.zoom * 2); meDraw(); }, rs); B('−', function () { ME.zoom = Math.max(0.04, ME.zoom / 2); meDraw(); }, rs);
+  B('+', function () { if (ME3.on) ME3.dist = Math.max(6, ME3.dist / 1.5); else { ME.zoom = Math.min(200, ME.zoom * 2); meDraw(); } }, rs); B('−', function () { if (ME3.on) ME3.dist = Math.min(900, ME3.dist * 1.5); else { ME.zoom = Math.max(0.04, ME.zoom / 2); meDraw(); } }, rs);
   var eb = B('🧹 Empty the Map', function () {
     if (!ME.emptyArm) { ME.emptyArm = true; eb.textContent = '⚠ Tap again to EMPTY'; eb.style.background = '#8a1a2a'; setTimeout(function () { ME.emptyArm = false; eb.textContent = '🧹 Empty the Map'; eb.style.background = ''; }, 4000); return; }
     ME.emptyArm = false; eb.textContent = '🧹 Empty the Map'; eb.style.background = '';
@@ -359,6 +447,8 @@ function openMapEditor() {
   }, rs);
   B('Clear edits of this map', function () { meUndoPush(); delete MAP_EDITS[ME.id]; meSaveWip(); meReload(ME.id, true); }, rs);
   ME.info = mk('div', 'padding:3px 6px;background:#0f1322;color:#9fd8ff;font-size:11px;min-height:15px');
+  ME.rows = [top, tools, ME.brow, rs, ME.info]; ME.minBtn = mk('button', 'position:absolute;top:6px;left:8px;z-index:40;display:none;padding:8px 12px;border-radius:9px;border:1px solid #889;background:rgba(30,40,80,.92);color:#fff;font-weight:800;font-size:13px', '⤓ Controls');
+  ME.minBtn.addEventListener('click', function () { meMinimize(false); });
   var cv = mk('canvas', 'flex:1;width:100%;min-height:0;touch-action:none'); ME.cv = cv;
   document.body.appendChild(r);
   function fit() { var rc = cv.getBoundingClientRect(); cv.width = Math.max(100, Math.round(rc.width)); cv.height = Math.max(100, Math.round(rc.height)); meDraw(); }
@@ -368,19 +458,28 @@ function openMapEditor() {
   cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); pts[e.pointerId] = pos(e); var ids = Object.keys(pts); if (ids.length === 2) { ME.pinch = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]); ME.drag = null; } else { start = pos(e); last = start; moved = 0; var w = meW(start[0], start[1]); meDragStart(w[0], w[1]); } });
   cv.addEventListener('pointermove', function (e) {
     var p = pos(e), w = meW(p[0], p[1]); ME.pt = w; if (!pts[e.pointerId]) { meDraw(); return; } pts[e.pointerId] = p; var ids = Object.keys(pts);
-    if (ids.length === 2) { var d = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]); if (ME.pinch > 0) ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * d / ME.pinch)); ME.pinch = d; meDraw(); return; }
+    if (ids.length === 2) {
+      var d = Math.hypot(pts[ids[0]][0] - pts[ids[1]][0], pts[ids[0]][1] - pts[ids[1]][1]), mid = [(pts[ids[0]][0] + pts[ids[1]][0]) / 2, (pts[ids[0]][1] + pts[ids[1]][1]) / 2];
+      if (ME3.on) {
+        if (ME.pinch > 0) ME3.dist = Math.max(6, Math.min(900, ME3.dist * ME.pinch / d));
+        if (ME.pmid) { var mdx = mid[0] - ME.pmid[0], mdy = mid[1] - ME.pmid[1], zz = ME.zoom || 1; ME.cx += (-mdx * Math.cos(ME3.yaw) + mdy * -Math.sin(ME3.yaw)) / zz; ME.cz += (mdx * Math.sin(ME3.yaw) + mdy * -Math.cos(ME3.yaw)) / zz; }
+        ME.pmid = mid; ME.pinch = d; return;
+      }
+      if (ME.pinch > 0) ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * d / ME.pinch)); ME.pinch = d; meDraw(); return;
+    }
     moved += Math.hypot(p[0] - last[0], p[1] - last[1]);
     if (ME.drag) meDragMove(w[0], w[1]);
+    else if (ME3.on && ME.tool === 'pan') { ME3.yaw -= (p[0] - last[0]) * 0.008; ME3.pitch = Math.max(0.15, Math.min(1.5, ME3.pitch + (p[1] - last[1]) * 0.006)); }
     else if (ME.tool === 'pan' || moved > 10 && ['move'].indexOf(ME.tool) < 0 && false) { ME.cx -= (p[0] - last[0]) / ME.zoom; ME.cz -= (p[1] - last[1]) / ME.zoom; meDraw(); }
     last = p;
   });
-  function up(e) { var had = !!pts[e.pointerId], n = Object.keys(pts).length; delete pts[e.pointerId]; if (n === 1 && had && !ME.drag && moved < 10 && start) { var w = meW(start[0], start[1]); meTap(w[0], w[1]); } if (n === 1) { var dk = ME.drag; ME.drag = null; if (dk && dk.moved && /^(portal|safe|npc)$/.test(dk.kind)) { meSaveWip(); meReload(ME.id, true); ME.msg = (dk.kind === 'npc' ? dk.name : dk.kind === 'safe' ? 'Safe zone' : 'Portal') + ' moved.'; meDraw(); } } if (Object.keys(pts).length < 2) ME.pinch = 0; }
+  function up(e) { var had = !!pts[e.pointerId], n = Object.keys(pts).length; delete pts[e.pointerId]; ME.pmid = null; if (n === 1 && had && !ME.drag && moved < 10 && start) { var w = meW(start[0], start[1]); meTap(w[0], w[1]); } if (n === 1) { var dk = ME.drag; ME.drag = null; if (dk && dk.moved && /^(portal|safe|npc)$/.test(dk.kind)) { meSaveWip(); meReload(ME.id, true); ME.msg = (dk.kind === 'npc' ? dk.name : dk.kind === 'safe' ? 'Safe zone' : 'Portal') + ' moved.'; meDraw(); } } if (Object.keys(pts).length < 2) ME.pinch = 0; }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', function (e) { e.preventDefault(); ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * (e.deltaY < 0 ? 1.4 : 1 / 1.4))); meDraw(); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); if (ME3.on) { ME3.dist = Math.max(6, Math.min(900, ME3.dist * (e.deltaY < 0 ? 0.8 : 1.25))); return; } ME.zoom = Math.max(0.04, Math.min(200, ME.zoom * (e.deltaY < 0 ? 1.4 : 1 / 1.4))); meDraw(); }, { passive: false });
   ME.id = curMap.id; meReload(ME.id);
 }
 function mePreview() {
-  if (!ME.on || ME.prev) return; ME.prev = true; var id = ME.id, pt = ME.lastTap, m = mapById(id), ed = meEdit(false);
+  if (!ME.on || ME.prev) return; if (ME3.on) me3Toggle(false); ME.prev = true; var id = ME.id, pt = ME.lastTap, m = mapById(id), ed = meEdit(false);
   meReload(id, true); ME.root.style.display = 'none'; ui.open = null;
   try { welcomeOn = false; document.body.classList.remove('wm'); cam.dist = 9.5; cam.pitch = 0.42; P.named = true; P.dest = null; } catch (e) {}      // the game world only runs once the 'welcome' state is off
   var sp = pt && Math.hypot(pt[0], pt[1]) < ((ed && ed.R) || m.R) - 2 ? pt : [P.pos.x, P.pos.z];
@@ -395,5 +494,5 @@ function mePreview() {
   bk.addEventListener('click', function () { clearInterval(iv); try { P.name = old.name; P.lvl = old.lvl; P.hp = maxHp(); } catch (e) {} bar.remove(); ME.prev = false; try { welcomeOn = true; document.body.classList.add('wm'); } catch (e) {} ME.root.style.display = 'flex'; ui.open = 'editor'; meReload(id, true); if (ME.fit) ME.fit(); });
 }
 function closeMapEditor() {
-  if (!ME.on) return; ME.on = false; if (typeof MEL !== "undefined") MEL.open = false; window.removeEventListener('resize', ME.fit); if (ME.root) ME.root.remove(); ME.root = null; ui.open = ME.prevUi || null; meSaveWip();
+  if (!ME.on) return; if (ME3.on) me3Toggle(false); ME.on = false; if (typeof MEL !== "undefined") MEL.open = false; window.removeEventListener('resize', ME.fit); if (ME.root) ME.root.remove(); ME.root = null; ui.open = ME.prevUi || null; meSaveWip();
 }
