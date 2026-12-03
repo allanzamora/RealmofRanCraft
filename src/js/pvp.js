@@ -1,5 +1,4 @@
-/* pvp.js - ONLINE PvP ARENA client. Talks to server/pvp_server.js over a WebSocket.
-   Other real players appear as remote fighters (entries in `ais` flagged remote:true). Damage is computed by the attacker and applied by the victim. */
+
 var PVP_SERVER_URL = 'wss://testgg-jh7k.onrender.com';          // <-- put your deployed server here, e.g. 'wss://my-pvp.onrender.com'  (players can also type it in Settings)
 var PVP_DMG_MUL = 0.5;            // PvP damage scale (tune: lower = longer fights)
 var PEERS = [];   // other real players in this map (in `ais` too, but only in the Online PvP Arena where they can be fought)
@@ -41,6 +40,7 @@ function pvpUp() { var o = {}; EQ_SLOTS.forEach(function (sl) { var id = P.equip
 function pvpCw() { return Object.assign({}, P.costumeWorn || {}, { _mt: (P.mounted && P.mountSel) ? P.mountSel : '', _pt: P.pet || '', _up: pvpUp(), _em: P.emoNow || '', _dn: P.dance || '', _rk: rankIdx() + 1, _rb: P.reb | 0, _df: Math.round(defVal()), _gd: (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g.name : '' }); }   // mount + pet + upgrade levels ride inside cw (no server change needed)
 /* run fn() with the global P dressed as another player (look / gear / costumes / upgrade levels), then restore */
 function pvpDress(L, eq, cw, fn) {
+  if (lowFx()) { eq = { weapon: 'weapon0' }; cw = {}; }      // Low graphics: other players are drawn un-equipped (no gear models, costumes or wings) to save lag
   var sv = [P.look, P.equip, P.costumeWorn, P.upg], up = {}, e2 = eq || {}, w2 = Object.assign({}, cw || {}); delete w2._up; delete w2._em; delete w2._dn; delete w2._rk; delete w2._rb; delete w2._df; delete w2._gd;
   for (var sl in e2) if (cw && cw._up && cw._up[sl]) up[e2[sl]] = cw._up[sl] | 0;
   P.look = L; P.equip = e2; P.costumeWorn = w2; P.upg = up;
@@ -96,11 +96,12 @@ function pvpAddPeer(p) {
   c.g.position.set(p.x || 0, 0, p.z || 0); c.g.rotation.y = p.ry || 0;
   var a = { isAI: true, remote: true, pid: p.id, name: p.name, lvl: p.lvl, c: c, pos: c.g.position, state: 'alive', hostile: (curMap && (curMap.online || curMap.arena || (curMap.gw && !gwAlly(p)))) ? 1e9 : 0, hp: p.hp || 1, maxHp: p.mh || 1, mp: 0, maxMp: 0, atk: 0, def: 0, shield: 0, cd: {}, deadT: 0, tx: p.x || 0, tz: p.z || 0, tr: p.ry || 0, spd: 0,
     T: { name: p.name, lvl: p.lvl, scale: 1, boss: false, def: 0, atk: 0, xp: 0, gold: [0, 0] } };
+  a.lk = p.look; a.eqb = p.eq; a.cwx = p.cw; a.lowD = lowFx();
   c.tag.draw(Math.max(0, a.hp / a.maxHp)); PEERS.push(a); ais.push(a); pvpExtras(a, p.cw || {});
 }
 function pvpRemovePeer(id) { var a = pvpPeer(id); if (!a) return; emoClear(a); pvpDropPet(a); scene.remove(a.c.g); if (a.c.tag && a.c.tag.spr) scene.remove(a.c.tag.spr); PEERS.splice(PEERS.indexOf(a), 1); var ix = ais.indexOf(a); if (ix >= 0) ais.splice(ix, 1); if (P.target === a) P.target = null; }
 function pvpReskin(a, m) {
-  a.lk = m.look; a.eqb = m.eq; a.cwx = m.cw;
+  a.lk = m.look; a.eqb = m.eq; a.cwx = m.cw; a.lowD = lowFx();
   var L = Object.assign({ scale: 1, hairStyles: true, gear: true, pads: true }, P.look, m.look || {});
   pvpDress(L, m.eq, m.cw, function () { applyEquipVisuals(a.c); });
   a.lvl = m.lvl || a.lvl; a.c.lvl = a.lvl; a.T.lvl = a.lvl; a.c.tag.draw(Math.max(0, a.hp / a.maxHp)); pvpExtras(a, m.cw || {});
@@ -111,7 +112,7 @@ function pvpExtras(a, cw) {
   a.def = +(cw && cw._df) || 0;      // victim's defence, so my damage number matches what they take
   var gd = (cw && cw._gd) || ''; if (gd !== (a.c.guildTxt || '')) { a.c.guildTxt = gd; try { a.c.tag.draw(); } catch (e) {} }
   emoPeer(a, cw); rankTagPeer(a.c, cw); a.c.dance = (cw && cw._dn) || '';
-  var mt = (cw._mt && MOUNTS[cw._mt]) ? cw._mt : '', pt = (cw._pt && PETS[cw._pt]) ? cw._pt : '', c = a.c;
+  var mt = (!lowFx() && cw._mt && MOUNTS[cw._mt]) ? cw._mt : '', pt = (!lowFx() && cw._pt && PETS[cw._pt]) ? cw._pt : '', c = a.c;
   if (mt !== (a.mt || '')) {
     if (a.mount && (!mt || a.mt !== mt)) { c.g.remove(a.mount.g); a.mount = null; }
     if (mt && !a.mount) { try { a.mount = makeMountById(mt); c.g.add(a.mount.g); } catch (e) { a.mount = null; } }
@@ -291,8 +292,12 @@ function updatePvp(dt) {
     var dr = a.tr - c.g.rotation.y; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; c.g.rotation.y += dr * k;
     if (a.hostile > 0 && a.hostile < 1e8) { a.hostile -= dt; if (a.hostile <= 0) { a.hostile = 0; a.pkStart = 0; if (P.target === a) P.target = null; } }   // PK mode times out like for AI players
     var spd = dt > 0 ? Math.min(14, Math.hypot(pos.x - ox, pos.z - oz) / dt) : 0, dP = distP(pos);
-    c.g.visible = dP < 95; c.tag.spr.visible = dP < 45;
-    if (c.g.visible) { animateChar(c, dt, spd); pvpMountAnim(a, dt); try { updateCostumeFx(dt, c); } catch (e) {} }   // costume + aura effects of other players
+    if (a.lowD !== lowFx()) pvpReskin(a, { look: a.lk, eq: a.eqb, cw: a.cwx, lvl: a.lvl });      // graphics setting changed: dress / undress this player now
+    var low = lowFx(); c.g.visible = dP < (low ? 60 : 95); c.tag.spr.visible = dP < 45;
+    if (c.g.visible) {
+      if (low) { a.af = (a.af || 0) + dt; if (a.af >= 0.07) { animateChar(c, a.af, spd); a.af = 0; } }      // Low graphics: other players animate at ~14 fps, no costume / mount effects
+      else { animateChar(c, dt, spd); pvpMountAnim(a, dt); try { updateCostumeFx(dt, c); } catch (e) {} }   // costume + aura effects of other players
+    }   // costume + aura effects of other players
     pvpPetAnim(a, dt);
   }
   PVP.sendT -= dt; PVP.pingT -= dt;

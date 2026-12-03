@@ -81,8 +81,14 @@ function trRow(parent, x, onX) {
   if (x.k === 'g') r = mkRow(parent, x.d || trData(x.id)).row; else { var it = ITEMS[x.id]; r = h('div', 'item', null, parent); iconEl(r, it.icon, it.emoji || '?'); var nm = h('div', 'nm', null, r); h('div', null, it.name + ' x' + x.n, nm); }
   if (onX) btn(r, 'Remove', onX, { cls: 'danger' }); return r;
 }
-function renderTrade(body) {
+function renderTrade(body0) {
+  var body = body0;
   if (!TR.on) { h('div', 'ds', 'No trade.', body); return; }
+  var pbx = document.getElementById('panel-box'); if (pbx) pbx.style.width = 'min(96vw,900px)';      // wide panel: offer on the left, your item list on the right
+  var wrap = h('div', null, null, body0); wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start';
+  body = h('div', null, null, wrap); body.style.cssText = 'flex:1 1 300px;min-width:0';
+  var RP = h('div', null, null, wrap); RP.style.cssText = 'flex:1 1 300px;min-width:0;max-height:68vh;overflow-y:auto;border-left:1px solid rgba(255,255,255,.18);padding-left:10px';
+  RP.addEventListener('scroll', function () { TR.rsc = RP.scrollTop; });
   var ml = trMyLocked(), tl = trThLocked(), mo = trMyOk(), to = trThOk();
   h('div', 'sec', 'Trading with ' + TR.name, body);
   h('div', 'ds', (ml ? '🔒 You locked' : '🔓 You: editing') + '   |   ' + (tl ? '🔒 ' + TR.name + ' locked' : '🔓 ' + TR.name + ': editing') + (mo ? '   |   ✔ You confirmed' : '') + (to ? '   |   ✔ ' + TR.name + ' confirmed' : ''), body);
@@ -93,22 +99,23 @@ function renderTrade(body) {
   inp.style.cssText = 'flex:1;min-width:90px;padding:8px;border-radius:8px;border:1px solid #888;background:#111a33;color:#fff;font-size:14px;box-sizing:border-box';
   inp.addEventListener('input', function () { var v = inp.value.replace(/[^0-9]/g, ''); if (v !== inp.value) inp.value = v; });
   btn(gr, 'Set gold', function () { var v = Math.min(P.gold, parseInt(inp.value, 10) || 0); TR.my.gold = v; trPushOffer(); }, { disabled: ml });
-  if (!ml) btn(body, TR.add ? 'Close item list' : '+ Add item', function () { TR.add = !TR.add; rerender(); });
-  if (TR.add && !ml) {
-    var tb = h('div', 'btns', null, body);
+  h('div', 'sec', 'Your items', RP); h('div', 'ds', '💎 Diamonds: ' + (P.diamonds | 0).toLocaleString('en-US') + '   ·   🪙 Gold: ' + P.gold.toLocaleString('en-US'), RP);
+  if (ml) h('div', 'ds', 'Your offer is locked - unlock it to add or remove items.', RP);
+  if (!ml) {
+    var tb = h('div', 'btns', null, RP);
     btn(tb, 'Gear', function () { TR.tab = 'g'; rerender(); }, { cls: TR.tab === 'g' ? 'good' : '' }); btn(tb, 'Items', function () { TR.tab = 'i'; rerender(); }, { cls: TR.tab === 'i' ? 'good' : '' });
     if (TR.tab === 'g') {
       var any = false;
-      P.owned.forEach(function (id) { if (!trCanOffer(id)) return; any = true; var r = mkRow(body, trData(id)).row; btn(r, 'Offer', function () { if (TR.my.items.length >= TR_MAXI) { log('Max ' + TR_MAXI + ' items per trade.', '#ff9a9a'); return; } TR.my.items.push({ k: 'g', id: id }); trPushOffer(); }, { cls: 'good' }); });
-      if (!any) h('div', 'ds', 'No unequipped gear to offer.', body);
+      P.owned.forEach(function (id) { if (!trCanOffer(id)) return; any = true; var r = mkRow(RP, trData(id)).row; btn(r, 'Offer', function () { if (TR.my.items.length >= TR_MAXI) { log('Max ' + TR_MAXI + ' items per trade.', '#ff9a9a'); return; } TR.my.items.push({ k: 'g', id: id }); trPushOffer(); }, { cls: 'good' }); });
+      if (!any) h('div', 'ds', 'No unequipped gear to offer.', RP);
     } else {
       var any2 = false;
       BAG_ITEMS.forEach(function (id) {
         var have = (P.inv[id] | 0) - TR.my.items.filter(function (x) { return x.k === 'i' && x.id === id; }).reduce(function (a, x) { return a + x.n; }, 0); if (!ITEMS[id] || have < 1) return; any2 = true;
-        var r = h('div', 'item', null, body), it = ITEMS[id]; iconEl(r, it.icon, it.emoji || '?'); var nm = h('div', 'nm', null, r); h('div', null, it.name + ' x' + have, nm);
+        var r = h('div', 'item', null, RP), it = ITEMS[id]; iconEl(r, it.icon, it.emoji || '?'); var nm = h('div', 'nm', null, r); h('div', null, it.name + ' x' + have, nm);
         btn(r, 'Offer 1', function () { addStack(id, 1); }, { cls: 'good' }); if (have > 1) btn(r, 'Offer all', function () { addStack(id, have); }, { cls: 'good' });
       });
-      if (!any2) h('div', 'ds', 'No stackable items to offer.', body);
+      if (!any2) h('div', 'ds', 'No stackable items to offer.', RP);
     }
   }
   h('div', 'sec', TR.name + ' offers', body);
@@ -127,6 +134,7 @@ function renderTrade(body) {
   }, { cls: 'good', disabled: !(ml && tl) || mo });
   btn(bb, 'Cancel trade', function () { tradeCancel('Trade cancelled.'); }, { cls: 'danger' });
   h('div', 'ds', 'Both players must LOCK, then both CONFIRM. Changing an offer cancels the locks. Always check the other side before confirming.', body);
+  RP.scrollTop = TR.rsc | 0;
 }
 function addStack(id, n) {
   if (TR.my.items.length >= TR_MAXI) { log('Max ' + TR_MAXI + ' items per trade.', '#ff9a9a'); return; }

@@ -132,7 +132,7 @@ function gwOnMsg(m) {
   switch (m.t) {
     case 'gwn': {
       var left = (m.left | 0) / 1000;
-      if (m.k === '10' || m.k === '5') { gwPopup('GUILD WAR', ['Guild War starts in ' + m.k + ' minutes!', 'Sat, Mon & Tue 8:00 PM - 8:30 PM (PH time).', 'Hold the flag when time runs out to win 1 Dragon Key for every guild member.'], true); log('⚔ Guild War starts in ' + m.k + ' minutes!', '#ffd27a'); }
+      if (m.k === '10' || m.k === '5') { gwPopup('GUILD WAR', ['Guild War starts in ' + m.k + ' minutes!', 'Sat, Mon & Tue 8:00 PM - 8:30 PM (PH time).', 'Hold the flag when time runs out: winner guild members get 8 White Angel Fragments, other guilds 3 White Angel Fragments.'], true); log('⚔ Guild War starts in ' + m.k + ' minutes!', '#ffd27a'); }
       else { GW.on = true; GW.over = false; GW.endAt = performance.now() + left * 1000; gwPopup('GUILD WAR HAS STARTED!', ['The Guild War is on - ' + gwFmt(left) + ' left.', 'Enter the arena and capture the flag!'], true, 'go'); log('⚔ Guild War has started! Tap JOIN EVENT.', '#ffd27a'); }
       return true;
     }
@@ -141,7 +141,7 @@ function gwOnMsg(m) {
     case 'gwe': {
       GW.on = false; GW.over = true; GW.cap = null; var mine = gwMyGuild() && m.win && gwMyGuild().name === m.win;
       if (curMap && curMap.gw) {
-        gwPopup(m.win ? 'GUILD WAR OVER' : 'GUILD WAR OVER', [m.win ? 'Winner: ' + m.win + '!' : 'Nobody captured the flag.', !m.win ? 'No rewards this time.' : mine ? 'Your guild wins! You receive 1 Dragon Key.' : 'Your guild receives 15 Godzilla Fragments for taking part.', 'You will be sent back in 20 seconds.'], false, mine ? 'win' : '');
+        gwPopup(m.win ? 'GUILD WAR OVER' : 'GUILD WAR OVER', [m.win ? 'Winner: ' + m.win + '!' : 'Nobody captured the flag.', !m.win ? 'No rewards this time.' : mine ? 'Your guild wins! You receive 8 White Angel Fragments.' : 'Your guild receives 3 White Angel Fragments for taking part.', 'You will be sent back in 20 seconds.'], false, mine ? 'win' : '');
         setTimeout(function () { if (curMap && curMap.gw) { closeGwPop(); gwLeaveMap(); } }, 20000);
       }
       return true;
@@ -149,8 +149,9 @@ function gwOnMsg(m) {
     case 'gwno': log('⚔ ' + m.msg, '#ff9a9a'); GW.on = false; if (curMap && curMap.gw) gwLeaveMap(); return true;
     case 'gwk': if (!GW.keysAsked) { GW.keysAsked = true; setTimeout(function () { GW.keysAsked = false; }, 3000); pvpSend({ t: 'gwcl' }); } return true;
     case 'gwk2': {
-      var n = m.n | 0, fr = m.f | 0; if (n <= 0 && fr <= 0) return true;
-      if (n > 0) giveItem('dragon_key', n); if (fr > 0) giveItem('godzilla_fragment', fr); saveGame();
+      var n = m.n | 0, fr = m.f | 0, wf = m.w | 0; if (n <= 0 && fr <= 0 && wf <= 0) return true;
+      if (n > 0) giveItem('dragon_key', n); if (fr > 0) giveItem('godzilla_fragment', fr); if (wf > 0) giveItem('white_angel_fragment', wf); saveGame();
+      if (wf > 0) setTimeout(function () { successPopup({ title: 'Guild War Reward', name: 'White Angel Fragment x' + wf, desc: 'Reward for taking part in the Guild War. Added to your bag.', icon: ITEMS.white_angel_fragment.icon, emoji: '🪽', itemId: 'white_angel_fragment' }); }, (n > 0 || fr > 0) ? 4500 : 0);
       if (n > 0) successPopup({ title: 'Guild War Victory!', name: 'Dragon Key x' + n, desc: 'Your guild held the flag when the Guild War ended. Reward added to your bag.', icon: ITEMS.dragon_key.icon, emoji: '🐲', itemId: 'dragon_key', jackpot: true });
       else successPopup({ title: 'Guild War Reward', name: 'Godzilla Fragment x' + fr, desc: 'Thanks for fighting in the Guild War! Reward added to your bag.', icon: ITEMS.godzilla_fragment.icon, emoji: '🧩', itemId: 'godzilla_fragment' });
       return true;

@@ -64,7 +64,7 @@ function ieExtract() {           // built-in design of the current item -> edita
   var c = P.c, r = c.rig, sl = ieSlot(), out = { parts: [], skipped: 0 }, skip = c.itemGroups || [];
   if (sl === 'weapon') ieCollect(r.wpn, 0, 0, 0, out, skip);
   else if (sl === 'helmet') { var nodes = (r.helmMeshes || []).filter(function (m) { return m.visible; }); nodes.forEach(function (m) { var q = ieGeoPart(m); if (q) out.parts.push(q); else out.skipped++; });
-    [r.dragonG, r.godG, r.santaG, r.crownG, r.ssjG, r.maskG].concat(r.hmodels || []).forEach(function (g) { if (g && g.visible) ieCollect(g, g.position.x, g.position.y, g.position.z, out, skip); }); }
+    [r.dragonG, r.angelG, r.godG, r.santaG, r.crownG, r.ssjG, r.maskG].concat(r.hmodels || []).forEach(function (g) { if (g && g.visible) ieCollect(g, g.position.x, g.position.y, g.position.z, out, skip); }); }
   return out;
 }
 function iePreview() {

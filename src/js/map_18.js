@@ -2,7 +2,7 @@
    Red Dragon: Lv 150, 40,000,000 HP, 6,000 ATK. Drops the Dragon Helmet. */
 E('reddragon', 'Red Dragon', 150, 'b', 1, null, { skin: 0xb01a12, shirt: 0xb01a12, pants: 0x5a0c0a, hair: null, bald: true, boots: 0x5a0c0a, eye: 0xffd23a }, { boss: true });
 (function (T) {
-  T.dragon = true; T.hp = 40000000; T.atk = 6000; T.cd = 2.0; T.speed = 3.4; T.aggro = 40; T.range = 5.5;
+  T.dragon = true; T.hp = 55000000; T.atk = 8500; T.cd = 2.0; T.speed = 3.4; T.aggro = 40; T.range = 5.5;
   T.xp = 800000; T.gold = [600000, 900000];
   T.skills = ['slam', 'leap', 'nova']; T.skillNames = { slam: 'Tail Smash!', leap: 'Dive Bomb!', nova: 'Inferno Roar!' }; T.novaColor = 0xff6a1a;
   T.singleDrop = ['dragon_helmet', 'dragon_armor', 'dragon_gloves', 'dragon_pants', 'dragon_wings', 'dragon_sword'];   // exactly 1 random Dragon Set piece per kill
@@ -63,7 +63,7 @@ function dragonRealmLeave() {
   var back = (DRAGON_PREV && DRAGON_PREV !== 'dragon' && canEnterMap(mapById(DRAGON_PREV))) ? DRAGON_PREV : 'starter';
   log('The Dragon Realm closed. You need a new Dragon Key to enter again.', '#ffd54f'); travelTo(back);
 }
-MAPS.push({ id: 'dragon', name: 'Dragon Realm', min: 150, key: true, keyItem: 'dragon_key', passItem: 'dragon_pass', keyHint: 'Dark Swordman drops them (6%)', R: 46, safeR: 0, tier: 9, hub: false, boss: true, oneBoss: true, noNPC: true, noCamp: true, noAI: true, weather: 'ember',
+MAPS.push({ id: 'dragon', name: 'Dragon Realm', min: 150, key: true, keyItem: 'dragon_key', passItem: 'dragon_pass', keyHint: 'Dark Swordman drops them (4%)', R: 46, safeR: 0, tier: 9, hub: false, boss: true, oneBoss: true, noNPC: true, noCamp: true, noAI: true, weather: 'ember',
   enemies: ['reddragon'],
   theme: { sky: 0x1a0504, fog: [30, 130], hemi: [0xff9a7a, 0x2a0a06, 0.8], sun: 0xff7a3a, ground: '#2a0c08', speck: ['#3a1208', '#220806', '#5a1c0a'], mount: 0x2a0a06, cloud: 0x4a1408 },
   build: function (g, m) {

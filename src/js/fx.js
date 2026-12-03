@@ -42,11 +42,12 @@ function burst(pos, color, n, speed, up) {
     })(m, vx, vy, vz) });
   }
 }
-function ringFx(x, z, radius, color, dur) {
-  if (lowFx()) return;
-  var m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+var RINGN = 0;
+function ringFx(x, z, radius, color, dur) {      // also drawn on Low graphics: it is the only skill effect left there (a ground wave shows where a skill lands)
+  RINGN++; var lo = lowFx(); if (lo && fxList.length > 40) return;
+  var m = new THREE.Mesh(new THREE.RingGeometry(lo ? 0.75 : 0.85, 1, lo ? 24 : 40), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.08, z); scene.add(m);
-  fxList.push({ t: 0, dur: dur, obj: m, update: function (k) { var s = lerp(0.3, radius, ease(k)); m.scale.set(s, s, s); m.material.opacity = 0.9 * (1 - k); } });
+  fxList.push({ t: 0, dur: lo ? Math.max(dur, 0.7) : dur, obj: m, ground: true, update: function (k) { var s = lerp(0.3, radius, ease(k)); m.scale.set(s, s, s); m.material.opacity = 0.9 * (1 - k); } });
 }
 function slashFx(x, z, yaw, color, radius, arc) {
   if (lowFx()) return;
@@ -82,7 +83,7 @@ function updateFx(dt) {
   if (typeof meAnimUpdate === 'function') meAnimUpdate(dt);
   for (var i = fxList.length - 1; i >= 0; i--) {
     var f = fxList[i]; f.t += dt;
-    if (f.obj && f.obj.visible !== !lowFx()) f.obj.visible = !lowFx();      // Low graphics: skill effects stay hidden (not rendered)
+    if (f.obj && !f.ground && f.obj.visible !== !lowFx()) f.obj.visible = !lowFx();      // Low graphics: skill effects stay hidden (not rendered)
     var k = Math.min(1, f.t / f.dur);
     f.update(k, dt);
     if (!f.fyDone) {      // skill effects are authored for flat ground: lift each one to the floor/stairs/block surface where it happens (measured after its first update so beams/balls that start at 0,0 are placed first)
