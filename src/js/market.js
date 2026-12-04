@@ -1,3 +1,4 @@
+var MK_FEE = 20000;   // gold charged for every listing
 /* market.js - Market Place NPC: players sell / buy gear for gold or diamonds (server v6, listings kept on the server + Firebase) */
 var MK = { tab: 'buy', slot: 'weapon', cur: 'g', sort: 'hi', list: [], n: 0, loading: false, mine: [], earn: { g: 0, d: 0 }, sel: null, price: '', scur: 'g', pend: null };
 var MK_SLOT_LIST = [['weapon', 'Weapon'], ['helmet', 'Helmet'], ['armor', 'Armor'], ['pants', 'Pants'], ['gloves', 'Gloves'], ['wings', 'Wings'], ['necklace', 'Necklace'], ['ringL', 'Ring Left'], ['ringR', 'Ring Right']];
@@ -60,10 +61,12 @@ function renderMarket(body) {
         var inp = h('input', null, null, f); inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.name = 'mkprice'; inp.placeholder = 'Price (amount)'; inp.value = MK.price;
         inp.style.cssText = 'width:100%;padding:8px;border-radius:8px;border:1px solid #888;background:#111a33;color:#fff;font-size:14px;box-sizing:border-box;margin:6px 0';
         inp.addEventListener('input', function () { MK.price = inp.value.replace(/[^0-9]/g, ''); if (inp.value !== MK.price) inp.value = MK.price; });
+        var pp = parseInt(MK.price, 10) || 0; h('div', 'ds', 'Listing fee: ' + MK_FEE.toLocaleString() + ' Gold (paid when listed)  ·  Sale tax: 10%' + (pp ? '  ·  you receive ' + (pp - Math.floor(pp / 10)).toLocaleString() + (MK.scur === 'd' ? ' 💎' : ' 💰') : ''), f);
         var b2 = h('div', 'btns', null, f);
         btn(b2, MK.scur === 'g' ? 'Currency: 💰 Gold' : 'Currency: 💎 Diamonds', function () { MK.scur = MK.scur === 'g' ? 'd' : 'g'; rerender(); });
         btn(b2, 'LIST FOR SALE', function () {
           var p = parseInt(MK.price, 10); if (!(p >= 1)) { log('Enter a price first.', '#ff9a9a'); return; }
+          if (P.gold < MK_FEE) { log('You need ' + MK_FEE.toLocaleString() + ' Gold to list an item.', '#ff9a9a'); return; }
           MK.pend = id; mkSend({ t: 'mxs', slot: MK.slot, it: itemData(id), p: p, cur: MK.scur });
         }, { cls: 'good' });
       }
@@ -83,7 +86,7 @@ function marketOnMsg(m) {
     case 'mxl': if (m.slot === MK.slot && m.cur === MK.cur) { MK.list = m.l || []; MK.n = m.n || 0; MK.loading = false; re(); } return true;
     case 'mxmine': MK.mine = m.l || []; MK.earn = m.e || { g: 0, d: 0 }; MK.mineIds = {}; MK.mine.forEach(function (x) { MK.mineIds[x.id] = 1; }); re(); return true;
     case 'mxo':
-      if (m.ok && MK.pend && ITEMS[MK.pend]) { var nm = itemName(MK.pend); removeInstance(MK.pend); MK.pend = null; MK.sel = null; MK.price = ''; saveGame(); log('Listed ' + nm + ' on the Market.', '#ffd54f'); mkSend({ t: 'mxm' }); }
+      if (m.ok && MK.pend && ITEMS[MK.pend]) { var nm = itemName(MK.pend); P.gold = Math.max(0, P.gold - MK_FEE); removeInstance(MK.pend); MK.pend = null; MK.sel = null; MK.price = ''; saveGame(); log('Listed ' + nm + ' on the Market.', '#ffd54f'); mkSend({ t: 'mxm' }); }
       else if (!m.ok) { MK.pend = null; log(m.msg || 'Could not list the item.', '#ff9a9a'); }
       rerender(); return true;
     case 'mxbk':

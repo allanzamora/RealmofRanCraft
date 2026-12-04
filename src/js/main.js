@@ -35,7 +35,7 @@ function loadMap(id, quiet) {
 function travelTo(id) {
   var m = mapById(id);
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
-  if (m.gw && !gwGate()) return;
+  if (m.gw && !(m.sv ? svGate() : gwGate())) return;
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
     if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }

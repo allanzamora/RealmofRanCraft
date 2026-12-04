@@ -27,6 +27,7 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
       M(new THREE.CylinderGeometry(2.4, 2.8, 1.2, 8), stdMat(0x7a7a88), zx, 0.6, cz + dir * rr * 0.5);   // a heal altar
       M(new THREE.SphereGeometry(0.8, 10, 8), new THREE.MeshBasicMaterial({ color: red ? 0xff7a6a : 0x7ab0ff }), zx, 2.0, cz + dir * rr * 0.5);
     });
+    if (!m.sv) {
     /* centre: dais, capture ring, flag */
     var dais = M(new THREE.CylinderGeometry(6.2, 7.2, 0.7, 28), stdMat(0x8a8068), 0, 0.35, 0); dais.receiveShadow = true;
     var ring = M(new THREE.RingGeometry(GW_FLAG_R - 0.5, GW_FLAG_R, 48), new THREE.MeshBasicMaterial({ color: 0xffd54f, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 0, 0.12, 0); ring.rotation.x = -Math.PI / 2;
@@ -35,6 +36,7 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
     M(new THREE.SphereGeometry(0.6, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 }), 0, 11.9, 0);
     var cloth = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), new THREE.MeshBasicMaterial({ color: 0xcccccc, side: THREE.DoubleSide })); cloth.position.set(2.2, 9.6, 0); g.add(cloth);
     addObstacle(0, 0, 0.6);
+    }
     /* cover: ruined pillars in rings + low barricades */
     [[28, 8, 0.2], [52, 12, 0.5], [76, 10, 0.1]].forEach(function (rg2) {
       for (var i = 0; i < rg2[1]; i++) {
@@ -50,10 +52,10 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
     /* outer wall with torches */
     var wall = M(new THREE.CylinderGeometry(R + 1, R + 1, 11, 72, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a3440, side: THREE.DoubleSide, roughness: 1 }), 0, 5.5, 0);
     for (var i2 = 0; i2 < 40; i2++) { var a3 = i2 / 40 * TAU; M(new THREE.BoxGeometry(2.6, 13, 2.6), stdMat(0x5a5466), Math.cos(a3) * (R + 1), 6.5, Math.sin(a3) * (R + 1)); M(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a30 }), Math.cos(a3) * (R + 1), 13.6, Math.sin(a3) * (R + 1)); }
-    GWV = { cloth: cloth, prog: prog, ring: ring, t: 0 };
+    GWV = m.sv ? null : { cloth: cloth, prog: prog, ring: ring, t: 0 };
   },
   tick: function (dt) {
-    if (!GWV) return; GWV.t += dt;
+    if (!GWV || (curMap && curMap.sv)) return; GWV.t += dt;
     GWV.cloth.rotation.y = Math.sin(GWV.t * 2.2) * 0.3; GWV.cloth.scale.x = 1 + Math.sin(GWV.t * 4) * 0.06;
     var col = GW.own ? new THREE.Color().setHSL(gwGuildHue(GW.own), 0.85, 0.5) : new THREE.Color(0xcccccc); GWV.cloth.material.color.copy(col);
     var p = GW.cap ? Math.min(1, GW.cap.p + (performance.now() - GW.capAt) / 10000) : 0;
@@ -64,6 +66,7 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
 /* minimap / big map: Guild War shows only the safe zones, the flag and your guild mates (enemies stay hidden) */
 function gwMapDraw(c, T, k, big) {
   GW_SAFE.forEach(function (z, i) { var p = T(z[0], z[1]); c.fillStyle = i === 0 ? 'rgba(220,90,80,.55)' : 'rgba(80,130,230,.55)'; c.beginPath(); c.arc(p.x, p.y, z[2] * k, 0, TAU); c.fill(); });
+  if (curMap && curMap.sv) return;       // Survival Realm has no flag
   var f = T(0, 0); c.fillStyle = GW.own ? 'hsl(' + Math.round(gwGuildHue(GW.own) * 360) + ',85%,55%)' : '#ffd54f'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; var s = big ? 9 : 5;
   c.beginPath(); c.moveTo(f.x - s * 0.3, f.y + s); c.lineTo(f.x - s * 0.3, f.y - s); c.lineTo(f.x + s, f.y - s * 0.4); c.lineTo(f.x - s * 0.3, f.y + s * 0.2); c.closePath(); c.fill(); c.stroke();
 }
@@ -78,9 +81,10 @@ function gwDefaultZones(g) {          // plain safe-zone design (used when the M
 
 /* ---------------- spawn / entry ---------------- */
 function gwMyGuild() { return (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g : null; }
-function gwAlly(p) { var g = gwMyGuild(); return !!(g && p && p.cw && p.cw._gd === g.name); }
+function gwAlly(p) { if (curMap && curMap.sv) return false;   // Survival Realm: everybody is an enemy
+  var g = gwMyGuild(); return !!(g && p && p.cw && p.cw._gd === g.name); }
 function gwSpawn() {
-  var g = gwMyGuild(), top = (g ? g.id : 0) % 2 === 0, zz = GW_SAFE[top ? 0 : 1], a = rand(0, TAU), r = rand(1, Math.max(2, zz[2] * 0.6));
+  var g = gwMyGuild(), top = (curMap && curMap.sv) ? Math.random() < 0.5 : (g ? g.id : 0) % 2 === 0, zz = GW_SAFE[top ? 0 : 1], a = rand(0, TAU), r = rand(1, Math.max(2, zz[2] * 0.6));
   P.pos.set(zz[0] + Math.cos(a) * r, 0, zz[1] + Math.sin(a) * r); P.invuln = 3; P.dest = null; P.c.g.rotation.y = top ? 0 : Math.PI;
 }
 function gwGate() {                         // called by travelTo() for the Guild War map
@@ -99,7 +103,7 @@ function gwPopup(title, lines, joinBtn, tone) {
   h('div', 'gw-ico', '⚔️', card); h('div', 'gw-title', title, card);
   lines.forEach(function (t) { h('div', 'gw-line', t, card); });
   var row = h('div', 'gw-row', null, card);
-  if (joinBtn) { var jb = h('button', 'gw-join', 'JOIN EVENT', row); jb.addEventListener('click', gwJoin); }
+  if (joinBtn) { var jb = h('button', 'gw-join', 'JOIN EVENT', row); jb.addEventListener('click', typeof joinBtn === 'function' ? joinBtn : gwJoin); }
   var cl = h('button', 'gw-close', joinBtn ? 'LATER' : 'OK', row); cl.addEventListener('click', closeGwPop);
   sfx('level'); return ov;
 }
@@ -109,6 +113,7 @@ function gwHud() {
 }
 function gwUpdate(dt) {
   var e = document.getElementById('gw-hud');
+  if (curMap && curMap.sv) { svUpdate(dt); return; }
   if (!(curMap && curMap.gw)) { if (e) e.style.display = 'none'; return; }
   e = gwHud(); e.style.display = 'block';
   var myg = gwMyGuild(), cap = GW.cap, txt = '⚔ GUILD WAR  ' + (GW.over ? 'ENDED' : gwFmt(gwLeft())) + '<br>🚩 Holder: <b>' + (GW.own || 'nobody') + '</b>';
@@ -117,7 +122,7 @@ function gwUpdate(dt) {
   if (!GW.over && GW.on && gwLeft() <= 0 && !GW.waitEnd) GW.waitEnd = performance.now();
 }
 function gwFlagInteract() {                  // NPC-style "CAPTURE THE FLAG" button next to the flag
-  if (!(curMap && curMap.gw) || !GW.on || GW.over) return null;
+  if (!(curMap && curMap.gw) || curMap.sv || !GW.on || GW.over) return null;
   if (Math.hypot(P.pos.x, P.pos.z) > GW_FLAG_R) return null;
   var g = gwMyGuild(), mine = GW.cap && GW.cap.id === PVP.id, label = 'CAPTURE THE FLAG';
   if (mine) label = 'CAPTURING... ' + Math.round(Math.min(1, GW.cap.p + (performance.now() - GW.capAt) / 10000) * 100) + '%';

@@ -55,7 +55,7 @@ function pvpMapEnter(m) {                                       // called by loa
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
   if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
   PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.id; PVP.top = []; PVP.n = 0;
-  if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
+  if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; if (m.sv) log('☠ SURVIVAL REALM! Everyone is your enemy - kill 20 players before time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ff9a7a'); else log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
   if (m.online) {
     var a = rand(0, TAU), r = rand(14, 44); P.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); P.invuln = 3;
     log('ONLINE PvP ARENA: fight real players! Free PK, no drops, no penalty.', '#7fd0ff');
@@ -154,6 +154,7 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
 }
 function pvpOnMsg(m) {
   if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
+  if (typeof svOnMsg === 'function' && m.t && m.t.indexOf('sv') === 0 && svOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
   if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;
