@@ -15,8 +15,8 @@ anticheat.js
 achievement.js
 rank.js
 loot.js
-
-
+item_edits.js
+skill_anims.js
 
 (function enforceGameDomain() {
   const appx00 = "fr";

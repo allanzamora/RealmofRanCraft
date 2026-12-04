@@ -20,7 +20,7 @@ function inParty() { return PARTY.m.length > 1; }
 function socialOnMsg(m) {
   switch (m.t) {
     case 'sm': log(m.msg, '#ffd27a'); return true;
-    case 'pdr': { var pp = new THREE.Vector3(m.x || 0, 0, m.z || 0); if (m.g > 0) dropGold(pp, m.g); (m.ids || []).forEach(function (id) { if (ITEMS[id]) dropItem(pp, id); }); return true; }
+    case 'pdr': { if (!inParty()) return true; var pp = new THREE.Vector3(m.x || 0, 0, m.z || 0); if (m.g > 0) dropGold(pp, m.g); (m.ids || []).forEach(function (id) { if (ITEMS[id]) dropItem(pp, id); }); return true; }
     case 'pi': PARTY.inv = { from: m.from, n: m.fn, l: m.fl, at: Date.now() }; showInvite(); sfx('ui'); log('👥 ' + m.fn + ' (Lv' + m.fl + ') invited you to a party.', '#9fe3ff'); return true;
     case 'ps':
       PARTY.lead = m.lead || 0; PARTY.m = m.m || [];
@@ -28,6 +28,7 @@ function socialOnMsg(m) {
       if (!PARTY.m.length) PARTY.chat = []; partyHud(); socRerender(); return true;
     case 'pc': pushChat(PARTY.chat, m.n, m.msg); log('[Party] ' + m.n + ': ' + m.msg, '#8fd8ff'); socRerender(); return true;
     case 'px': {                                       // my share of a party kill (mob EXP divided equally between the party members nearby)
+      if (!inParty()) return true;      // not in a party here: ignore stale shared EXP from the server
       var xp = Math.round(m.x * (1 + (costumeSum('exp') + gearSum('exp')) / 100));
       if (xp > 0) { spawnText('+' + xp + ' XP' + (m.n > 1 ? ' (party /' + m.n + ')' : ''), P.pos, 'xp', 2.4); gainXp(xp); }
       return true;

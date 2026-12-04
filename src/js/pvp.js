@@ -1,4 +1,5 @@
-
+/* pvp.js - ONLINE PvP ARENA client. Talks to server/pvp_server.js over a WebSocket.
+   Other real players appear as remote fighters (entries in `ais` flagged remote:true). Damage is computed by the attacker and applied by the victim. */
 var PVP_SERVER_URL = 'wss://testgg-jh7k.onrender.com';          // <-- put your deployed server here, e.g. 'wss://my-pvp.onrender.com'  (players can also type it in Settings)
 var PVP_DMG_MUL = 0.5;            // PvP damage scale (tune: lower = longer fights)
 var PEERS = [];   // other real players in this map (in `ais` too, but only in the Online PvP Arena where they can be fought)
@@ -77,7 +78,7 @@ function pvpConnect() {
   clearTimeout(PVP.retry); PVP.status = 'connecting';
   var ws; try { ws = new WebSocket(url); } catch (e) { PVP.status = 'error'; pvpRetry(); return; }
   PVP.ws = ws;
-  ws.onopen = function () { PVP.status = 'online'; PVP.tries = 0; pvpSend(Object.assign({ t: 'join', map: PVP.room }, pvpMe())); PVP.eqKey = pvpEqKey(); };
+  ws.onopen = function () { PVP.status = 'online'; PVP.tries = 0; pvpSend(Object.assign({ t: 'join', b: BUILD_NO, map: PVP.room }, pvpMe())); PVP.eqKey = pvpEqKey(); };
   ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } pvpOnMsg(m); };
   ws.onclose = function () { if (PVP.ws === ws) { PVP.ws = null; PVP.status = 'off'; pvpClearPeers(); if (PVP.on) { log('PvP server disconnected - reconnecting...', '#ff9a9a'); pvpRetry(); } } };
   ws.onerror = function () { PVP.status = 'error'; };
@@ -111,6 +112,7 @@ function pvpReskin(a, m) {
 function pvpExtras(a, cw) {
   a.def = +(cw && cw._df) || 0;      // victim's defence, so my damage number matches what they take
   var gd = (cw && cw._gd) || ''; if (gd !== (a.c.guildTxt || '')) { a.c.guildTxt = gd; try { a.c.tag.draw(); } catch (e) {} }
+  var foe = !!(curMap && curMap.gw && typeof gwAlly === 'function' && !gwAlly({ cw: cw })); if (foe !== !!a.c.gwFoe) { a.c.gwFoe = foe; try { a.c.tag.draw(); } catch (e) {} }
   emoPeer(a, cw); rankTagPeer(a.c, cw); a.c.dance = (cw && cw._dn) || '';
   var mt = (!lowFx() && cw._mt && MOUNTS[cw._mt]) ? cw._mt : '', pt = (!lowFx() && cw._pt && PETS[cw._pt]) ? cw._pt : '', c = a.c;
   if (mt !== (a.mt || '')) {
@@ -158,6 +160,7 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
+  if (m.t === 'upd') { PVP.on = false; PVP.status = 'update'; showUpdateWall(); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();
@@ -357,3 +360,26 @@ function arenaBoard() {
   b.style.display = 'block';
 }
 setInterval(arenaBoard, 500);
+
+/* Forced update: the server refuses players whose BUILD_NO is older than its MIN_BUILD and sends 'upd'; this blocks the game until they reload. */
+function showUpdateWall() {
+  if (document.getElementById('upd-wall')) return;
+  var d = document.createElement('div'); d.id = 'upd-wall';
+  d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(5,8,20,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:16px sans-serif;text-align:center;padding:24px';
+  d.innerHTML = '<div style="font-size:22px;font-weight:bold;color:#ffd75a">New version available</div><div>Your game is outdated. Please update to keep playing online.</div>';
+  var b = document.createElement('button'); b.textContent = 'Update now'; b.style.cssText = 'padding:12px 28px;font-size:18px;border-radius:10px;border:0;background:#ffd75a;color:#222;font-weight:bold';
+  b.onclick = function () { try { saveGame(); } catch (e) {} var u = location.href.split('#')[0].replace(/([?&])_v=\d+&?/, '$1').replace(/[?&]$/, ''); location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + '_v=' + Date.now(); };
+  d.appendChild(b); document.body.appendChild(d); try { saveGame(); } catch (e) {}
+}
+
+/* Server-free update check: every minute (and when the app comes back to the front) fetch version.json from the same folder as the game page.
+   If its "build" is higher than this file's BUILD_NO, show the update wall. Needs a hosted page (http/https); silently skipped otherwise. */
+function checkVersionFile() {
+  if (!/^https?:/.test(location.protocol) || typeof fetch !== 'function') return;
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && +j.build > BUILD_NO) showUpdateWall(); }).catch(function () {});
+  } catch (e) {}
+}
+setInterval(checkVersionFile, 60000); setTimeout(checkVersionFile, 5000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersionFile(); });

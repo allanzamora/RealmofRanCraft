@@ -71,6 +71,7 @@ function updateAuto(dt) {
     P.dest = { x: t.pos.x, z: t.pos.z }; return;
   }
   P.dest = null;
+  if ((P.castLock || 0) > gameTime || (P.c.anim && P.c.anim.type !== 'death' && P.c.anim.dur && P.c.anim.t < P.c.anim.dur && P.c.anim.type !== 'walk' && P.c.anim.type !== 'idle' && P.c.anim.type !== 'attack')) return;   // wait for the current skill animation to finish
   for (var i = 0; i < AUTO.skills.length; i++) { var id = AUTO.skills[i]; if (id !== 'basic' && autoSkillReady(id, d)) { useSkill(id); return; } }
   if (AUTO.skills.indexOf('basic') >= 0) tryBasic();
 }

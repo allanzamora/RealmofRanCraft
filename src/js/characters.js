@@ -726,10 +726,11 @@ function makeTag(c, color, showBar) {
     ctx.clearRect(0, 0, 256, 64);
     ctx.textAlign = 'left'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)';
     var pre = c.rankTxt ? '[' + c.rankTxt + '] ' : '', suf = c.rbTxt ? ' [R' + c.rbTxt + ']' : '';
-    var col = c.tagWhite ? '#ffffff' : color;     // mobs that give no EXP anymore turn white
+    if (c.gwFoe) pre = '\u25CF ' + pre;      // Guild War: enemy guild players get a red dot left of the rank and a red name
+    var col = c.tagWhite ? '#ffffff' : color; if (c.gwFoe) col = '#ff3b3b';     // mobs that give no EXP anymore turn white
     var txt = (c.lvl && color !== '#ffffff' ? 'Lv' + c.lvl + ' ' : '') + c.name;   // heroes/bots: name only, white
     var fs = 22, tw; do { ctx.font = 'bold ' + fs + 'px sans-serif'; tw = ctx.measureText(pre + txt + suf).width; fs--; } while (tw > 248 && fs > 10);
-    var x = 128 - tw / 2, parts = [[pre, c.rankCol || color], [txt, col], [suf, '#ffb84d']], ny = c.guildTxt ? 50 : 24;   // guild name sits on top of the name line
+    var x = 128 - tw / 2, parts = [[pre, c.gwFoe ? '#ff3b3b' : (c.rankCol || color)], [txt, col], [suf, '#ffb84d']], ny = c.guildTxt ? 50 : 24;   // guild name sits on top of the name line
     parts.forEach(function (p) { if (!p[0]) return; ctx.strokeText(p[0], x, ny); ctx.fillStyle = p[1]; ctx.fillText(p[0], x, ny); x += ctx.measureText(p[0]).width; });
     if (c.guildTxt) {      // <guild> above [rank] Name [R], same font size as the player name
       var gt = '<' + c.guildTxt + '>', gf = fs + 1; do { ctx.font = 'bold ' + gf + 'px sans-serif'; gf--; } while (ctx.measureText(gt).width > 248 && gf > 8);
@@ -1269,16 +1270,13 @@ function auraBuild(style) {
     g.userData.anim = function (t) { L.forEach(function (b) { var u = b.userData, k = (t * u.sp + u.ph) % 1, ang = u.a + t * 0.5; b.position.set(Math.cos(ang) * u.r, 0.1 + k * 1.7, Math.sin(ang) * u.r); b.scale.setScalar(Math.max(0.1, 1 - k) * (0.8 + 0.3 * Math.sin(t * 9 + u.a))); }); tr.rotation.z = t; tr.material.opacity = 0.4 + 0.3 * Math.sin(t * 4); };
   } else if (style === 'shadow') {
     var rr = [0.9, 1.4, 1.9]; rr.forEach(function (r, k) { var rg = flat(add(new THREE.RingGeometry(r - 0.05, r, 6 + k * 2), 0xb070ff, 0.8, 0, 0.02 + k * 0.005, 0)); for (var q = 0; q < 6; q++) { var tk = flat(add(new THREE.PlaneGeometry(0.18, 0.06), 0xd9b0ff, 0.9, 0, 0, 0)); tk.position.set(Math.cos(q / 6 * T) * r, 0, Math.sin(q / 6 * T) * r); tk.rotation.z = q / 6 * T; rg.add(tk); tk.position.set(r * Math.cos(q / 6 * T), r * Math.sin(q / 6 * T), 0); tk.rotation.z = q / 6 * T; g.remove(tk); } L.push(rg); });
-    var sm = []; for (i = 0; i < 8; i++) { a = i / 8 * T; m = add(new THREE.CylinderGeometry(0.28, 0.1, 1.3, 8, 1, true), 0x4a1a8a, 0.4, Math.cos(a) * 1.65, 0.65, Math.sin(a) * 1.65); sm.push(m); }
-    g.userData.anim = function (t) { L.forEach(function (r, k) { r.rotation.z += (k % 2 ? -1 : 1) * 0.02 * (k + 1); }); sm.forEach(function (c, k) { var s = 1 + 0.4 * Math.sin(t * 2.2 + k); c.scale.set(s, 0.8 + 0.5 * Math.abs(Math.sin(t * 1.6 + k)), s); c.material.opacity = 0.25 + 0.2 * Math.sin(t * 3 + k); }); };
+    g.userData.anim = function (t) { L.forEach(function (r, k) { r.rotation.z += (k % 2 ? -1 : 1) * 0.02 * (k + 1); }); };
   } else if (style === 'blossom') {
     for (i = 0; i < 20; i++) { m = add(new THREE.PlaneGeometry(0.22, 0.14), i % 2 ? 0xffb6dc : 0xff7ab8, 0.85, 0, 0, 0); m.userData = { r: 0.5 + (i * 0.43 % 1.5), a: i * 1.9, ph: i / 20, sp: 0.18 + (i % 3) * 0.05 }; L.push(m); }
     g.userData.anim = function (t) { L.forEach(function (p, k) { var u = p.userData, h = (t * u.sp + u.ph) % 1, ang = u.a + t * (0.7 - u.r * 0.2); p.position.set(Math.cos(ang) * u.r, 0.05 + h * 1.8, Math.sin(ang) * u.r); p.rotation.set(t * 3 + k, t * 2 + k, t * 4); p.material.opacity = 0.9 * (1 - h * h); }); };
   } else if (style === 'holy') {
-    var bm = []; for (i = 0; i < 8; i++) { a = i / 8 * T; m = add(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6, 1, true), 0xfff6c0, 0.55, Math.cos(a) * 1.7, 1.2, Math.sin(a) * 1.7); bm.push(m); }
-    var core = add(new THREE.CylinderGeometry(0.5, 0.5, 2.6, 16, 1, true), 0xffffff, 0.15, 0, 1.3, 0);
     var st1 = flat(add(new THREE.RingGeometry(1.2, 1.28, 4), 0xffe27a, 0.9, 0, 0.03, 0)), st2 = flat(add(new THREE.RingGeometry(1.2, 1.28, 4), 0xffe27a, 0.9, 0, 0.035, 0)); st2.rotation.z = Math.PI / 4;
-    g.userData.anim = function (t) { bm.forEach(function (b, k) { var s = 0.6 + 0.5 * Math.abs(Math.sin(t * 1.8 + k * 0.8)); b.scale.y = s; b.position.y = 1.2 * s; b.material.opacity = 0.3 + 0.35 * Math.sin(t * 2 + k); }); core.material.opacity = 0.1 + 0.1 * Math.sin(t * 2.5); st1.rotation.z = t * 0.6; st2.rotation.z = Math.PI / 4 - t * 0.6; };
+    g.userData.anim = function (t) { st1.rotation.z = t * 0.6; st2.rotation.z = Math.PI / 4 - t * 0.6; };
   } else if (style === 'angel') {
     var hr1 = flat(add(new THREE.RingGeometry(1.5, 1.58, 48), 0xfff2c0, 0.9, 0, 0.03, 0)), hr2 = flat(add(new THREE.RingGeometry(1.0, 1.05, 48), 0xffffff, 0.8, 0, 0.04, 0)), hr3 = flat(add(new THREE.RingGeometry(2.0, 2.04, 6), 0xffe27a, 0.6, 0, 0.02, 0));
     for (i = 0; i < 24; i++) { m = add(new THREE.PlaneGeometry(0.1, 0.32), i % 2 ? 0xffffff : 0xfff0c0, 0.9, 0, 0, 0); m.userData = { r: 0.5 + (i * 0.41 % 1.4), a: i * 2.1, ph: i / 24, sp: 0.2 + (i % 4) * 0.05 }; L.push(m); }

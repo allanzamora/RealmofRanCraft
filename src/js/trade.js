@@ -1,5 +1,5 @@
 /* trade.js - Player menu: TRADE (items + gold, two-step lock/confirm, server v8 relay) and VIEW (other player's character, stats and gear) */
-var TR = { on: false, peer: 0, name: '', out: 0, outAt: 0, req: null, my: { items: [], gold: 0, v: 0 }, their: { items: [], gold: 0, v: 0 }, myL: null, thL: null, myO: null, thO: null, add: false, tab: 'g', done: false };
+var TR = { on: false, peer: 0, name: '', out: 0, outAt: 0, req: null, my: { items: [], gold: 0, v: 0 }, their: { items: [], gold: 0, v: 0 }, myL: null, thL: null, myO: null, thO: null, add: false, tab: 'g', done: false, k2: 0, thK: false, k2t: 0, last: null };
 var TR_MAXI = 8;
 function trOnline() { return !!(PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 8); }
 function trSend(t, to, p) { pvpSend({ t: t, to: to, p: p || {} }); }
@@ -16,11 +16,12 @@ function trShowReq(on) { var d = $('trade-req'); if (!d) return; d.style.display
 function tradeAccept() { var r = TR.req; TR.req = null; trShowReq(false); if (!r) return; if (!pvpPeer(r.from) || trBusy()) { trSend('tn', r.from); return; } trSend('ta', r.from); trStart(r.from, r.fn); }
 function tradeDecline() { var r = TR.req; TR.req = null; trShowReq(false); if (r) trSend('tn', r.from); }
 function trStart(id, name) {
-  TR.on = true; TR.peer = id; TR.name = name; TR.out = 0; TR.my = { items: [], gold: 0, v: 0 }; TR.their = { items: [], gold: 0, v: 0 }; TR.myL = TR.thL = TR.myO = TR.thO = null; TR.add = false; TR.tab = 'g'; TR.done = false;
+  TR.on = true; TR.peer = id; TR.name = name; TR.out = 0; TR.my = { items: [], gold: 0, v: 0 }; TR.their = { items: [], gold: 0, v: 0 }; TR.myL = TR.thL = TR.myO = TR.thO = null; TR.add = false; TR.tab = 'g'; TR.done = false; TR.k2 = 0; TR.thK = false; TR.k2t = 0;
   openPanel('Trade', renderTrade); sfx('level'); log('Trade started with ' + name + '.', '#9fe3ff');
 }
-function tradeCancel(msg, silent) {
+function tradeCancel(msg, silent, force) {
   if (!TR.on) { TR.req = null; trShowReq(false); return; }
+  if (TR.k2 && !TR.done && !force) { if (ui.open !== 'Trade') openPanel('Trade', renderTrade); log('Trade is being completed - please wait a moment...', '#9fe3ff'); return; }      // phase 2 started: the other side may already be finishing, so it can no longer be cancelled
   if (!silent && PVP.ws && PVP.ws.readyState === 1) trSend('tx', TR.peer);
   TR.on = false; TR.req = null; trShowReq(false); if (ui.open === 'Trade') closePanel(); if (msg) log(msg, '#ffb37a');
 }
@@ -49,29 +50,40 @@ function trHasAll() {
 }
 function trCommit() {
   if (TR.done || !TR.on) return; TR.done = true;
-  if (!trHasAll()) { TR.done = false; tradeCancel('Trade failed: you no longer have the offered items / gold.'); return; }
+  if (!trHasAll()) { TR.done = false; tradeCancel('Trade failed: you no longer have the offered items / gold.', false, true); return; }
   TR.my.items.forEach(function (x) { if (x.k === 'g') trRemove(x.id); else P.inv[x.id] = Math.max(0, (P.inv[x.id] | 0) - x.n); });
   P.gold -= TR.my.gold;
   TR.their.items.forEach(function (x) { if (x.k === 'g') lootGive(x.d); else P.inv[x.id] = (P.inv[x.id] | 0) + x.n; });
   P.gold += Math.min(1e12, Math.max(0, TR.their.gold | 0)); saveGame(); sfx('coin');
   log('✅ Trade complete with ' + TR.name + '!' + (TR.their.gold ? ' Received ' + TR.their.gold.toLocaleString('en-US') + ' G.' : ''), '#ffd54f');
-  TR.on = false; if (ui.open === 'Trade') closePanel();
+  TR.last = { peer: TR.peer, until: performance.now() + 15000, mv: TR.my.v, tv: TR.their.v }; TR.on = false; if (ui.open === 'Trade') closePanel();
 }
-function trCheck() { if (TR.on && !TR.done && trMyOk() && trThOk() && trMyLocked() && trThLocked()) trCommit(); }
+/* Two-phase finish (no lost items): when both sides confirmed, each side checks it still owns everything and sends a "ready" (tc, k:2). The swap happens only when BOTH readies have arrived; readies are re-sent until then, so a dropped message can no longer leave one side without its items. */
+function trSendK2() { trSend('tc', TR.peer, { k: 2, mv: TR.my.v, tv: TR.their.v }); }
+function trCheck() {
+  if (!TR.on || TR.done || !trMyOk() || !trThOk() || !trMyLocked() || !trThLocked()) return;
+  if (!TR.k2) { if (!trHasAll()) { tradeCancel('Trade failed: you no longer have the offered items / gold.', false, true); return; } TR.k2 = 1; TR.k2t = performance.now(); trSendK2(); rerender(); }
+  if (TR.k2 && TR.thK) trCommit();
+}
 function tradeOnMsg(m) {
   var p = m.p || {};
   if (m.t === 'tq') { if (trBusy() || TR.req || !pvpPeer(m.from) || !pkOkTrade()) { trSend('tn', m.from); return true; } TR.req = { from: m.from, fn: m.fn || 'A player', at: performance.now() }; trShowReq(true); sfx('hurt'); log('🤝 ' + TR.req.fn + ' wants to trade!', '#9fe3ff'); return true; }
   if (m.t === 'ta') { if (TR.out === m.from && !TR.on && performance.now() - TR.outAt < 20000) trStart(m.from, m.fn || 'Player'); return true; }
   if (m.t === 'tn') { if (TR.out === m.from) { TR.out = 0; log((m.fn || 'The player') + ' declined the trade.', '#ff9a9a'); } return true; }
   if (m.t === 'tx') { if (TR.on && TR.peer === m.from) tradeCancel((m.fn || 'The player') + ' cancelled the trade.', true); return true; }
+  if (m.t === 'tc' && p.k === 2 && !TR.on && TR.last && TR.last.peer === m.from && performance.now() < TR.last.until) { trSend('tc', m.from, { k: 2, mv: TR.last.mv, tv: TR.last.tv }); return true; }      // I already finished: re-confirm so the other side can finish too
   if (!TR.on || TR.peer !== m.from) return true;
-  if (m.t === 'to') { TR.their = { v: p.v | 0, gold: Math.max(0, Math.min(1e12, p.g | 0)), items: trSane(p.it) }; TR.myL = TR.myO = TR.thL = TR.thO = null; rerender(); sfx('ui'); return true; }
+  if (m.t === 'tc' && p.k === 2) { if (trValidV({ mv: p.mv, tv: p.tv })) { TR.thK = true; trCheck(); } return true; }
+  if (m.t === 'to') { if (TR.k2) return true;      // already finishing: ignore late offer changes
+  TR.their = { v: p.v | 0, gold: Math.max(0, Math.min(1e12, p.g | 0)), items: trSane(p.it) }; TR.myL = TR.myO = TR.thL = TR.thO = null; rerender(); sfx('ui'); return true; }
   if (m.t === 'tl') { TR.thL = p.on ? { mv: p.mv, tv: p.tv } : null; if (!p.on) TR.thO = null; rerender(); return true; }
   if (m.t === 'tc') { TR.thO = { mv: p.mv, tv: p.tv }; rerender(); trCheck(); return true; }
   return true;
 }
 function pkOkTrade() { return true; }
 function updateTrade() {
+  if (TR.on && TR.k2 && !TR.done) { var nw = performance.now(); if (nw - (TR.k2r || 0) > 700) { TR.k2r = nw; trSendK2(); } if (nw - TR.k2t > 20000) tradeCancel('Trade timed out.', false, true); return; }      // phase 2: keep re-sending ready until both sides have it
+  if (TR.on && !TR.done && !TR.k2 && trMyOk() && !trThOk() && performance.now() - (TR.k1r || 0) > 1500) { TR.k1r = performance.now(); trSend('tc', TR.peer, { mv: TR.my.v, tv: TR.their.v }); }      // my confirm may have been lost: send it again
   if (TR.req && performance.now() - TR.req.at > 15000) { TR.req = null; trShowReq(false); }
   if (TR.on && !TR.done) { if (!pvpPeer(TR.peer)) tradeCancel('Trade cancelled: the other player left.', true); else if (P.dead || DUEL.on) tradeCancel('Trade cancelled.'); }
 }
