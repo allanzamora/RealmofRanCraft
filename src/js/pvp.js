@@ -53,7 +53,7 @@ function pvpEqKey() { try { return JSON.stringify([pvpEq(), pvpCw(), P.look, P.l
 function pvpWanted(m) { return !!(m && !m.key && !m.moba); }          // every map except dungeons (and the scripted 5v5) shows other real players
 function pvpMapEnter(m) {                                       // called by loadMap() after the map is built
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
-  if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
+  if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
   PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.id; PVP.top = []; PVP.n = 0;
   if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; if (m.sv) log('☠ SURVIVAL REALM! Everyone is your enemy - kill 20 players before time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ff9a7a'); else log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
   if (m.online) {
@@ -63,7 +63,7 @@ function pvpMapEnter(m) {                                       // called by loa
   }
   if (!pvpUrl()) { PVP.on = false; return; }
   PVP.on = true;
-  if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', map: m.id }, pvpMe())); PVP.eqKey = pvpEqKey(); }
+  if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: m.id }, pvpMe())); PVP.eqKey = pvpEqKey(); }
   else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); }
 }
 function pvpLeave() {
@@ -161,7 +161,6 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
-  if (m.t === 'upd') { PVP.on = false; PVP.status = 'update'; showUpdateWall(); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();
@@ -174,11 +173,12 @@ function pvpOnMsg(m) {
   else if (m.t === 'l') { var lp = pvpPeer(m.id); if (lp && PVP.fight) log(lp.name + ' left the arena.', '#9fd8ff'); pvpRemovePeer(m.id); }
   else if (m.t === 's') {
     var a = pvpPeer(m.id); if (!a) return;
-    a.tx = m.x; a.tz = m.z; a.tr = m.r; a.hp = m.hp; a.maxHp = m.mh; a.spd = m.m || 0;
+    a.tx = m.x; a.tz = m.z; a.tr = m.r; a.ty = m.y || 0; a.hp = m.hp; a.maxHp = m.mh; a.spd = m.m || 0;
     if (a.state === 'dead' && m.hp > 0 && a.deadT > 1.2) { a.state = 'alive'; a.c.anim = null; a.c.g.visible = true; a.c.rig.body.rotation.x = 0; a.c.rig.body.position.y = 0; a.pos.set(m.x, 0, m.z); a.c.tag.spr.visible = true; }
     if (a.state !== 'dead') a.c.tag.draw(Math.max(0, a.hp / a.maxHp));
   } else if (m.t === 'a') {
     var b = pvpPeer(m.id); if (!b || b.state === 'dead') return;
+    if (Math.abs((b.ty || 0) - (P.pos.y || 0)) > 4) return;      // another floor: no animation / effects here
     if (m.sk) { pvpSkillFx(b, m.sk, m.x, m.z); return; }       // a skill cast: its own animation + effects
     if (m.k && m.k !== 'death') startAnim(b.c, m.k, m.d || 0.5);
   } else if (m.t === 'e') { var q = pvpPeer(m.id); if (q) pvpReskin(q, m); }
@@ -246,6 +246,7 @@ function pvpGhLeave(s) {
 }
 function pvpSkillFx(b, id, tx, tz) {
   var sk = SKILLS[id]; if (!sk || b.state === 'dead') return;
+  if (Math.abs((b.pos.y || 0) - (P.pos.y || 0)) > 4) return;      // cast on another floor: do not show it here
   if (!isFinite(tx) || !isFinite(tz) || (!tx && !tz)) { var f0 = b.c.g.rotation.y; tx = b.pos.x + Math.sin(f0) * 6; tz = b.pos.z + Math.cos(f0) * 6; }
   if (SKILL_EXEC[sk.kind] && !PVP_GH.on) {
     if (distP(b.pos) > 90) return;
@@ -292,23 +293,24 @@ function updatePvp(dt) {
     var a = peers[i], c = a.c, pos = a.pos;
     if (a.state === 'dead') { if (a.petObj) a.petObj.visible = false; if (a.mount) a.mount.g.visible = false; a.deadT += dt; c.mv = 0; animateChar(c, dt, 0); if (a.deadT > 3.2) c.g.visible = false; continue; }
     var ox = pos.x, oz = pos.z, k = 1 - Math.exp(-14 * dt);
-    pos.x += (a.tx - pos.x) * k; pos.z += (a.tz - pos.z) * k;
+    pos.x += (a.tx - pos.x) * k; pos.z += (a.tz - pos.z) * k; pos.y += ((a.ty || 0) - pos.y) * k;
     var dr = a.tr - c.g.rotation.y; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; c.g.rotation.y += dr * k;
     if (a.hostile > 0 && a.hostile < 1e8) { a.hostile -= dt; if (a.hostile <= 0) { a.hostile = 0; a.pkStart = 0; if (P.target === a) P.target = null; } }   // PK mode times out like for AI players
     var spd = dt > 0 ? Math.min(14, Math.hypot(pos.x - ox, pos.z - oz) / dt) : 0, dP = distP(pos);
     if (a.lowD !== lowFx()) pvpReskin(a, { look: a.lk, eq: a.eqb, cw: a.cwx, lvl: a.lvl });      // graphics setting changed: dress / undress this player now
-    var low = lowFx(); c.g.visible = dP < (low ? 60 : 95); c.tag.spr.visible = dP < 45;
+    var low = lowFx(), offFl = Math.abs((a.ty || 0) - (P.pos.y || 0)) > 4; a.offFl = offFl; c.g.visible = !offFl && dP < (low ? 60 : 95); c.tag.spr.visible = !offFl && dP < 45;   // players on another floor are hidden
     if (c.g.visible) {
       if (low) { a.af = (a.af || 0) + dt; if (a.af >= 0.07) { animateChar(c, a.af, spd); a.af = 0; } }      // Low graphics: other players animate at ~14 fps, no costume / mount effects
       else { animateChar(c, dt, spd); pvpMountAnim(a, dt); try { updateCostumeFx(dt, c); } catch (e) {} }   // costume + aura effects of other players
     }   // costume + aura effects of other players
     pvpPetAnim(a, dt);
+    if (a.offFl) { if (a.petObj) a.petObj.visible = false; if (a.mount && a.mount.g) a.mount.g.visible = false; }
   }
   PVP.sendT -= dt; PVP.pingT -= dt;
   var dx = P.pos.x - PVP.lastX, dz = P.pos.z - PVP.lastZ; PVP.spd = dt > 0 ? Math.hypot(dx, dz) / dt : 0; PVP.lastX = P.pos.x; PVP.lastZ = P.pos.z;
   if (PVP.ws && PVP.ws.readyState === 1) {
     if (PVP.sendT <= 0 && PVP.hidden) PVP.sendT = 1;       // hidden maps: only a slow heartbeat so the party list keeps your HP
-    if (PVP.sendT <= 0) { PVP.sendT = PVP.fight ? 0.1 : 0.15; pvpSend({ t: 's', x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), r: +P.c.g.rotation.y.toFixed(2), hp: Math.max(0, Math.round(P.hp)), mh: maxHp(), m: +Math.min(30, PVP.spd).toFixed(1) }); }
+    if (PVP.sendT <= 0) { PVP.sendT = PVP.fight ? 0.1 : 0.15; pvpSend({ t: 's', y: +(P.pos.y || 0).toFixed(1), x: +P.pos.x.toFixed(2), z: +P.pos.z.toFixed(2), r: +P.c.g.rotation.y.toFixed(2), hp: Math.max(0, Math.round(P.hp)), mh: maxHp(), m: +Math.min(30, PVP.spd).toFixed(1) }); }
     if (PVP.pingT <= 0) { PVP.pingT = 5; pvpSend({ t: 'p', ts: performance.now() }); }
     PVP.eqT -= dt; if (PVP.eqT <= 0) { PVP.eqT = 0.5; var k2 = pvpEqKey(); if (k2 !== PVP.eqKey) { PVP.eqKey = k2; pvpSend({ t: 'e', lvl: P.lvl, look: P.look, eq: pvpEq(), cw: pvpCw() }); } }
   }
@@ -361,26 +363,3 @@ function arenaBoard() {
   b.style.display = 'block';
 }
 setInterval(arenaBoard, 500);
-
-/* Forced update: the server refuses players whose BUILD_NO is older than its MIN_BUILD and sends 'upd'; this blocks the game until they reload. */
-function showUpdateWall() {
-  if (document.getElementById('upd-wall')) return;
-  var d = document.createElement('div'); d.id = 'upd-wall';
-  d.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(5,8,20,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font:16px sans-serif;text-align:center;padding:24px';
-  d.innerHTML = '<div style="font-size:22px;font-weight:bold;color:#ffd75a">New version available</div><div>Your game is outdated. Please update to keep playing online.</div>';
-  var b = document.createElement('button'); b.textContent = 'Update now'; b.style.cssText = 'padding:12px 28px;font-size:18px;border-radius:10px;border:0;background:#ffd75a;color:#222;font-weight:bold';
-  b.onclick = function () { try { saveGame(); } catch (e) {} var u = location.href.split('#')[0].replace(/([?&])_v=\d+&?/, '$1').replace(/[?&]$/, ''); location.href = u + (u.indexOf('?') < 0 ? '?' : '&') + '_v=' + Date.now(); };
-  d.appendChild(b); document.body.appendChild(d); try { saveGame(); } catch (e) {}
-}
-
-/* Server-free update check: every minute (and when the app comes back to the front) fetch version.json from the same folder as the game page.
-   If its "build" is higher than this file's BUILD_NO, show the update wall. Needs a hosted page (http/https); silently skipped otherwise. */
-function checkVersionFile() {
-  if (!/^https?:/.test(location.protocol) || typeof fetch !== 'function') return;
-  try {
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && +j.build > BUILD_NO) showUpdateWall(); }).catch(function () {});
-  } catch (e) {}
-}
-setInterval(checkVersionFile, 60000); setTimeout(checkVersionFile, 5000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersionFile(); });

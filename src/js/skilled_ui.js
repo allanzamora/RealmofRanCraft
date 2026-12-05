@@ -83,6 +83,21 @@ function openSkillEditor() {
     var s = mk('input', 'flex:1;min-width:0', null, r); s.type = 'range'; s.min = min; s.max = max; s.step = step; s.value = val; var n = mk('span', 'width:42px;text-align:right;font-size:11px', (+val).toFixed(2), r);
     s.addEventListener('input', function () { n.textContent = (+s.value).toFixed(2); fn(+s.value); }); return s;
   }
+  function soundUI() {
+    var a = seAn(), sn = mk('select', 'padding:7px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, null);
+    var o0 = document.createElement('option'); o0.value = 0; o0.textContent = 'None (silent)'; sn.appendChild(o0);
+    for (var i = 1; i <= 39; i++) { var o = document.createElement('option'); o.value = i; o.textContent = 'Music ' + (i < 10 ? '0' : '') + i + '  (mu_' + (i < 10 ? '0' : '') + i + '.mp3)'; sn.appendChild(o); }
+    sn.value = (a && a.snd) || 0;
+    mk('div', 'color:#ffd54f;margin:8px 0 2px;font-weight:700', '🎵 Sound (replaces the old default attack sound)', body); field('Sound file', body, sn);
+    sn.addEventListener('change', function () { var an = seAn(true); if (+sn.value) an.snd = +sn.value; else { delete an.snd; delete an.sndv; delete an.sndl; delete an.sndd; } seCommit(); render(); if (an.snd) playSndFile(an.snd, an.sndv, an.sndl, true); });
+    if (a && a.snd) {
+      slider(0, 1, 0.05, a.sndv != null ? a.sndv : 1, function (v) { seAn(true).sndv = v; seCommit(); }, body, 'Volume');
+      slider(0, 10, 0.5, a.sndl || 0, function (v) { seAn(true).sndl = v; seCommit(); }, body, 'Stop after (s) 0=full');
+      slider(0, 1.5, 0.05, a.sndd || 0, function (v) { seAn(true).sndd = v; seCommit(); }, body, 'Start delay (s)');
+      B('▶ Test sound', function () { var q = seAn(); playSndFile(q.snd, q.sndv, q.sndl, true); }, body);
+    }
+    mk('div', 'color:#9ab;margin:4px 0', 'Put your files at src/music/mu_01.mp3 ... mu_39.mp3 next to the game. Save code stores the choice. Basic attacks use the same setting.', body);
+  }
   function render() {
     body.innerHTML = ''; sel.value = SE.id; var a = seAn(), sk = seSk(), bk = seBK();
     var tabs = mk('div', 'display:flex;margin-bottom:4px', null, body);
@@ -126,6 +141,7 @@ function openSkillEditor() {
         slider(0.2, 2, 0.05, (a && a.dur) || (bk === 'b' ? 0.65 : 0.55), function (v) { seAn(true).dur = v; seCommit(); }, body, 'Animation length (s)');
         slider(0.1, 0.9, 0.01, (a && a.hit != null) ? a.hit : (bk === 'b' ? 0.5 : 0.47), function (v) { seAn(true).hit = v; seCommit(); }, body, bk === 'b' ? 'Arrow release at' : 'Hit lands at');
       }
+      if (bk !== 'w') soundUI();
       mk('div', 'color:#9ab;margin:4px 0', bk === 'w' ? 'Walking plays when you move the stick slowly, running when you push it far. The pose blends in smoothly.' : 'Basic melee is a 3-hit combo: attack 1, 2, 3 (finisher, +35% damage). It resets after a short pause.', body);
     } else {
       slider(0.2, 3, 0.05, (a && a.dur) || 0.6, function (v) { seAn(true).dur = v; seCommit(); }, body, 'Animation length (s)');
@@ -135,6 +151,7 @@ function openSkillEditor() {
       cd.addEventListener('change', function () { seAn(true).cd = Math.max(0, +cd.value || 0); seCommit(); }); field('Cooldown (s)', body, cd);
       var mp = mk('input', 'width:80px;padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px', null, null); mp.type = 'number'; mp.value = sk.mp;
       mp.addEventListener('change', function () { seAn(true).mp = Math.max(0, +mp.value || 0); seCommit(); }); field('Mana cost', body, mp);
+      soundUI();
       mk('div', 'color:#9ab;margin:4px 0', 'Wind-up delays the skill\'s hit/effect while your pose plays. Base cooldown/mana shown are the current values.', body);
     }
   }

@@ -141,14 +141,28 @@ function addMountains(g, m, color) {
   }
 }
 
-function addBoundaryWall(g, m, color) {   // a solid stone wall around the edge of the map (like the PvP arena) - replaces the far-away mountains
+function addBoundaryWall(g, m, color) {   // Christmas edge wall: candy-stripe snow wall, green garland with glowing lights, little Christmas trees on top
   if (m.arena || m.moba || m.noWall) return;
-  var c = new THREE.Color(color || 0x6a5a4a), R = m.R + 1, hh = 13;
-  var mat = new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.8), side: THREE.DoubleSide, roughness: 1, flatShading: true });
-  var wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, hh, 72, 1, true), mat); wall.position.y = hh / 2; g.add(wall);
-  var top = new THREE.Mesh(new THREE.TorusGeometry(R, 0.9, 6, 72), new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(1.15), roughness: 1 })); top.rotation.x = Math.PI / 2; top.position.y = hh; g.add(top);
-  var band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 1.6, 72, 1, true), new THREE.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.55), side: THREE.DoubleSide, roughness: 1 })); band.position.y = 1.0; g.add(band);
-  for (var i = 0; i < 36; i++) { var a = i / 36 * TAU, tw = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.2, 2.6), mat); tw.position.set(Math.cos(a) * R, hh + 1.2, Math.sin(a) * R); tw.rotation.y = -a; g.add(tw); }   // battlements
+  var R = m.R + 1, hh = 13, SEG = 72;
+  var geo = new THREE.CylinderGeometry(R, R, hh, SEG, 1, true), mat;
+  try {                                                     // vertical red / white candy stripes (vertex colours)
+    var pa = geo.attributes.position, cols = new Float32Array(pa.count * 3);
+    for (var v = 0; v < pa.count; v++) { var th = Math.atan2(pa.getX(v), pa.getZ(v)), st = Math.floor((th + Math.PI) / (TAU / 24)) % 2, c = st ? [0.97, 0.97, 1] : [0.82, 0.12, 0.16]; cols[v * 3] = c[0]; cols[v * 3 + 1] = c[1]; cols[v * 3 + 2] = c[2]; }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
+  } catch (e) { mat = new THREE.MeshStandardMaterial({ color: 0xe9f1ff, side: THREE.DoubleSide, roughness: 0.9 }); }
+  var wall = new THREE.Mesh(geo, mat); wall.position.y = hh / 2; g.add(wall);
+  var snow = new THREE.Mesh(new THREE.TorusGeometry(R, 1.1, 6, SEG), new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 1 })); snow.rotation.x = Math.PI / 2; snow.position.y = hh; g.add(snow);       // snow cap
+  var gar = new THREE.Mesh(new THREE.TorusGeometry(R - 0.2, 0.55, 6, SEG), new THREE.MeshStandardMaterial({ color: 0x1f7a3a, roughness: 1 })); gar.rotation.x = Math.PI / 2; gar.position.y = hh - 1.4; g.add(gar);   // green garland
+  var band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 1.6, SEG, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2f6ff, side: THREE.DoubleSide, roughness: 1 })); band.position.y = 0.8; g.add(band);   // snowy base
+  var NB = 120, bp = new Float32Array(NB * 3), bc = new Float32Array(NB * 3), L = [[1, 0.2, 0.2], [1, 0.85, 0.3], [0.3, 0.65, 1], [0.4, 1, 0.5], [1, 0.5, 0.85]];
+  for (var i = 0; i < NB; i++) { var a2 = i / NB * TAU, rr = R - 0.9; bp[i * 3] = Math.cos(a2) * rr; bp[i * 3 + 1] = hh - 1.4 + Math.sin(i * 1.7) * 0.5; bp[i * 3 + 2] = Math.sin(a2) * rr; var cc = L[i % 5]; bc[i * 3] = cc[0]; bc[i * 3 + 1] = cc[1]; bc[i * 3 + 2] = cc[2]; }
+  try {
+    var bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.BufferAttribute(bc, 3));
+    var lights = new THREE.Points(bg, new THREE.PointsMaterial({ size: 1.1, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })); lights.frustumCulled = false; g.add(lights);   // glowing bulbs (one draw call)
+  } catch (e) {}
+  var tm = new THREE.MeshStandardMaterial({ color: 0x1f7a3a, flatShading: true, roughness: 1 }), sm = new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xffd23a, emissiveIntensity: 0.9 });
+  for (var j = 0; j < 36; j++) { var a = j / 36 * TAU, tr = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.2, 7), tm); tr.position.set(Math.cos(a) * R, hh + 2.6, Math.sin(a) * R); g.add(tr); var star = new THREE.Mesh(new THREE.SphereGeometry(0.28, 5, 4), sm); star.position.set(Math.cos(a) * R, hh + 4.9, Math.sin(a) * R); g.add(star); }   // Christmas trees on the wall
 }
 function makePortal(g, x, z) {
   var pg = new THREE.Group(); pg.position.set(x, 0, z);
@@ -198,27 +212,29 @@ function buildEnvironment(m) {
   }
 
   // weather particles (snow / embers / spores)
-  var kind = m.weather;
+  var kind = 'snow';                       // Christmas season: every map snows (kept light so it does not lag)
   if (kind) {
-    var N = Math.max(40, Math.round(320 * GQ().wx)), pos = new Float32Array(N * 3);
-    for (var p = 0; p < N; p++) { pos[p * 3] = rand(-30, 30); pos[p * 3 + 1] = rand(0, 22); pos[p * 3 + 2] = rand(-30, 30); }
+    var N = Math.max(28, Math.round(110 * GQ().wx)), pos = new Float32Array(N * 3);
+    for (var p = 0; p < N; p++) { pos[p * 3] = rand(-24, 24); pos[p * 3 + 1] = rand(0, 18); pos[p * 3 + 2] = rand(-24, 24); }
     var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     var col = kind === 'snow' ? 0xffffff : (kind === 'ember' ? 0xff7a2a : 0xd8ffa0);
-    var pts2 = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: kind === 'snow' ? 0.22 : 0.16, transparent: true, opacity: 0.9, depthWrite: false }));
+    var pts2 = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: 0.2, transparent: true, opacity: 0.85, depthWrite: false }));
     pts2.frustumCulled = false; g.add(pts2); weather = { pts: pts2, pos: pos, N: N, kind: kind };
   }
 }
 
+var wxSkip = 0;
 function updateWeather(dt) {
   if (curMap && curMap.tick) curMap.tick(dt);
   if (!weather) return;
-  var p = weather.pos, px = P.pos.x, pz = P.pos.z, up = weather.kind === 'ember';
+  wxSkip += dt; if (wxSkip < 0.05) return; dt = wxSkip; wxSkip = 0;      // snow moves 20x per second at most (saves CPU on phones)
+  var p = weather.pos, px = P.pos.x, pz = P.pos.z;
   for (var i = 0; i < weather.N; i++) {
     var k = i * 3;
-    p[k + 1] += (up ? 1.6 : (weather.kind === 'snow' ? -2.2 : -0.35)) * dt; p[k] += Math.sin(p[k + 1] * 0.7 + i) * dt * 0.6;
-    if (p[k + 1] < 0 || p[k + 1] > 22) p[k + 1] = up ? 0 : 22;
-    if (p[k] - px > 30) p[k] -= 60; else if (p[k] - px < -30) p[k] += 60;
-    if (p[k + 2] - pz > 30) p[k + 2] -= 60; else if (p[k + 2] - pz < -30) p[k + 2] += 60;
+    p[k + 1] -= 2.0 * dt; p[k] += Math.sin(p[k + 1] * 0.7 + i) * dt * 0.6;
+    if (p[k + 1] < 0) p[k + 1] = 18;
+    if (p[k] - px > 24) p[k] -= 48; else if (p[k] - px < -24) p[k] += 48;
+    if (p[k + 2] - pz > 24) p[k + 2] -= 48; else if (p[k + 2] - pz < -24) p[k + 2] += 48;
   }
   weather.pts.geometry.attributes.position.needsUpdate = true;
 }

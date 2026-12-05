@@ -122,18 +122,33 @@ function tone(f0, f1, dur, type, vol, delay) {
     o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
   } catch (e) {}
 }
+/* Custom skill / attack sounds: SKILL_ANIMS[id].snd = 1..39 plays src/music/mu_01.mp3 .. mu_39.mp3 (sndv volume 0-1, sndl max length in seconds (0 = whole file), sndd delay in seconds) */
+var SND_BASE = 'src/music/', sndCache = {}, sndLast = null, sndTimer = 0;
+function sndToast(msg) {
+  try { var d = document.createElement('div'); d.textContent = msg; d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#7a1f1f;color:#fff;font:13px sans-serif;padding:8px;border-radius:8px;pointer-events:none'; document.body.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 5000); } catch (e) {}
+}
+function playSndFile(n, vol, len, force) {
+  if ((!S.sound && !force) || !(n >= 1 && n <= 39)) return;
+  try {
+    var f = SND_BASE + 'mu_' + (n < 10 ? '0' : '') + n + '.mp3', a = sndCache[f]; if (!a) { a = sndCache[f] = new Audio(f); a.addEventListener('error', function () { delete sndCache[f]; if (typeof SE !== 'undefined' && SE.on) sndToast('Cannot load ' + a.src + ' - check the file exists next to the page (src/music/)'); }); }
+    if (sndLast && sndLast !== a) { try { sndLast.pause(); } catch (e) {} }
+    a.volume = Math.max(0, Math.min(1, vol == null ? 1 : vol)); try { a.currentTime = 0; } catch (e) {}
+    var p = a.play(); if (p && p.catch) p.catch(function (er) { if (typeof SE !== 'undefined' && SE.on) sndToast('Sound blocked/failed: ' + (er && er.name) + ' (' + a.src + ')'); }); sndLast = a;
+    clearTimeout(sndTimer); if (len > 0) sndTimer = setTimeout(function () { try { a.pause(); } catch (e) {} }, len * 1000);
+  } catch (e) {}
+}
+function playSkillSound(id) {
+  var a = (typeof SKILL_ANIMS !== 'undefined') && SKILL_ANIMS[id]; if (!a || !a.snd) return;
+  if (a.sndd > 0) setTimeout(function () { playSndFile(a.snd, a.sndv, a.sndl); }, a.sndd * 1000); else playSndFile(a.snd, a.sndv, a.sndl);
+}
 function sfx(name) {
   switch (name) {
-    case 'swing': tone(300, 120, 0.12, 'triangle', 0.05); break;
-    case 'hit': tone(220, 80, 0.09, 'square', 0.06); break;
-    case 'crit': tone(500, 90, 0.16, 'sawtooth', 0.07); break;
+    /* swing / hit / crit / skill / zap: the default attack sounds were removed - skills and basic attacks use their own music (Skill Editor -> Timing -> Sound) */
     case 'hurt': tone(160, 55, 0.18, 'sawtooth', 0.07); break;
-    case 'skill': tone(300, 900, 0.22, 'sine', 0.07); break;
     case 'heal': tone(500, 900, 0.3, 'sine', 0.06); tone(700, 1200, 0.3, 'sine', 0.04, 0.12); break;
     case 'coin': tone(900, 1400, 0.1, 'square', 0.035); break;
     case 'level': tone(520, 520, 0.14, 'triangle', 0.07); tone(660, 660, 0.14, 'triangle', 0.07, 0.14); tone(880, 880, 0.3, 'triangle', 0.07, 0.28); break;
     case 'ui': tone(600, 800, 0.06, 'square', 0.03); break;
-    case 'zap': tone(900, 200, 0.15, 'sawtooth', 0.05); break;
   }
 }
 

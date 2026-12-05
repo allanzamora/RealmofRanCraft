@@ -44,7 +44,7 @@ function mobSyncIn(m) {
     if (distP(e3.pos) < 42) spawnText(String(Math.round(m.d)), e3.pos, 'fl dmg', 2.1 * e3.T.scale);
     (e3.contrib || (e3.contrib = {}))[m.f] = gameTime;
     if (e3.state === 'idle' || e3.state === 'return') e3.state = 'chase';
-    if (e3.hp <= 0) killEnemy(e3, null);
+    if (e3.hp <= 0) { e3.remoteKill = !(e3.myHitT && gameTime - e3.myHitT < 25); killEnemy(e3, null); }
   }
 }
 function mobContribList(e) { var o = []; if (e.contrib) for (var k in e.contrib) if (gameTime - e.contrib[k] < 25) o.push(k | 0); return o; }
