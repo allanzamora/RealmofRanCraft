@@ -5,7 +5,7 @@
 var obstacles = [], bigObs = [], obGrid = {};
 var OB_CELL = 12, OBS_TAG = null, OBS_FY = 0;   // OBS_TAG: 'sc' = scatter() prop, 'rk' = addRocks() rock, 'ed' = placed by the Map Editor data. OBS_FY = height of the floor an obstacle stands on
 function addObstacle(x, z, r) {
-  var o = { x: x, z: z, r: r, tag: OBS_TAG, fy: OBS_FY };
+  var o = { x: x, z: z, r: r, tag: OBS_TAG, fy: OBS_FY + ((TERR.on && OBS_TAG !== 'ed') ? terrY(x, z) : 0) };
   obstacles.push(o);
   if (r > 5) { bigObs.push(o); return; }
   var k = Math.floor(x / OB_CELL) + ',' + Math.floor(z / OB_CELL);
@@ -112,7 +112,7 @@ function scatter0(g, parts, n, o) {
       if (bad) continue;
       var key = gx + ',' + gz; (gridG[key] = gridG[key] || []).push({ x: x, z: z, r: rad });
     }
-    _dm.position.set(x, o.y || 0, z); _dm.scale.set(sc[0], sc[1], sc[2]); _dm.rotation.set(0, Math.random() * TAU, 0); _dm.updateMatrix();
+    _dm.position.set(x, (o.y || 0) + (TERR.on ? terrY(x, z) : 0), z); _dm.scale.set(sc[0], sc[1], sc[2]); _dm.rotation.set(0, Math.random() * TAU, 0); _dm.updateMatrix();
     if (o.color) col.copy(o.color(placed));
     for (var k = 0; k < ims.length; k++) { ims[k].setMatrixAt(placed, _dm.matrix); if (parts[k].tint && o.color) ims[k].setColorAt(placed, col); }
     if (rad > 0) addObstacle(x, z, rad);
@@ -142,19 +142,22 @@ function addMountains(g, m, color) {
 }
 
 function addBoundaryWall(g, m, color) {   // Christmas edge wall: candy-stripe snow wall, green garland with glowing lights, little Christmas trees on top
-  if (m.arena || m.moba || m.noWall) return;
+  if (m.arena || m.moba || m.noWall || (TERR.on && TERR.sea)) return;
   var R = m.R + 1, hh = 13, SEG = 72;
-  var geo = new THREE.CylinderGeometry(R, R, hh, SEG, 1, true), mat;
-  try {                                                     // vertical red / white candy stripes (vertex colours)
-    var pa = geo.attributes.position, cols = new Float32Array(pa.count * 3);
-    for (var v = 0; v < pa.count; v++) { var th = Math.atan2(pa.getX(v), pa.getZ(v)), st = Math.floor((th + Math.PI) / (TAU / 24)) % 2, c = st ? [0.97, 0.97, 1] : [0.82, 0.12, 0.16]; cols[v * 3] = c[0]; cols[v * 3 + 1] = c[1]; cols[v * 3 + 2] = c[2]; }
-    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
-  } catch (e) { mat = new THREE.MeshStandardMaterial({ color: 0xe9f1ff, side: THREE.DoubleSide, roughness: 0.9 }); }
+  var geo = new THREE.CylinderGeometry(R, R, hh, SEG, 1, true), mat = new THREE.MeshStandardMaterial({ color: 0xe6eefb, side: THREE.DoubleSide, roughness: 0.95 });   // snowy white wall (no red stripes)
   var wall = new THREE.Mesh(geo, mat); wall.position.y = hh / 2; g.add(wall);
   var snow = new THREE.Mesh(new THREE.TorusGeometry(R, 1.1, 6, SEG), new THREE.MeshStandardMaterial({ color: 0xf8fbff, roughness: 1 })); snow.rotation.x = Math.PI / 2; snow.position.y = hh; g.add(snow);       // snow cap
   var gar = new THREE.Mesh(new THREE.TorusGeometry(R - 0.2, 0.55, 6, SEG), new THREE.MeshStandardMaterial({ color: 0x1f7a3a, roughness: 1 })); gar.rotation.x = Math.PI / 2; gar.position.y = hh - 1.4; g.add(gar);   // green garland
   var band = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 1.6, SEG, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2f6ff, side: THREE.DoubleSide, roughness: 1 })); band.position.y = 0.8; g.add(band);   // snowy base
+  try {                                                      // greeting written around the wall
+    var cv = document.createElement('canvas'); cv.width = 2048; cv.height = 160; var cx = cv.getContext('2d');
+    cx.clearRect(0, 0, 2048, 160); cx.font = 'bold 84px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 10; cx.strokeStyle = 'rgba(255,255,255,0.95)'; cx.strokeText('Merry Christmas & Happy New Year from Realm of RanCraft', 1024, 84);
+    cx.fillStyle = '#b3141d'; cx.fillText('Merry Christmas & Happy New Year from Realm of RanCraft', 1024, 84);
+    var tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(-1, 1);          // ONE greeting only (mirrored so it reads correctly from inside)
+    var arc = Math.min(TAU * 0.95, 150 / R), tb = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 7.5, SEG, 1, true, Math.PI - arc / 2, arc), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.BackSide, depthWrite: false }));
+    tb.position.y = hh * 0.52; g.add(tb);
+  } catch (e) {}
   var NB = 120, bp = new Float32Array(NB * 3), bc = new Float32Array(NB * 3), L = [[1, 0.2, 0.2], [1, 0.85, 0.3], [0.3, 0.65, 1], [0.4, 1, 0.5], [1, 0.5, 0.85]];
   for (var i = 0; i < NB; i++) { var a2 = i / NB * TAU, rr = R - 0.9; bp[i * 3] = Math.cos(a2) * rr; bp[i * 3 + 1] = hh - 1.4 + Math.sin(i * 1.7) * 0.5; bp[i * 3 + 2] = Math.sin(a2) * rr; var cc = L[i % 5]; bc[i * 3] = cc[0]; bc[i * 3 + 1] = cc[1]; bc[i * 3 + 2] = cc[2]; }
   try {
@@ -221,11 +224,13 @@ function buildEnvironment(m) {
     var pts2 = new THREE.Points(geo, new THREE.PointsMaterial({ color: col, size: 0.2, transparent: true, opacity: 0.85, depthWrite: false }));
     pts2.frustumCulled = false; g.add(pts2); weather = { pts: pts2, pos: pos, N: N, kind: kind };
   }
+  if (typeof terrEnv === 'function') terrEnv(m, g);
 }
 
 var wxSkip = 0;
 function updateWeather(dt) {
   if (curMap && curMap.tick) curMap.tick(dt);
+  if (typeof terrTick === 'function') terrTick(dt);
   if (!weather) return;
   wxSkip += dt; if (wxSkip < 0.05) return; dt = wxSkip; wxSkip = 0;      // snow moves 20x per second at most (saves CPU on phones)
   var p = weather.pos, px = P.pos.x, pz = P.pos.z;

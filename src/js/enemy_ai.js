@@ -3,7 +3,8 @@
 var SIDN = {}, SPAWNING = false, SEEDMAP = '';
 function MOBQ() { return 1; }   // Low / Medium / High graphics all spawn the same number of mobs (only visuals differ)
 function seedRng(str) { var hh = 1779033703 ^ str.length, i; for (i = 0; i < str.length; i++) { hh = Math.imul(hh ^ str.charCodeAt(i), 3432918353); hh = hh << 13 | hh >>> 19; } var a = hh >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function spawnEnemies(m) { SIDN = {}; SEEDMAP = String(m.id); SPAWNING = true; var rm = Math.random; Math.random = seedRng(String(m.id)); try { spawnEnemies0(m); } finally { Math.random = rm; SPAWNING = false; } }
+function spawnEnemies(m) { SIDN = {}; SEEDMAP = String(m.id); SPAWNING = true; var rm = Math.random; Math.random = seedRng(String(m.id)); try { spawnEnemies0(m); } finally { Math.random = rm; SPAWNING = false; }
+  if (TERR.on) enemies.forEach(function (e) { if (!e.spawn.y && !e.world) { var ty = terrY(e.spawn.x, e.spawn.z); e.spawn.y = ty; e.pos.y = ty; } }); }
 /* ---- shared mob state: whoever aggroes a mob first is its OWNER (runs the AI); everyone else sees a ghost that copies the owner's position/HP,
    and their hits are sent to the owner (event 'md'). The owner gets the kill rewards; players who hit it get their own reward when the kill arrives (mobContribReward). ---- */
 function mobNet() { return PVP.on && !PVP.hidden && PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 3; }
@@ -66,7 +67,7 @@ function mobGhost(e, dt, d) {         // a mob owned by another player: copy the
   e.gAt = (e.gAt || 0) - dt; if (e.rst === 2 && !c.anim && e.gAt <= 0) { startAnim(c, 'attack', 0.9); e.gAt = e.T.cd || 1.5; }
   if (e.hp !== e.rhp) { e.hp = e.rhp; c.tag.draw(Math.max(0, e.hp / e.maxHp)); }
   var vis = d < GQ().vis; c.g.visible = vis; c.tag.spr.visible = d < 26 || P.target === e;
-  if (vis) animateChar(c, dt, spd);
+  if (vis) animateChar(c, dt * (e.T.animSpd || 1), spd);
   return true;
 }
 function mobSyncKill(e) {
@@ -89,6 +90,7 @@ function spawnEnemies0(m) {
     CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], s[3] || 0, s[2]); e.spawn.set(s[1], s[3] || 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
     return;
   }
+  if (m.noMobs) return;
   if (m.oneBoss) { var ob = makeEnemy(m.enemies[0], 20, 20, true); ob.c.g.rotation.y = 0; return; }      // Dragon Realm: just the one boss
   if (m.prison) {               // Prison: 4 cell rooms (one per quadrant), 7-8 mobs each, none near the central yard
     var quads = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
@@ -155,6 +157,7 @@ function makeEnemy0(key, rLo, rHi, boss) {
   if (T.croc) attachCroc(c);
   if (T.box) attachBox(c);
   if (T.dragon) attachDragon(c);
+  if (T.beast) attachBeast(c, T.beast);
   var a = boss ? Math.PI * 1.5 : Math.random() * TAU, r = rLo + Math.random() * (rHi - rLo);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;
   c.g.position.set(x, 0, z); c.g.rotation.y = rand(0, TAU);
@@ -189,7 +192,7 @@ function updateEnemies(dt) {
 
     if (e.state === 'dead') {
       e.deadT += dt;
-      if (c.g.visible) { c.mv = 0; animateChar(c, dt, 0); }
+      if (c.g.visible) { c.mv = 0; animateChar(c, dt * (T.animSpd || 1), 0); }
       if (e.world && e.deadT > 3.3) continue;   // world boss never respawns (removed by updateWorldBoss)
       if (e.deadT > 3.2 && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - 3.2) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
       if (!c.g.visible) {
@@ -224,7 +227,7 @@ function updateEnemies(dt) {
         if (!tsafe && !tdead && d < T.aggro && tfl) e.state = 'chase';
         break;
       case 'chase':
-        if (tsafe || tdead || distSpawn > T.aggro * 2.6 || !tfl) { e.state = 'return'; break; }      // lost him: he went to another floor
+        if (tsafe || tdead || distSpawn > (T.leash || T.aggro * 2.6) || !tfl) { e.state = 'return'; break; }      // lost him: he went to another floor
         var wp = FL.on ? floorWaypoint(pos, tx, tz, ty) : null;      // target on another floor: walk to the stairs first
         if (!wp && d <= T.range * 0.95) { e.state = 'attack'; break; }
         if (wp) { var wd2 = Math.max(0.001, Math.hypot(wp[0] - pos.x, wp[1] - pos.z)), k2 = T.speed * sm * dt / wd2; pos.x += (wp[0] - pos.x) * k2; pos.z += (wp[1] - pos.z) * k2; spd = T.speed * sm; faceTo(c, wp[0], wp[1], dt, 10); break; }
@@ -265,7 +268,7 @@ function updateEnemies(dt) {
         if (sd < minD * minD && sd > 1e-6) { var sdd = Math.sqrt(sd), push = (minD - sdd) * 0.5 / sdd; pos.x += sx * push; pos.z += sz * push; o.pos.x -= sx * push; o.pos.z -= sz * push; }
       }
       resolveObstacles(pos, 0.4 * T.scale);
-      animateChar(c, dt, spd);
+      animateChar(c, dt * (T.animSpd || 1), spd);
     }
   }
   mobSyncTick(dt);
@@ -335,11 +338,10 @@ function bossAlert(sub) {
   var el = $('boss-alert'); if (!el) return; $('ba-sub').textContent = sub; el.className = 'show'; clearTimeout(wbAlertT);
   wbAlertT = setTimeout(function () { el.className = ''; }, 7000);
 }
-function wbMaps() { return MAPS.filter(function (m) { return !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
+function wbMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
 function wbSpawn(m) {
-  var e = makeEnemy('darksword', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;
-  log('Dark Swordman lurks somewhere in ' + m.name + '! (HP 15,000,000 - Loot: 10-15 Godzilla Fragments)', '#ff5a5a');
-  ringFx(e.pos.x, e.pos.z, 8, 0xff2222, 1.2); pillarFx(e.pos.x, e.pos.z, 0xff2222);
+  var e = makeEnemy('lostsanta', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;      // no chat / log announcement for the Lost Santa
+  ringFx(e.pos.x, e.pos.z, 8, 0x7affc8, 1.2); pillarFx(e.pos.x, e.pos.z, 0xff4a4a);
 }
 function worldBossOnMap(m) { if (WB.map === m.id && !(WB.e && WB.e.state !== 'dead')) wbSpawn(m); }
 function wbRemove() { if (WB.e) { var i = enemies.indexOf(WB.e); if (i >= 0) { disposeChar(WB.e.c); enemies.splice(i, 1); } WB.e = null; } }
@@ -363,12 +365,13 @@ function updateWorldBoss(dt) {
       var sl = wbSlot();
       if (sl && sl.key !== WB_LAST) {
         var m = wbPick(sl.key); WB_LAST = sl.key;
-        if (m) { WB.map = m.id; WB.life = Math.max(60, WB_LIFE - sl.el); log('⚠ WORLD BOSS: Dark Swordman has appeared in ' + m.name + '! Defeat him for 10-15 Godzilla Fragments.', '#ff5a5a'); if (curMap && curMap.id === m.id) wbSpawn(m); }
+        if (m) { WB.map = m.id; WB.life = Math.max(60, WB_LIFE - sl.el); if (curMap && curMap.id === m.id) wbSpawn(m); }
       }
     }
   }
   if (!WB.map) return;
   WB.life -= dt;
-  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > 3.3) { wbRemove(); WB.map = null; log('Dark Swordman is gone... he returns at the next scheduled time.', '#ffb74d'); return; }
-  if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; log('Dark Swordman vanished into the shadows.', '#ffb74d'); }
+  if (WB.e && WB.e.state !== 'dead' && WB.e.T.regen) WB.e.hp = Math.min(WB.e.maxHp, WB.e.hp + WB.e.T.regen * dt);      // Lost Santa: +10,000 HP per second
+  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > 3.3) { wbRemove(); WB.map = null; return; }
+  if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; }
 }

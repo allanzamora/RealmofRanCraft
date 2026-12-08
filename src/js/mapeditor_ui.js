@@ -17,8 +17,8 @@ function meUndo() {
   meSaveWip(); meReload(ME.id, true); ME.msg = 'Undone (' + ME_UNDO.length + ' more).'; meDraw();
 }
 function meEdit(create) { var id = ME.id; if (!MAP_EDITS[id] && create) MAP_EDITS[id] = {}; return MAP_EDITS[id] || null; }
-function meSaveWip() { try { localStorage.setItem('moviex_mapedit_wip', JSON.stringify(MAP_EDITS)); } catch (e) {} }
-function meLoadWip() { try { var w = JSON.parse(localStorage.getItem('moviex_mapedit_wip') || 'null'); if (w) for (var k in w) MAP_EDITS[k] = w[k]; } catch (e) {} }
+function meSaveWip() { try { localStorage.setItem('moviex_mapedit_wip', JSON.stringify(MAP_EDITS)); localStorage.setItem('moviex_custom_wip', JSON.stringify(CUSTOM_DEFS)); } catch (e) {} }
+function meLoadWip() { try { var cw = JSON.parse(localStorage.getItem('moviex_custom_wip') || 'null'); if (cw) cw.forEach(function (d) { defCustomMap(d); }); } catch (e) {} try { var w = JSON.parse(localStorage.getItem('moviex_mapedit_wip') || 'null'); if (w) for (var k in w) MAP_EDITS[k] = w[k]; } catch (e) {} }
 function meSnap() {
   var m = mapById(ME.id), ed = meEdit(false);
   ME.base = {
@@ -142,6 +142,7 @@ function meDraw() {
   }
   if (SR > 0) { g.strokeStyle = '#46d878'; g.lineWidth = 2; g.beginPath(); g.moveTo(sp[0] - 9, sp[1]); g.lineTo(sp[0] + 9, sp[1]); g.moveTo(sp[0], sp[1] - 9); g.lineTo(sp[0], sp[1] + 9); g.stroke(); g.fillStyle = '#9fffb8'; g.font = '10px sans-serif'; g.fillText('safe zone', sp[0] + 11, sp[1] - 4); }
   function dot(x, z, r, col, ring) { var p = meS(x, z); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], Math.max(1.5, r * ME.zoom), 0, 6.2832); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } }
+  if (typeof meTerrDraw === 'function') meTerrDraw(g, ed);
   b.obs.forEach(function (o) { if (o.tag === 'ed' || (o.tag === 'bd' && ed && ed.nb)) return; if ((o.tag === 'sc' || o.tag === 'rk') && b.frozenDecor) return; dot(o.x, o.z, o.r, o.tag ? '#5f7a66' : '#7d8493'); });
   var bs = (ed && ed.bs) || (ed && ed.blocks && ed.blocks.length ? 2 : 1);
   if (/^b(place|fill|break|tree)$/.test(ME.tool) && ME.zoom * bs >= 8) { g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; for (var bx = Math.floor(a[0] / bs) * bs; bx < z0[0]; bx += bs) { pt = meS(bx, 0); g.beginPath(); g.moveTo(pt[0], 0); g.lineTo(pt[0], cv.height); g.stroke(); } for (var bz = Math.floor(a[1] / bs) * bs; bz < z0[1]; bz += bs) { pt = meS(0, bz); g.beginPath(); g.moveTo(0, pt[1]); g.lineTo(cv.width, pt[1]); g.stroke(); } }
@@ -223,6 +224,7 @@ function meTap(x, z) {
   ME.lastTap = [x, z];
   if (typeof melArrowTap === 'function' && melArrowTap(x, z)) return;
   if (t === 'pan') { if (typeof MEL !== 'undefined' && MEL.open) melTapSelect(x, z); return; }
+  if (/^t(hill|mount|lake|erase)$/.test(t)) { meTerrTap(x, z); return; }
   if (t === 'bplace' || t === 'bfill' || t === 'bbreak' || t === 'btree') { meBlockTap(x, z); return; }
   if (t === 'rotate') { var hr = meNearest(x, z); if (hr && hr.kind === 'decor' && meHitLocked(hr)) ME.msg = '🔒 Locked item - unlock it in the Obstacles list.'; else if (hr && hr.kind === 'decor') { meUndoPush(); var dd = meEdit(true).decor[hr.idx]; dd[4] = +(((dd[4] || 0) + Math.PI / 2) % (2 * Math.PI)).toFixed(3); ME.msg = 'Rotated 90° (' + dd[0] + ').'; meSaveWip(); } else ME.msg = 'Tap a prop to rotate it.'; meDraw(); return; }
   if (ME_KIND[t]) { if (/^roadtile/.test(t)) { var ts = 2 * (ME.size || ME_KIND[t][0]); x = Math.round(x / ts) * ts; z = Math.round(z / ts) * ts; ME.msg = 'Road tile snapped to the tile grid - tap the next square to continue the road.'; } meUndoPush(); meFreezeDecor(); ed = meEdit(true); var nd = [t, +x.toFixed(1), +z.toFixed(1), +(ME.size || ME_KIND[t][0]).toFixed(2)]; if (ME.level) { nd.push(0, ME.level); } ed.decor.push(nd); }
@@ -309,9 +311,64 @@ function meResize(R, SR, scaleObjs) {
     (ed.floors || []).forEach(function (w) { for (var i = 0; i < 4; i++) w[i] = +(w[i] * k).toFixed(1); });
     if (ed.portal) ed.portal = [+(ed.portal[0] * k).toFixed(1), +(ed.portal[1] * k).toFixed(1)];
     if (ed.safeC) ed.safeC = [+(ed.safeC[0] * k).toFixed(1), +(ed.safeC[1] * k).toFixed(1)];
+    if (ed.terr && ed.terr.h) ed.terr.h.forEach(function (q) { q[0] = +(q[0] * k).toFixed(1); q[1] = +(q[1] * k).toFixed(1); q[2] = +(q[2] * k).toFixed(1); });
     if (ed.npcs) for (var nn in ed.npcs) ed.npcs[nn] = [+(ed.npcs[nn][0] * k).toFixed(1), +(ed.npcs[nn][1] * k).toFixed(1)];
   }
   ed.R = R; ed.safeR = SR; meSaveWip(); meReload(ME.id, true); ME.msg = 'Resized to R ' + R + (scaleObjs ? ' (objects scaled x' + k.toFixed(2) + ')' : '') + '.'; meDraw();
+}
+
+/* ---- New map / edit info / delete (custom maps are saved in custom_maps.js) ---- */
+function meCustomIds() { return CUSTOM_DEFS.map(function (d) { return d.id; }); }
+function meCustomFile() {
+  var s = "/* custom_maps.js - maps created with 'New map' in the Map Editor (generated: use Save code in the editor and paste over this whole file) */\n";
+  CUSTOM_DEFS.forEach(function (d) { s += 'defCustomMap(' + JSON.stringify(d) + ');\n'; });
+  return s + meFooter(meCustomIds());
+}
+function meNewMapDialog(editId) {
+  var cur = editId ? CUSTOM_DEFS.filter(function (d) { return d.id === editId; })[0] : null; if (editId && !cur) return;
+  var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:230;background:rgba(5,7,14,.96);color:#fff;font:13px sans-serif;overflow:auto;padding:12px;box-sizing:border-box';
+  function mk(tag, css, text, parent) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; (parent || d).appendChild(e); return e; }
+  var ic = 'width:100%;padding:8px;margin:2px 0 8px;background:#222a44;color:#fff;border:1px solid #556;border-radius:7px;box-sizing:border-box;font-size:14px';
+  mk('div', 'font-size:17px;font-weight:800;margin-bottom:8px', cur ? 'Edit map info: ' + cur.id : '🆕 Create a new map');
+  mk('div', null, 'Map name'); var nm = mk('input', ic, null); nm.value = cur ? cur.name : ''; nm.placeholder = 'e.g. Crystal Cave';
+  mk('div', null, 'Level needed to enter'); var lv = mk('input', ic, null); lv.type = 'number'; lv.value = cur ? cur.min : 1;
+  var sz = null, sf = null;
+  if (!cur) { mk('div', null, 'Map size (radius R, 40 - 1200)'); sz = mk('input', ic, null); sz.type = 'number'; sz.value = 200; mk('div', null, 'Safe zone radius'); sf = mk('input', ic, null); sf.type = 'number'; sf.value = 24; }
+  else mk('div', 'color:#9fd8ff;margin-bottom:8px', 'Size and safe zone: use "Apply resize" in the editor.');
+  mk('div', null, 'Look'); var th = mk('select', ic, null); Object.keys(CUSTOM_THEMES).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = CUSTOM_THEMES[k].n; th.appendChild(o); }); th.value = cur ? cur.theme || 'grass' : 'grass';
+  mk('div', null, 'Trees and rocks'); var pr = mk('select', ic, null); [['0', 'None (empty map - build it yourself)'], ['1', 'Few'], ['2', 'Normal'], ['3', 'Many']].forEach(function (a) { var o = document.createElement('option'); o.value = a[0]; o.textContent = a[1]; pr.appendChild(o); }); pr.value = cur && cur.props != null ? cur.props : 2;
+  mk('div', null, 'Monsters: copy the regular monster list from'); var mb = mk('select', ic, null);
+  var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'No monsters (place them yourself with the mob tool)'; mb.appendChild(o0);
+  MAPS.forEach(function (m) { if (m.custom || m.arena || m.gw || m.starter || !m.enemies) return; var o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (Lv ' + (ENEMY_TYPES[m.enemies[0]] ? ENEMY_TYPES[m.enemies[0]].lvl : '?') + '+)'; mb.appendChild(o); });
+  if (cur) { var o1 = document.createElement('option'); o1.value = '_keep'; o1.textContent = 'Keep the current monsters'; mb.insertBefore(o1, mb.firstChild); mb.value = cur.noMobs ? '' : '_keep'; } else mb.value = 'plains';
+  var wl = mk('label', 'display:block;margin:4px 0 10px', null), wb = mk('input', null, null, wl); wb.type = 'checkbox'; wb.checked = !(cur && cur.wb === false); wl.appendChild(document.createTextNode(' Allow the World Boss to appear here'));
+  var msg = mk('div', 'color:#ff9a9a;min-height:16px;margin-bottom:6px');
+  var row = mk('div', 'display:flex;gap:8px');
+  var ok = mk('button', 'flex:1;padding:12px;border-radius:9px;border:0;background:#1f7a3a;color:#fff;font-weight:800;font-size:15px', cur ? 'Save info' : 'Create map', row);
+  var cn = mk('button', 'padding:12px 18px;border-radius:9px;border:0;background:#8a1a2a;color:#fff;font-weight:800;font-size:15px', 'Cancel', row); cn.addEventListener('click', function () { d.remove(); });
+  ok.addEventListener('click', function () {
+    var name = nm.value.trim(); if (!name) { msg.textContent = 'Type a map name.'; return; }
+    var en = cur ? cur.enemies : [], noMobs = false;
+    if (mb.value === '_keep') { en = cur.enemies; noMobs = !!cur.noMobs; }
+    else if (mb.value) { var sm = mapById(mb.value); en = (sm.enemies || []).filter(function (k) { return ENEMY_TYPES[k] && !ENEMY_TYPES[k].boss; }); }
+    else { en = ['goblin']; noMobs = true; }
+    var def = cur ? Object.assign({}, cur) : { id: customId(name, function (i) { return MAPS.some(function (m) { return m.id === i; }); }), R: Math.max(40, Math.min(1200, (+sz.value) | 0 || 200)), safeR: Math.max(0, +sf.value || 24) };
+    def.name = name; def.min = Math.max(1, (+lv.value) | 0 || 1); def.theme = th.value; def.props = +pr.value; def.enemies = en; def.noMobs = noMobs; def.wb = wb.checked ? undefined : false; if (def.wb === undefined) delete def.wb;
+    if (!cur) def.safeR = Math.min(def.safeR, def.R - 10);
+    meUndoPush();
+    var m = defCustomMap(def); if (!m) { msg.textContent = 'Could not create the map.'; return; }
+    if (!cur) { m._R0 = m.R; m._S0 = m.safeR; }
+    meSaveWip(); d.remove(); meUI(); ME.sel.value = def.id; meReload(def.id); ME.msg = (cur ? 'Updated ' : 'Created ') + name + ' (id ' + def.id + '). Build it, then 💾 Save code -> paste the custom_maps.js block over src/js/custom_maps.js.'; meDraw();
+  });
+  document.body.appendChild(d);
+}
+function meDeleteCustom() {
+  var id = ME.id, d = CUSTOM_DEFS.filter(function (q) { return q.id === id; })[0]; if (!d) { ME.msg = 'Only maps you created with New map can be deleted.'; meDraw(); return; }
+  if (!ME.delArm) { ME.delArm = true; ME.delBtn.textContent = '⚠ Tap again to DELETE'; setTimeout(function () { ME.delArm = false; if (ME.delBtn) ME.delBtn.textContent = '🗑 Delete this map'; }, 4000); return; }
+  ME.delArm = false; ME.delBtn.textContent = '🗑 Delete this map'; meUndoPush();
+  for (var i = MAPS.length - 1; i >= 0; i--) if (MAPS[i].id === id) MAPS.splice(i, 1);
+  for (var j = CUSTOM_DEFS.length - 1; j >= 0; j--) if (CUSTOM_DEFS[j].id === id) CUSTOM_DEFS.splice(j, 1);
+  delete MAP_EDITS[id]; meSaveWip(); meUI(); ME.sel.value = 'plains'; meReload('plains'); ME.msg = 'Deleted map ' + d.name + '. Save code to make it permanent.'; meDraw();
 }
 var ME_MARK0 = '/* >>> MAP EDITOR EDITS (generated by three_bundle_map_editor.html - re-import this file in the editor to change them) >>> */', ME_MARK1 = '/* <<< MAP EDITOR EDITS <<< */';
 function meStrip(t) { var a = t.indexOf(ME_MARK0), b = t.indexOf(ME_MARK1); if (a < 0 || b < a) return t; return (t.slice(0, a).replace(/\s+$/, '') + '\n' + t.slice(b + ME_MARK1.length).replace(/^\s+/, '')).replace(/\s+$/, '') + '\n'; }
@@ -334,6 +391,8 @@ function meSaveDialog() {
     var dl = mk('button', bc, 'Download ' + fname, row); dl.addEventListener('click', function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })); a.download = fname; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); });
   }
   var used = {};
+  meCustomIds().forEach(function (k) { used[k] = 1; });
+  if (CUSTOM_DEFS.length) block('custom_maps.js  (your new maps: ' + meCustomIds().join(', ') + ')', meCustomFile(), 'custom_maps.js', 'Select all of this code and paste it over the whole contents of src/js/custom_maps.js (this file holds ALL your new maps + their edits).');
   ME.files.forEach(function (f) {
     f.ids.forEach(function (k) { used[k] = 1; });
     var foot = meFooter(f.ids);
@@ -365,6 +424,7 @@ function meImport(files) {
 }
 function meUI() {
   if (!ME.root) return;
+  if (typeof meTerrSync === 'function') meTerrSync();
   var sel = ME.sel; if (sel) { var cur = sel.value || ME.id; sel.innerHTML = ''; MAPS.forEach(function (m) { var o = document.createElement('option'); o.value = m.id; o.textContent = m.name + ' (' + m.id + ')'; sel.appendChild(o); }); sel.value = ME.id || cur; }
   var ms = ME.mobSel; if (ms) { var cv = ms.value; ms.innerHTML = ''; var m0 = mapById(ME.id), keys = (m0.enemies || []).concat((m0.mobs || [])).filter(function (k, i, a) { return ENEMY_TYPES[k] && a.indexOf(k) === i; }); Object.keys(ENEMY_TYPES).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     keys.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = ENEMY_TYPES[k].name + ' Lv' + ENEMY_TYPES[k].lvl; o.style.color = meColor(k); ms.appendChild(o); }); ms.value = cv && ENEMY_TYPES[cv] ? cv : keys[0]; ME.mob = ms.value; }
@@ -393,6 +453,8 @@ function openMapEditor() {
   B('Reload', function () { meReload(ME.id, true); }, top);
   var imp = mk('input', 'display:none', null, top); imp.type = 'file'; imp.accept = '.js,text/javascript'; imp.multiple = true; imp.addEventListener('change', function () { if (imp.files.length) meImport(imp.files); imp.value = ''; });
   B('Import map .js', function () { imp.click(); }, top);
+  B('🆕 New map', function () { meNewMapDialog(); }, top).style.background = '#7a3a9a';
+  ME.editInfoBtn = B('✎ Map info', function () { if (!CUSTOM_DEFS.some(function (q) { return q.id === ME.id; })) { ME.msg = 'Map info can be edited only for maps you created with New map.'; meDraw(); return; } meNewMapDialog(ME.id); }, top);
   B('💾 Save code', function () { meSaveDialog(); }, top).style.background = '#1f7a3a';
   B('↶ Undo', function () { meUndo(); }, top);
   B('▶ Preview', function () { mePreview(); }, top).style.background = '#2a4a9a';
@@ -427,6 +489,7 @@ function openMapEditor() {
   mk('span', null, 'Safe zone', rs); ME.sIn = mk('input', 'width:54px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, rs); ME.sIn.type = 'number';
   var lab = mk('label', 'margin-right:6px', null, rs), cb = mk('input', null, null, lab); cb.type = 'checkbox'; cb.checked = true; lab.appendChild(document.createTextNode(' scale objects'));
   B('Apply resize', function () { meResize(+ME.rIn.value, +ME.sIn.value, cb.checked); }, rs);
+  if (typeof meTerrainUI === 'function') meTerrainUI(r, mk, B);
   ME.gwRow = mk('div', 'padding:2px 4px;background:#12162a;display:none;flex-wrap:wrap;align-items:center;width:100%');
   mk('span', null, 'Guild War safe zones - top r', ME.gwRow); ME.gwT = mk('input', 'width:50px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.gwRow); ME.gwT.type = 'number';
   mk('span', null, 'bottom r', ME.gwRow); ME.gwB = mk('input', 'width:50px;margin:0 6px 0 4px;padding:4px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px', null, ME.gwRow); ME.gwB.type = 'number';
@@ -434,6 +497,7 @@ function openMapEditor() {
   rs.appendChild(ME.gwRow);
   ME.portalBtn = B('🌀 Remove portal', function () { var e0 = meEdit(false); meUndoPush(); var e1 = meEdit(true); if (e0 && e0.noPortal) { delete e1.noPortal; ME.msg = 'Portal restored.'; } else { e1.noPortal = true; ME.msg = 'Portal removed from this map.'; } meSaveWip(); meReload(ME.id, true); meUI(); }, rs);
   B('🔓 Unlock everything', function () { meUnlockAll(); }, rs);
+  ME.delBtn = B('🗑 Delete this map', function () { meDeleteCustom(); }, rs);
   B('+', function () { if (ME3.on) ME3.dist = Math.max(6, ME3.dist / 1.5); else { ME.zoom = Math.min(200, ME.zoom * 2); meDraw(); } }, rs); B('−', function () { if (ME3.on) ME3.dist = Math.min(900, ME3.dist * 1.5); else { ME.zoom = Math.max(0.04, ME.zoom / 2); meDraw(); } }, rs);
   var eb = B('🧹 Empty the Map', function () {
     if (!ME.emptyArm) { ME.emptyArm = true; eb.textContent = '⚠ Tap again to EMPTY'; eb.style.background = '#8a1a2a'; setTimeout(function () { ME.emptyArm = false; eb.textContent = '🧹 Empty the Map'; eb.style.background = ''; }, 4000); return; }

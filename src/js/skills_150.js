@@ -147,25 +147,27 @@ SKILL_EXEC.bmoon = function (sk) {
 
 /* ---------- Crystal Prism Barrage ---------- */
 SKILL_EXEC.prism = function (sk) {
-  var a = aimPoint(sk.range, 10), R = sk.radius, LIFE = 3.0, N = 6, cols = [0x5fffe0, 0xff7ae8, 0xfff27a, 0x7aa8ff, 0xffffff, 0xff9a5f];
+  var a = aimPoint(sk.range, 10), R = sk.radius, LIFE = 3.0, N = 5, cols = [0x5fffe0, 0xff7ae8, 0xfff27a, 0x7aa8ff, 0xff9a5f];
   bigPose(3.0, [KF(0, {}), KF(0.2, { aR: -1.4, eR: -0.1, aL: -1.4, eL: -0.1, armRZ: 0.9, armLZ: -0.9, lean: 0.1 }), KF(0.8, { aR: -1.4, eR: -0.1, aL: -1.4, eL: -0.1, armRZ: 0.5, armLZ: -0.5, lean: 0.2, lunge: 0.2 }), KF(1, {})]);
-  groundRing(a.x, a.z, R, 0x5fffe0, 3.2, 0.7); groundRing(a.x, a.z, R * 0.6, 0xff7ae8, 3.0, -0.9);
+  groundRing(a.x, a.z, R, 0x5fffe0, 3.2, 0.7);
   var g = new THREE.Group(), sp = [], beams = new THREE.Group();
-  for (var i = 0; i < N; i++) { var an = i / N * TAU, c = new THREE.Group(), m = bmesh(new THREE.OctahedronGeometry(1.2), cols[i], 0.85); m.scale.set(1, 3.2, 1); m.position.y = 3.6; var gl = bmesh(new THREE.OctahedronGeometry(1.7), cols[i], 0.2); gl.scale.set(1, 3.2, 1); gl.position.y = 3.6; c.add(m); c.add(gl); c.position.set(Math.cos(an) * R * 0.8, 0, Math.sin(an) * R * 0.8); g.add(c); sp.push({ c: c, an: an, i: i }); }
+  for (var i = 0; i < N; i++) { var an = i / N * TAU, c = new THREE.Group(), m = bmesh(new THREE.OctahedronGeometry(1.2), cols[i], 0.85); m.scale.set(1, 3.2, 1); m.position.y = 3.6; c.add(m); c.position.set(Math.cos(an) * R * 0.8, 0, Math.sin(an) * R * 0.8); g.add(c); sp.push({ c: c, an: an, i: i }); }
   var big = bmesh(new THREE.OctahedronGeometry(2.4), 0xffffff, 0.9); big.scale.set(1, 2.6, 1); big.position.y = 7; g.add(big); g.add(beams); g.position.set(a.x, 0, a.z);
-  var CH = 1.0;
+  var CH = 1.0, built = false, fbm = null;      // lighter version: beams are built ONCE (not rebuilt every frame), fewer spires, no glow shells
   gfx(g, LIFE, function (k, dt) {
     var tt = k * LIFE, gr = Math.min(1, tt / 0.6); g.rotation.y += dt * 0.4;
     sp.forEach(function (s) { s.c.scale.set(1, Math.max(0.01, gr), 1); }); big.scale.y = 2.6 * Math.max(0.01, gr); big.rotation.y += dt * 2; big.position.y = 7 + Math.sin(tt * 3) * 0.4;
-    while (beams.children.length) beams.remove(beams.children[0]);
-    if (tt > CH && tt < LIFE - 0.3) {
+    if (tt > CH && !built) {
+      built = true;
       for (var i = 0; i < N; i++) { var j = (i + 2) % N, p = sp[i].c.position, q = sp[j].c.position; beams.add(bbeam(p.x, 3.6, p.z, q.x, 3.6, q.z, 0.28, cols[i], 0.85)); beams.add(bbeam(p.x, 6.5, p.z, 0, 7, 0, 0.22, cols[(i + 3) % N], 0.7)); }
-      var fb = tt > LIFE - 1.0 ? 1 : 0; if (fb) beams.add(bbeam(0, 7, 0, 0, 40, 0, 1.8 + Math.sin(tt * 40) * 0.4, 0xffffff, 0.8));
+      fbm = bbeam(0, 7, 0, 0, 40, 0, 1.8, 0xffffff, 0.8); fbm.visible = false; beams.add(fbm);
     }
+    beams.visible = tt > CH && tt < LIFE - 0.3;
+    if (fbm) { fbm.visible = tt > LIFE - 1.0; var pl = 1 + Math.sin(tt * 40) * 0.2; fbm.scale.set(pl, 1, pl); }
     if (g.children.length && tt > LIFE - 0.3) fade(g, Math.max(0, (LIFE - tt) / 0.3));
   });
   [0, 1, 2, 3].forEach(function (pu) {
-    schedule(CH + 0.1 + pu * 0.4, function () { if (P.dead) return; sfx('skill'); ringFx(a.x, a.z, R, cols[pu], 0.5); ringFx(a.x, a.z, R * 0.55, 0xffffff, 0.4); burst({ x: a.x, y: 3, z: a.z }, cols[pu + 1], 22, 8, 8); hitCircle(a.x, a.z, R, sk.mult * 0.17, { color: cols[pu] }); });
+    schedule(CH + 0.1 + pu * 0.4, function () { if (P.dead) return; sfx('skill'); ringFx(a.x, a.z, R, cols[pu], 0.5); burst({ x: a.x, y: 3, z: a.z }, cols[pu + 1], 8, 8, 8); hitCircle(a.x, a.z, R, sk.mult * 0.17, { color: cols[pu] }); });
   });
-  schedule(LIFE - 1.0, function () { if (P.dead) return; sfx('quake'); ringFx(a.x, a.z, R * 1.2, 0xffffff, 0.6); pillarFx(a.x, a.z, 0xffffff); pillarFx(a.x, a.z, 0xff7ae8); burst({ x: a.x, y: 3, z: a.z }, 0xffffff, 40, 11, 11); hitCircle(a.x, a.z, R, sk.mult * 0.32, { stun: 1.2, color: 0xffffff }); });
+  schedule(LIFE - 1.0, function () { if (P.dead) return; sfx('quake'); ringFx(a.x, a.z, R * 1.2, 0xffffff, 0.6); pillarFx(a.x, a.z, 0xffffff); burst({ x: a.x, y: 3, z: a.z }, 0xffffff, 16, 11, 11); hitCircle(a.x, a.z, R, sk.mult * 0.32, { stun: 1.2, color: 0xffffff }); });
 };

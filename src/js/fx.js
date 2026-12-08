@@ -176,9 +176,12 @@ function inCombat() { return gameTime - P.lastCombat < 5; }
 
 /* ---------- thrown projectiles (cards / cameras) ---------- */
 var thrown = [];
+/* ranged mob projectiles (Mobs Editor 'Attack type'): key -> look */
+var THROW_KINDS = { fire: { n: 'Fireball', c: 0xff5a1a, g: 'ball', glow: 1 }, ice: { n: 'Ice shard', c: 0x66e0ff, g: 'ball', glow: 1 }, poison: { n: 'Poison glob', c: 0x66ff44, g: 'ball', glow: 1 }, magic: { n: 'Magic orb', c: 0xb066ff, g: 'ball', glow: 1 }, bolt: { n: 'Lightning bolt', c: 0xfff066, g: 'bolt', glow: 1 }, arrow: { n: 'Arrow', c: 0xd8b070, g: 'arrow', glow: 0 }, rock: { n: 'Rock', c: 0x8a7a68, g: 'rock', glow: 0 } };
 function throwFx(kind, from, onHit) {
   var mesh;
   if (kind === 'camera') { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.3), new THREE.MeshStandardMaterial({ color: 0x1c1c22, emissive: 0x2a8cff, emissiveIntensity: 0.5 })); }
+  else if (THROW_KINDS[kind]) { var tk = THROW_KINDS[kind], tg = tk.g === 'ball' ? new THREE.SphereGeometry(0.3, 10, 8) : (tk.g === 'arrow' ? new THREE.BoxGeometry(0.07, 0.07, 0.95) : (tk.g === 'bolt' ? new THREE.BoxGeometry(0.14, 0.14, 1.1) : new THREE.BoxGeometry(0.5, 0.45, 0.5))); mesh = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: tk.c, emissive: tk.glow ? tk.c : 0x000000, emissiveIntensity: tk.glow ? 0.9 : 1 })); }
   else { mesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.04), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff2e7e, emissiveIntensity: 0.55 })); }
   mesh.position.set(from.x, (from.y || 0) + 1.5, from.z); scene.add(mesh); thrown.push({ m: mesh, cb: onHit, t: 0 });
 }

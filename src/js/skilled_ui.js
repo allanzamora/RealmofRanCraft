@@ -5,13 +5,14 @@ function seVec(o) { var v = [0]; SK_CH.forEach(function (c) { v.push(o && o[c[0]
 function seSlashKeys() { var ks = [], T = [0, 0.14, 0.28, 0.41, 0.55, 0.78, 1]; T.forEach(function (k) { var p = slashPose(k), v = seVec({ aR: p[0], eR: p[1], tw: p[2], lean: p[3], lunge: p[4], aL: -0.41 }); v[0] = k; ks.push(v); }); return ks; }
 function seCastKeys() { var ks = []; [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(function (k) { var s = Math.sin(Math.min(1, k * 1.2) * Math.PI), v = seVec({ aR: -2.5 * s - 0.2 * (1 - s), aL: -2.5 * s, eR: -0.5, eL: -0.4, headX: -0.3 * s, lean: -0.1 * s }); v[0] = k; ks.push(v); }); return ks; }
 function seSpinKeys() { var ks = []; [0, 0.25, 0.5, 0.75, 1].forEach(function (k) { var v = seVec({ yaw: k * 6.283, aR: -1.4, eR: -0.2, aL: -1.4, eL: -0.2, armRZ: 0.6, armLZ: -0.6, lean: 0.15 }); v[0] = k; ks.push(v); }); return ks; }
+function seSpd() { return SE.id === 'mv_run' ? 5.6 : SE.id === 'mv_idle' ? 0 : 2.6; }
 function seSk() { return SKILLS[SE.id] || { name: SE.id, cd: 0.6, mp: 0, color: 0xfff2a0 }; }
 function seBK() { return basicKind(SE.id); }
 function seWeapon(bow) { try { P.equip.weapon = bow ? 'bow1' : 'weapon0'; applyEquipVisuals(); } catch (e) {} }
 function seNeutralKeys() { var a = seVec(), b = seVec(); b[0] = 1; return [a, b]; }
 function seHold() {
   var a = seAn(), bk = seBK(); if (SE.busy > performance.now() || !P.c) return;
-  if (bk === 'w') { if (a && a.keys && a.keys.length) { P.c.anim = null; P.c.demo = { spd: SE.id === 'mv_run' ? 5.6 : 2.6, phase: SE.t * TAU / (a.rate || 1) }; } else P.c.demo = null; return; }
+  if (bk === 'w') { if (a && a.keys && a.keys.length) { P.c.anim = null; P.c.demo = { spd: seSpd(), phase: SE.t * TAU / (a.rate || 1) }; } else P.c.demo = null; return; }
   if (P.c.demo) P.c.demo = null;
   if (a && a.keys && a.keys.length) { var c = P.c.anim, ty = bk === 'b' ? 'shoot' : 'cast'; if (!c || !c.hold || c.keys !== a.keys) P.c.anim = { type: ty, t: 0, dur: a.dur || 0.6, keys: a.keys, hold: true }; P.c.anim.t = SE.t * (a.dur || 0.6); P.c.anim.dur = a.dur || 0.6; } else if (P.c.anim && P.c.anim.hold) P.c.anim = null;
 }
@@ -22,7 +23,7 @@ function sePlay() {
   var a = seAn(), bk = seBK(); P.c.anim = null; P.c.demo = null; seReset();
   if (bk) {
     seWeapon(bk === 'b');
-    if (bk === 'w') { P.c.demo = { spd: SE.id === 'mv_run' ? 5.6 : 2.6 }; SE.busy = performance.now() + 4000; return; }
+    if (bk === 'w') { P.c.demo = { spd: seSpd() }; SE.busy = performance.now() + 4000; return; }
     SE.busy = performance.now() + ((a && a.dur) || 0.6) * 1000 + 900;
     try { P.cd.atk = 0; if (bk === 'm') { P.combo = +SE.id.slice(-1) - 1; P.comboT = gameTime; } tryBasic(); } catch (e) { SE.msg = 'Error: ' + e.message; }
     return;
@@ -112,8 +113,8 @@ function openSkillEditor() {
       else keys.forEach(function (k, i) { var b = B('K' + (i + 1) + ' · ' + k[0].toFixed(2), function () { SE.sel = i; SE.t = k[0]; SE.busy = 0; render(); seHold(); }, kr); if (i === SE.sel) b.style.background = '#b8860b'; });
       var br = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0', null, body);
       var ps = mk('select', 'padding:7px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px;margin:2px', null, br);
-      (bk === 'w' ? [['', 'Preset pose…'], ['walk', 'Walk cycle'], ['run', 'Run cycle'], ['neutral', 'Neutral (blank)']] : bk === 'b' ? [['', 'Preset pose…'], ['bow', 'Bow draw & release'], ['neutral', 'Neutral (blank)']] : bk === 'm' ? [['', 'Preset pose…'], ['slash', 'Slash swing'], ['back', 'Backhand sweep'], ['slam', 'Overhead slam'], ['thrust', 'Thrust'], ['spin', 'Spin'], ['neutral', 'Neutral (blank)']] : [['', 'Preset pose…'], ['slash', 'Slash swing'], ['cast', 'Cast / raise arms'], ['spin', 'Spin'], ['neutral', 'Neutral (blank)']]).forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
-      ps.addEventListener('change', function () { if (!ps.value) return; var f = { slash: seSlashKeys, cast: seCastKeys, spin: seSpinKeys, neutral: seNeutralKeys }[ps.value] || function () { return basicPreset(ps.value); }; seAn(true).keys = f(); if (bk === 'w') { seAn().dur = 1; } else if (bk) { seAn().dur = ps.value === 'slam' ? 0.7 : ps.value === 'bow' ? 0.65 : 0.55; } if (ps.value === 'slash') a = seAn(), a.dur = 0.6; if (ps.value === 'spin') seAn().dur = 0.8; SE.sel = 0; SE.t = 0; seCommit(); render(); seHold(); });
+      POSE_MENU[bk || 'c'].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
+      ps.addEventListener('change', function () { if (!ps.value) return; var f = { slash: seSlashKeys, cast: seCastKeys, spin: seSpinKeys, neutral: seNeutralKeys }[ps.value] || function () { return basicPreset(ps.value); }; seAn(true).keys = f(); if (bk === 'w') { seAn().dur = 1; } else if (bk) { seAn().dur = ps.value === 'slam' ? 0.7 : ps.value === 'bow' ? 0.65 : 0.55; } if (ps.value === 'slash') a = seAn(), a.dur = 0.6; if (ps.value === 'spin') seAn().dur = 0.8; if (POSE_DUR[ps.value]) seAn().dur = POSE_DUR[ps.value]; SE.sel = 0; SE.t = 0; seCommit(); render(); seHold(); });
       if (keys && keys.length) {
         B('+ Key here', function () { var v = skPoseAt(keys, SE.t); v.unshift(SE.t); keys.push(v); keys.sort(function (x, y) { return x[0] - y[0]; }); SE.sel = keys.indexOf(v); seCommit(); render(); seHold(); }, br, '#1f7a3a');
         B('Delete key', function () { if (keys.length > 2) { keys.splice(SE.sel, 1); SE.sel = Math.max(0, SE.sel - 1); seCommit(); render(); seHold(); } else SE.msg = 'Keep at least 2 keys.'; }, br, '#8a2a2a');
@@ -142,7 +143,7 @@ function openSkillEditor() {
         slider(0.1, 0.9, 0.01, (a && a.hit != null) ? a.hit : (bk === 'b' ? 0.5 : 0.47), function (v) { seAn(true).hit = v; seCommit(); }, body, bk === 'b' ? 'Arrow release at' : 'Hit lands at');
       }
       if (bk !== 'w') soundUI();
-      mk('div', 'color:#9ab;margin:4px 0', bk === 'w' ? 'Walking plays when you move the stick slowly, running when you push it far. The pose blends in smoothly.' : 'Basic melee is a 3-hit combo: attack 1, 2, 3 (finisher, +35% damage). It resets after a short pause.', body);
+      mk('div', 'color:#9ab;margin:4px 0', bk === 'w' ? (SE.id === 'mv_idle' ? 'Standing plays in a loop while your character is not moving (one loop = 3 seconds at speed 1). Pick a Standing preset, then edit the keys. Make the first and last key match.' : 'Walking plays when you move the stick slowly, running when you push it far. The pose blends in smoothly.') : 'Basic melee is a 3-hit combo: attack 1, 2, 3 (finisher, +35% damage). It resets after a short pause.', body);
     } else {
       slider(0.2, 3, 0.05, (a && a.dur) || 0.6, function (v) { seAn(true).dur = v; seCommit(); }, body, 'Animation length (s)');
       slider(0, 1.5, 0.05, (a && a.pre) || 0, function (v) { seAn(true).pre = v; seCommit(); }, body, 'Wind-up delay (s)');

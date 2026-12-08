@@ -7,7 +7,7 @@
 <div id="welcome"><div id="welcome-card">
 <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft logo" onerror="this.style.display='none'">
 <h1>Realm of RanCraft - 3D MMORPG</h1>
-<p>Step into a free 3D fantasy world made for your phone. Fight monsters, defeat giant bosses, tame loyal pets and become a legend of the Realm - right in your browser, no download needed.</p>
+<p>Step into a free 3D fantasy world made for your phone. Fight monsters, defeat giant bosses, tame loyal pets and become a legend of the Realm - right in your browser, no download needed. Inspired by Ran Online & Minecraft</p>
 <button id="w-play">Play Now &raquo;</button>
 
 <br><br>

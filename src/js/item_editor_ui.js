@@ -1,8 +1,8 @@
 /* item_editor_ui.js - Item Editor (three_bundle_item_editor.html only): edit an item's stats, colours, visual effects, design (model), size and extra 3D parts, preview it live on the hero, then Save code -> paste into item_edits.js */
-var IE = { on: false, id: 'weapon1', tab: 'stats', sel: 0, spin: false, msg: '', yaw: 0 };
+var IE = { on: false, id: 'weapon1', tab: 'stats', sel: 0, spin: false, msg: '', yaw: 0, view: 'item' };      // view: 'item' = only the item being edited is shown, 'body' = on the character
 var IE_SLOT_TY = { weapon: 1.1, helmet: 1.6, armor: 1.0, pants: 0.55, gloves: 0.85, wings: 1.1 };
-var IE_SLOT_DIST = { weapon: 5.2, helmet: 2.8, armor: 3.6, pants: 3.8, gloves: 3.0, wings: 4.2 };
-var IE_RANGE = { weapon: [1.2, -0.5, 2.3, 0.6], helmet: [0.7, -0.3, 1.3, 0.7], armor: [0.8, -0.2, 0.9, 0.6], wings: [1.8, -0.3, 1.4, 0.8], gloves: [0.4, -0.5, 0.2, 0.4], pants: [0.4, -0.6, 0.1, 0.4] };
+var IE_SLOT_DIST = { weapon: 5.2, helmet: 2.8, armor: 3.6, pants: 3.8, gloves: 3.0, wings: 4.2, necklace: 3.0, ringL: 3.4, ringR: 3.4 };
+var IE_RANGE = { weapon: [1.2, -0.5, 2.3, 0.6], helmet: [0.7, -0.3, 1.3, 0.7], armor: [0.8, -0.2, 0.9, 0.6], wings: [1.8, -0.3, 1.4, 0.8], gloves: [0.4, -0.5, 0.2, 0.4], pants: [0.4, -1.1, 0.25, 0.4] };
 var IE_MODELS = {
   helmet: [['', 'Plain helmet (uses colour)'], ['crown', 'King Crown'], ['ssj3', 'Super Saiyan Hair'], ['mask', 'Johny Mask'], ['hm1', 'Ice Crystal Hair'], ['hm2', 'Blazing Flame Hair'], ['hm3', 'Neon Mohawk'], ['hm4', 'Demon Horn Crown'], ['hm5', 'Sakura Topknot'], ['god', 'God of Helmet'], ['santa', 'Santa Hat'], ['dragon', 'Dragon Helm']],
   armor: [['', 'Plain armor (uses colour)'], ['godzilla', 'Godzilla'], ['radiant', 'Radiant'], ['ct1', 'Frost'], ['ct2', 'Inferno'], ['ct3', 'Neon Cyber'], ['ct4', 'Void Demon'], ['ct5', 'Sakura'], ['santa', 'Santa']],
@@ -19,6 +19,8 @@ var IE_PRESETS = {
 function ieHex(n) { return '#' + ('000000' + ((n == null ? 0xffffff : n) >>> 0).toString(16)).slice(-6); }
 function ieDef() { return itemDef(IE.id); }
 function ieIsCostume() { return !!(typeof COSTUME_DEFS !== 'undefined' && COSTUME_DEFS[IE.id]); }
+var IE_EXTRA = [['aspd', 'Attack Speed (0.1 = +10%)']];      // stats the item system supports that are not in BASE_KEYS
+function ieJew(sl) { return sl === 'necklace' || sl === 'ringL' || sl === 'ringR'; }
 function ieSlot() { var d = ieDef(); return d ? d.slot : 'weapon'; }
 function ieE(create) { var e = ITEM_EDITS[IE.id]; if (!e && create) e = ITEM_EDITS[IE.id] = {}; return e; }
 function ieCommit() {
@@ -28,9 +30,9 @@ function ieCommit() {
 function ieLoadWip() { try { var w = JSON.parse(localStorage.getItem('ie_wip') || 'null'); if (w) for (var k in w) if (!ITEM_EDITS[k]) ITEM_EDITS[k] = w[k]; itemEditApplyAll(); } catch (x) {} }
 function ieList() {
   var out = [];
-  ['weapon', 'helmet', 'armor', 'pants', 'gloves', 'wings'].forEach(function (sl) {
-    var g = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].type === 'gear' && ITEMS[k].slot === sl && k.indexOf('~') < 0; }).map(function (k) { return [k, ITEMS[k].name]; });
-    out.push([sl.charAt(0).toUpperCase() + sl.slice(1) + 's', g]);
+  [['weapon', 'Weapons'], ['helmet', 'Helmets'], ['armor', 'Armors'], ['pants', 'Pants'], ['gloves', 'Gloves'], ['wings', 'Wings'], ['necklace', 'Necklaces'], ['ringL', 'Rings (Left)'], ['ringR', 'Rings (Right)']].forEach(function (sx) {
+    var sl = sx[0], g = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].type === 'gear' && ITEMS[k].slot === sl && k.indexOf('~') < 0; }).map(function (k) { return [k, ITEMS[k].name]; });
+    out.push([sx[1], g]);
   });
   var cg = Object.keys(COSTUME_DEFS).map(function (k) { return [k, COSTUME_DEFS[k].name + ' (' + COSTUME_DEFS[k].slot + ')']; }); out.push(['Costumes', cg]);
   return out;
@@ -74,7 +76,27 @@ function iePreview() {
   if (ieIsCostume()) P.costumeWorn[sl] = IE.id; else P.equip[sl] = IE.id;
   ITEM_SEL = IE.tab === 'parts' ? { slot: sl, idx: IE.sel } : null;
   P.c.forceSheath = false; P.c.drawT = 5; try { applyEquipVisuals(); } catch (x) { IE.msg = 'Error: ' + x.message; }
+  ieIsolate();
 }
+function ieRestore() {
+  var c = P.c; if (!c) return; (c.ieHid || []).forEach(function (m) { m.visible = true; }); c.ieHid = [];
+  try { if (c.tag && c.tag.spr) c.tag.spr.visible = true; } catch (x) {} try { if (typeof petObj !== 'undefined' && petObj) petObj.visible = true; } catch (x) {}
+}
+function ieIsolate() {      // 'Item only' view: hide the character's own body parts (and pet, name, cape) so only the edited item shows
+  var c = P.c; if (!c || !c.rig) return; ieRestore(); if (IE.view !== 'item') return;
+  var r = c.rig, sl = ieSlot(), hid = c.ieHid, keepR = { helmet: 'h', armor: 'ta', pants: 'l', gloves: 'a', wings: 't', weapon: '', necklace: 'th', ringL: 'a', ringR: 'a' }[sl] || 't', skip = [];
+  (c.itemGroups || []).forEach(function (g) { skip.push(g); }); if (r.wpn) skip.push(r.wpn);
+  function inSkip(o) { for (var q = o; q; q = q.parent) if (skip.indexOf(q) >= 0) return true; return false; }
+  function hideAll(root) { if (!root) return; root.traverse(function (o) { if (o.geometry && o.visible && !inSkip(o)) { o.visible = false; hid.push(o); } }); }
+  function hideOwn(root) { if (!root) return; root.children.forEach(function (o) { if (o.geometry && o.visible && !inSkip(o)) { o.visible = false; hid.push(o); } }); }
+  if (keepR.indexOf('h') < 0) hideAll(r.head);
+  if (keepR.indexOf('a') < 0) { hideAll(r.armL && r.armL.sh); hideAll(r.armR && r.armR.sh); }
+  if (keepR.indexOf('l') < 0) { hideAll(r.legL && r.legL.hp); hideAll(r.legR && r.legR.hp); }
+  if (keepR.indexOf('t') < 0) hideOwn(r.torso);
+  hideOwn(r.hips); hideOwn(r.body); if (r.cape && r.cape.visible && sl !== 'wings') { r.cape.visible = false; hid.push(r.cape); }
+  if (r.groundAura && r.groundAura.visible) { r.groundAura.visible = false; hid.push(r.groundAura); }
+}
+function ieTick() { try { if (typeof petObj !== 'undefined' && petObj) petObj.visible = IE.view !== 'item'; if (P.c.tag && P.c.tag.spr) P.c.tag.spr.visible = IE.view !== 'item'; } catch (x) {} }
 function ieCode() {
   var out = ['/* >>> ITEM EDITS >>> */'], n = 0;
   Object.keys(ITEM_EDITS).forEach(function (id) {
@@ -109,6 +131,7 @@ function openItemEditor() {
   ieList().forEach(function (g) { var og = document.createElement('optgroup'); og.label = g[0]; g[1].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; og.appendChild(op); }); sel.appendChild(og); });
   sel.addEventListener('change', function () { IE.id = sel.value; IE.sel = 0; IE.msg = ''; if (IE.tab === 'fx' && ieIsCostume()) IE.tab = 'stats'; ieSnapId(); iePreview(); cam.dist = IE_SLOT_DIST[ieSlot()] || 4; render(); });
   function ieSnapId() { itemSnap(IE.id); }
+  var vb = B('🧍 View: Item only', function () { IE.view = IE.view === 'item' ? 'body' : 'item'; vb.textContent = IE.view === 'item' ? '🧍 View: Item only' : '🧍 View: On character'; iePreview(); }, top, '#2a4a9a');
   B('👁 View', function () { IE.yaw = (IE.yaw + 1) % 4; cam.yaw = [0, 1.57, 3.14, -1.57][IE.yaw]; }, top);
   var sp = B('🔄 Spin: off', function () { IE.spin = !IE.spin; sp.textContent = '🔄 Spin: ' + (IE.spin ? 'on' : 'off'); }, top);
   function zoom(f) { cam.dist = Math.max(1.2, Math.min(40, cam.dist * f)); }
@@ -140,7 +163,8 @@ function openItemEditor() {
       if (!cost) {
         field('Level required', body, numIn(d.lvl || 0, function (v) { var ed = ieE(true); ed.lvl = Math.max(0, v | 0); ieCommit(); }));
         field('Shop price', body, numIn(d.price || 0, function (v) { var ed = ieE(true); ed.price = Math.max(0, v | 0); ieCommit(); }));
-        BASE_KEYS.forEach(function (k) { field(k[1] + (k[2] ? ' (%)' : ''), body, numIn(d[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); render(); })); });
+        mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'All stats - type a number to add or change one, 0 to remove it', body);
+        BASE_KEYS.concat(IE_EXTRA).forEach(function (k) { field(k[1] + (k[2] ? ' (%)' : ''), body, numIn(d[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); render(); })); });
         mk('div', 'color:#9ab;margin:4px 0', 'Each stat is the item\'s base value. Items dropped before the change keep their bonus rolls; the base stats update on next load.', body);
       } else {
         Object.keys(d.stats || {}).forEach(function (k) { field(k, body, numIn(d.stats[k], function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k] = v; ieCommit(); })); });
@@ -162,6 +186,11 @@ function openItemEditor() {
       if (hasAur) { field('Sparkle colour', body, colIn(parseInt(d.edAur.slice(1), 16), function (v) { ieE(true).aur = ieHex(v); ieCommit(); })); slider(1, 5, 1, d.edAurN || 1, function (v) { ieE(true).aurN = v; ieCommit(); }, body, 'Sparkle amount'); }
       mk('div', 'color:#9ab;margin:4px 0', 'Colour FX makes the item pulse/shimmer (Fire = orange-red, Ice = blue ...). Custom colour keeps one chosen colour glowing. Sparkle aura sheds glowing particles around the hero.', body);
     } else if (IE.tab === 'design') {
+      if (ieJew(sl)) {
+        field('3D style', body, selIn([['', 'None (no 3D shown)'], ['god', 'Godzilla (cyan lightning)'], ['dark', 'Dark (black + red)'], ['gm', 'GM (neon rainbow)']], d.jw || '', function (v) { ieE(true).jw = v; ieCommit(); }));
+        mk('div', 'color:#9ab;margin:4px 0', 'Necklaces and rings use a built-in 3D style (shown on the hero). Pick "None" to hide it. Name, stats, price and level are in the Stats tab.', body);
+        return;
+      }
       if (sl === 'weapon') field('Weapon design', body, selIn(IE_KINDS, d.kind || 'sword', function (v) { ieE(true).kind = v; ieCommit(); }));
       else field('Design', body, selIn(IE_MODELS[sl], d.model || '', function (v) { ieE(true).model = v; ieCommit(); }));
       slider(0.3, 3, 0.05, d.edSize || 1, function (v) { var ed = ieE(true); if (Math.abs(v - 1) < 0.001) delete ed.size; else ed.size = v; ieCommit(); }, body, 'Size');
@@ -177,6 +206,7 @@ function openItemEditor() {
       } else mk('div', 'color:#9ab;margin:2px 0', 'Armor, pants, gloves and wings cannot be split. Tick "Hide built-in" and build your own from shapes in the Parts tab.', body);
       if (sl !== 'pants') field('Hide built-in', body, chkIn(d.edHide, function (v) { var ed = ieE(true); if (v) ed.hide = 1; else delete ed.hide; ieCommit(); iePreview(); }));
     } else {
+      if (ieJew(sl)) { mk('div', 'color:#9ab;margin:6px 0', 'Necklaces and rings cannot have custom shapes. Use the Design tab to pick their built-in 3D style.', body); return; }
       var parts = (d.edParts || []), ed = ieE();
       var def = { weapon: [0, 0.9, 0], helmet: [0, 0.45, 0.1], armor: [0, 0.35, 0.22], wings: [0.3, 0.5, -0.1], gloves: [0, -0.2, 0.12], pants: [0, -0.25, 0.14] }[sl];
       function addPart(pr) { var e2 = ieE(true); e2.parts = e2.parts || []; var q = Object.assign({ s: 'box', x: def[0], y: def[1], z: def[2], w: 0.1, h: 0.1, d: 0.1, rx: 0, ry: 0, rz: 0, c: 0xffd54f, g: 1, m: sl === 'weapon' ? 0 : 1 }, pr || {}); e2.parts.push(q); IE.sel = e2.parts.length - 1; ieCommit(); render(); }
@@ -211,6 +241,8 @@ function openItemEditor() {
         function ch(k) { return function (v) { q[k] = v; ieCommit(); }; }
         mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Shape details', body);
         field('Shape', body, selIn(ITEM_PART_SHAPES, q.s || 'box', function (v) { q.s = v; ieCommit(); render(); }));
+        if (ieSlot() === 'pants') field('Follows', body, selIn([['', 'Auto (below knee = shin & foot)'], ['thigh', 'Thigh / hip only'], ['shin', 'Shin & foot (bends with knee)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
+        if (ieSlot() === 'armor') field('Follows', body, selIn([['', 'Auto (out at shoulder = arm)'], ['body', 'Body only'], ['arm', 'Arm (swings with shoulder)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));
         field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; ieCommit(); }));
         if (sl !== 'gloves' && sl !== 'pants') field('Mirror (both sides)', body, chkIn(q.m, function (v) { q.m = v ? 1 : 0; ieCommit(); }));
@@ -255,5 +287,6 @@ function openItemEditor() {
   setTimeout(function () { try { P.pos.set(0, 0, 0); P.c.g.rotation.y = Math.PI; iePreview(); } catch (x) {} }, 300);
   setInterval(function () {
     if (!IE.on) return; try { P.hp = maxHp(); P.mp = maxMp(); P.dead = false; P.c.drawT = 5; P.c.forceSheath = false; P.dest = null; if (IE.spin) cam.yaw += 0.05; } catch (x) {}
+    ieTick();
   }, 50);
 }

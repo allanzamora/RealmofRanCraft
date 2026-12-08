@@ -152,6 +152,43 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
   else { o.position.y = 1.6 + Math.sin(t * 2.4) * 0.14; o.rotation.z = Math.sin(t * 1.7) * 0.08; }
   o.visible = a.c.g.visible && a.state !== 'dead';
 }
+/* ----- admin messages from the server: reload everyone, maintenance, drop rollback ----- */
+function adminMsg(m) {
+  if (m.t === 'reload') {
+    log('The game was updated - reloading...', '#ffd24a');
+    try { saveGame(); } catch (e) {}
+    var go = function () { location.reload(); };
+    setTimeout(function () { try { if (typeof cloudPush === 'function' && typeof CLOUD !== 'undefined' && CLOUD.dirty) cloudPush(true).then(go, go); else go(); } catch (e) { go(); } }, 1500 + Math.random() * 5000);
+  } else if (m.t === 'maint') {
+    PVP.on = false; clearTimeout(PVP.retry); try { saveGame(); } catch (e) {}
+    if (document.getElementById('maint-ov')) return;
+    var o = document.createElement('div'); o.id = 'maint-ov'; o.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:rgba(8,10,20,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font:16px sans-serif';
+    var t = document.createElement('div'); t.style.cssText = 'font-size:22px;font-weight:bold;color:#ffd24a;margin-bottom:12px'; t.textContent = 'Under Maintenance'; o.appendChild(t);
+    var d = document.createElement('div'); d.style.cssText = 'max-width:320px;margin-bottom:18px'; d.textContent = String(m.msg || 'Please come back soon.'); o.appendChild(d);
+    var b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'padding:10px 26px;font-size:16px;border-radius:8px;border:0;background:#ffd24a;color:#222'; b.onclick = function () { location.reload(); }; o.appendChild(b);
+    document.body.appendChild(o);
+  } else if (m.t === 'rv') {
+    var key = 'rv_done', done = []; try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+    if (done.indexOf(m.k) < 0) {
+      var id = String(m.it || ''), left = Math.max(0, m.n | 0), took = 0, it = ITEMS[id];
+      if (it && (it.type === 'potion' || it.type === 'material')) { var have = P.inv[id] | 0, tk = Math.min(have, left); if (tk > 0) { P.inv[id] = have - tk; if (P.inv[id] <= 0) delete P.inv[id]; } took = tk; }
+      else {
+        var inst = P.owned.filter(function (x) { return x === id || (ITEMS[x] && ITEMS[x].base === id); });
+        inst.sort(function (a, b) { var ea = EQ_SLOTS.some(function (sl) { return P.equip[sl] === a; }) ? 1 : 0, eb = EQ_SLOTS.some(function (sl) { return P.equip[sl] === b; }) ? 1 : 0; return ea - eb; });
+        inst.forEach(function (x) {
+          if (took >= left) return;
+          EQ_SLOTS.forEach(function (sl) { if (P.equip[sl] === x) P.equip[sl] = (sl === 'weapon') ? 'weapon0' : null; });
+          if (typeof removeInstance === 'function' && ITEMS[x] && ITEMS[x].base) removeInstance(x); else { var i = P.owned.indexOf(x); if (i >= 0) P.owned.splice(i, 1); }
+          took++;
+        });
+        try { applyEquipVisuals(); } catch (e) {}
+      }
+      done.push(m.k); try { localStorage.setItem(key, JSON.stringify(done.slice(-60))); } catch (e) {}
+      if (took > 0) { log('Admin correction: removed ' + took + ' x ' + (it ? it.name : id) + ' (bug drops).', '#ff9a9a'); try { saveGame(); if (typeof cloudPush === 'function' && typeof CLOUD !== 'undefined') { CLOUD.dirty = true; cloudPush(true); } } catch (e) {} }
+    }
+    pvpSend({ t: 'rvok', k: m.k });
+  }
+}
 function pvpOnMsg(m) {
   if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
   if (typeof svOnMsg === 'function' && m.t && m.t.indexOf('sv') === 0 && svOnMsg(m)) return;
@@ -161,6 +198,7 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
+  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv') { adminMsg(m); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();
@@ -216,6 +254,7 @@ function pvpTakeHit(m) {
   if (duelBlocks(m.from)) return;                                // duelists can't be PK'd by others, and late hits after a duel never hurt
   var atk = pvpPeer(m.from); if (atk && atk.hostile < 1e8) { atk.hostile = 60; atk.hitMeAt = gameTime; }      // whoever hits me is PK-flagged for me, so I can hit back and defend myself
   if (P.dead || P.invuln > 0 || !PVP.on || inSafeZone()) return;
+  if (evaDodge()) { spawnText('Miss', P.pos, 'fl info', 2.5); return; }
   var dmg = Math.max(1, Math.round(m.d * PVP_DMG_MUL - defVal() * 0.5));
   dmg = absorbDmg(dmg);
   if (P.shield > 0) { var ab = Math.min(P.shield, dmg); P.shield -= ab; dmg -= ab; spawnText('Block ' + ab, P.pos, 'fl info', 2.5); }

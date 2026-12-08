@@ -13,6 +13,7 @@ function mapEditBegin(m) {
   SAFE_C = (ed && ed.safeC) ? [ed.safeC[0], ed.safeC[1]] : [0, 0]; BL.on = false; BL.cols = {}; if (typeof ME_ANIMS !== 'undefined') ME_ANIMS.length = 0; FL.floors = []; FL.stairs = []; FL.on = !!(ed && ((ed.floors && ed.floors.length) || (ed.blocks && ed.blocks.length) || (ed.decor || []).some(function (d) { return d[0] === 'stairs' || d[0] === 'rstairs' || d[0] === 'cylinder' || d[0] === 'cube'; }))); FL.vy = 0; try { P.pos.y = 0; } catch (e) {}
   if (m.gw) GW_SAFE = ((ed && ed.gwSafe) || GW_SAFE_DEF).map(function (z) { return z.slice(); });
   m.R = (ed && ed.R) || m._R0; m.safeR = (ed && ed.safeR != null) ? ed.safeR : m._S0; m.portalAt = (ed && ed.portal) || m._P0;
+  if (typeof terrSetup === 'function') { terrSetup(m, ed); if (TERR.on) FL.on = true; }
 }
 function meMats() {
   if (!ME_MATS) ME_MATS = {
@@ -56,7 +57,7 @@ function meDecorMesh(kind, r, d) {
   return g;
 }
 function floorHeightAt(x, z, y) {
-  var best = 0, i;
+  var best = TERR.on ? terrY(x, z) : 0, i;
   for (i = 0; i < FL.floors.length; i++) { var f = FL.floors[i]; if (x >= f[0] && x <= f[2] && z >= f[1] && z <= f[3] && f[4] <= y + FL_STEP && f[4] > best) best = f[4]; }
   for (i = 0; i < FL.stairs.length; i++) {
     var st = FL.stairs[i], dx = x - st.x, dz = z - st.z, cs = Math.cos(st.rot), sn = Math.sin(st.rot), u = dx * cs - dz * sn, v = dx * sn + dz * cs;
@@ -88,7 +89,7 @@ function fxBase(x, z) { return FL.on ? floorHeightAt(x, z, (P.pos.y || 0) + 1.0)
 function floorUpdate(pos, dt) {
   if (!FL.on) { if (FL.lift) { pos.y = 0; FL.lift = false; } return; }
   var y = pos.y || 0, best = floorHeightAt(pos.x, pos.z, y); FL.lift = true;
-  if (best >= y) { pos.y = Math.min(best, y + 16 * dt); pos.fvy = 0; }
+  if (best >= y) { pos.y = Math.min(best, y + 26 * dt); pos.fvy = 0; }
   else { pos.fvy = (pos.fvy || 0) - 28 * dt; pos.y = Math.max(best, y + pos.fvy * dt); if (pos.y <= best) pos.fvy = 0; }
 }
 /* path helper for mobs: if the goal (tx,tz,ty) is on another floor, returns the next stairs point to walk to (else null = walk straight) */
@@ -131,7 +132,7 @@ function mapEditBuild(m) {
     });
     (ed.decor || []).forEach(function (d) {
       if (meHid(d[11])) return;
-      var y0 = d[5] || 0; OBS_FY = y0;
+      var y0 = (d[5] || 0) + (TERR.on ? terrY(d[1], d[2]) : 0); OBS_FY = y0;
       var g = meDecorMesh(d[0], d[3], d); g.position.set(d[1], y0, d[2]);
       var isSt = d[0] === 'stairs' || d[0] === 'rstairs', sq = d[0] === 'cube' || isSt || ME_SQ[d[0]], ry = sq ? (d[4] || 0) : (d[1] * 7.3 + d[2] * 3.1) % 6.28; g.rotation.y = ry; var sw = isSt ? 1 : (d[9] || 1), shh = isSt ? 1 : (d[10] || 1); if (sw !== 1 || shh !== 1) g.scale.set(sw, shh, sw); worldGroup.add(g);   // Map Editor: width / height multipliers
       if (g.userData && g.userData.an) g.userData.an.forEach(function (fn) { ME_ANIMS.push({ f: fn, x: d[1], z: d[2], ph: (d[1] * 0.37 + d[2] * 0.21) % 6 }); });
@@ -156,7 +157,9 @@ function mapEditBuild(m) {
     });
     (ed.walls || []).forEach(function (w) {
       if (meHid(w[8])) return;
-      var dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz), y0 = w[4] || 0, wh = w[6] || 5, wt = w[7] || 1.2; if (L < 0.5) return; OBS_FY = y0;
+      var dx = w[2] - w[0], dz = w[3] - w[1], L = Math.hypot(dx, dz), y0 = w[4] || 0, wh = w[6] || 5, wt = w[7] || 1.2; if (L < 0.5) return;
+      if (TERR.on) { var ty0 = Math.min(terrY(w[0], w[1]), terrY(w[2], w[3]), terrY((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)), ty1 = Math.max(terrY(w[0], w[1]), terrY(w[2], w[3]), terrY((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)); y0 += ty0; wh += ty1 - ty0; }
+      OBS_FY = y0;
       if (!w[5]) { var b = new THREE.Mesh(new THREE.BoxGeometry(L, wh, wt), meMats().wall); b.position.set((w[0] + w[2]) / 2, y0 + wh / 2, (w[1] + w[3]) / 2); b.rotation.y = -Math.atan2(dz, dx); b.castShadow = true; b.receiveShadow = true; worldGroup.add(b); }   // w[5] = invisible wall: collision only
       for (var t = 0; t <= L + 0.01; t += 1.5) addObstacle(w[0] + dx * t / L, w[1] + dz * t / L, 1.0);
     });
@@ -178,4 +181,45 @@ function mapEditBuild(m) {
     }
     if (FL.floors.length || FL.stairs.length || BL.on) FL.on = true;
   } finally { OBS_TAG = pt; OBS_FY = pf; }
+}
+
+/* ===================== CUSTOM MAPS (created with "New map" in the Map Editor) =====================
+   The editor writes src/js/custom_maps.js: one defCustomMap({...}) line per map + that map's MAP_EDITS. */
+var CUSTOM_DEFS = [];
+var CUSTOM_THEMES = {
+  grass:   { n: 'Grassland', t: { sky: 0x9cc7f0, fog: [60, 200], hemi: [0xdfefff, 0x4a6b3a, 0.78], sun: 0xfff2d0, ground: '#3d8f3d', speck: ['#2a7a2a', '#58b058', '#4aa040'], mount: 0x6f7f95, cloud: 0xffffff }, tree: [0.27, 0.55, 0.24], rock: 0x8a8d92 },
+  forest:  { n: 'Dark Forest', t: { sky: 0x5a7a6a, fog: [40, 150], hemi: [0xbfd8c8, 0x1a3a22, 0.62], sun: 0xd8f0d0, ground: '#1f5a2c', speck: ['#174a22', '#2a6a36', '#1c5228'], mount: 0x3a5a48, cloud: 0xc8d8cc }, tree: [0.35, 0.5, 0.16], rock: 0x5a6a60 },
+  desert:  { n: 'Desert', t: { sky: 0xf0cf94, fog: [60, 210], hemi: [0xfff0d0, 0x8a6a3a, 0.85], sun: 0xffe0a0, ground: '#d8b46a', speck: ['#c89e56', '#e6c47e', '#bf9650'], mount: 0xa8825a, cloud: 0xfff4dc }, tree: [0.14, 0.45, 0.3], rock: 0xb08a5a },
+  snow:    { n: 'Snowfield', t: { sky: 0xcfe2f4, fog: [50, 180], hemi: [0xeef6ff, 0x9ab0c8, 0.9], sun: 0xffffff, ground: '#e8f0f8', speck: ['#d4e2f0', '#f6faff', '#c4d6e8'], mount: 0xaec4dc, cloud: 0xffffff }, tree: [0.5, 0.35, 0.5], rock: 0xa8b4c4 },
+  volcano: { n: 'Volcano', t: { sky: 0x6a2a1a, fog: [40, 160], hemi: [0xffb080, 0x4a1408, 0.7], sun: 0xff9a60, ground: '#3a1a14', speck: ['#2a100c', '#5a2a1c', '#4a2014'], mount: 0x4a2418, cloud: 0x8a4a3a }, tree: [0.03, 0.4, 0.12], rock: 0x3a2a28 },
+  night:   { n: 'Night / Purple', t: { sky: 0x1a1a3a, fog: [40, 160], hemi: [0x8a8ad8, 0x20204a, 0.6], sun: 0x9a9aff, ground: '#2a2250', speck: ['#201a40', '#3a306a', '#2c2458'], mount: 0x302a5a, cloud: 0x5a5a9a }, tree: [0.72, 0.45, 0.2], rock: 0x4a4a6a },
+  swamp:   { n: 'Swamp', t: { sky: 0x7a8a60, fog: [30, 130], hemi: [0xc8d8a0, 0x2a3a1a, 0.62], sun: 0xe0e8b0, ground: '#4a5a2a', speck: ['#3a4a20', '#5a6a34', '#46562a'], mount: 0x4a5a38, cloud: 0xb8c898 }, tree: [0.2, 0.4, 0.14], rock: 0x5a5a48 },
+  ocean:   { n: 'Ocean / Beach', sea: 1, sky: 'day', t: { sky: 0x8cc8f0, fog: [70, 230], hemi: [0xe6f4ff, 0x6a8aa8, 0.9], sun: 0xfff4d8, ground: '#e3cd96', speck: ['#d4bb82', '#efdcaa', '#cbb27a'], mount: 0x8aa8c0, cloud: 0xffffff }, tree: [0.24, 0.5, 0.3], rock: 0x9a9a92 },
+  ice:     { n: 'Ice Cave', t: { sky: 0x8ac0e8, fog: [40, 160], hemi: [0xd8f0ff, 0x4a7aa8, 0.85], sun: 0xe8f8ff, ground: '#9ac8e8', speck: ['#84b8de', '#b4dcf6', '#78acd4'], mount: 0x6a9ac4, cloud: 0xe8f6ff }, tree: [0.55, 0.5, 0.6], rock: 0x8ab4d4 }
+};
+var CUSTOM_DENS = { 0: 0, 1: 0.35, 2: 1, 3: 1.8 };      // props: none / light / normal / dense
+function customId(name, taken) {
+  var b = String(name || 'map').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 16); if (!/^[a-z]/.test(b)) b = 'map_' + b; if (b.length < 2) b = 'newmap';
+  var id = b, n = 2; while (taken(id)) { id = b.slice(0, 16) + '_' + n; n++; } return id;
+}
+function defCustomMap(d) {
+  if (!d || !/^[a-z][a-z0-9_]{1,19}$/.test(d.id || '')) return null;
+  var th = CUSTOM_THEMES[d.theme] || CUSTOM_THEMES.grass, dens = CUSTOM_DENS[d.props == null ? 2 : d.props] || 0;
+  var en = (d.enemies || []).filter(function (k) { return ENEMY_TYPES[k] && !ENEMY_TYPES[k].boss; }); if (!en.length) en = ['goblin'];
+  var top = Math.max.apply(null, en.map(function (k) { return ENEMY_TYPES[k].lvl; }));
+  var R = Math.max(40, Math.min(1200, d.R | 0 || 200)), m = {
+    id: d.id, name: String(d.name || d.id).slice(0, 28), min: Math.max(1, d.min | 0 || 1), R: R, safeR: Math.max(0, Math.min(R - 10, +d.safeR || 24)), safe2x: true, tier: Math.max(1, Math.min(9, Math.ceil(top / 17))),
+    hub: false, weather: null, noBoss: true, noEdge: true, enemies: en, noMobs: !!d.noMobs, noWB: d.wb === false, custom: true, theme: th.t, sea: !!th.sea, sky: th.sky || null,
+    build: function (g, mm) {
+      if (!dens) return;
+      var clear = function (x, z) { return Math.hypot(x, z) < mm.safeR + 4; }, nT = Math.round(mm.R * mm.R / 480 * dens), nR = Math.round(mm.R * mm.R / 1400 * dens);
+      var trunk = geoUp(new THREE.CylinderGeometry(0.18, 0.28, 1.7, 6), 0.85), f1 = geoUp(new THREE.ConeGeometry(1.35, 2.3, 7), 2.35), f2 = geoUp(new THREE.ConeGeometry(1.0, 1.9, 7), 3.4), fm = stdMat(0xffffff), tc = th.tree;
+      scatter(g, [{ geo: trunk, mat: stdMat(0x6a4524) }, { geo: f1, mat: fm, tint: true }, { geo: f2, mat: fm, tint: true }], nT,
+        { rMin: mm.safeR + 4, rMax: mm.R + 10, sMin: 0.8, sMax: 1.7, obs: 0.55, gap: 1.4, clear: clear, color: function () { return hsl(tc[0] + Math.random() * 0.05, tc[1], tc[2] + Math.random() * 0.1); } });
+      addRocks(g, mm, nR, th.rock);
+    } };
+  var keep = {}; ['id', 'name', 'min', 'R', 'safeR', 'theme', 'props', 'enemies', 'noMobs', 'wb'].forEach(function (k) { if (d[k] !== undefined) keep[k] = d[k]; });
+  for (var i = MAPS.length - 1; i >= 0; i--) if (MAPS[i].id === d.id) MAPS.splice(i, 1);
+  for (var j = CUSTOM_DEFS.length - 1; j >= 0; j--) if (CUSTOM_DEFS[j].id === d.id) CUSTOM_DEFS.splice(j, 1);
+  delete texCache[d.id]; MAPS.push(m); CUSTOM_DEFS.push(keep); return m;
 }
