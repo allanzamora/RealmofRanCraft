@@ -590,8 +590,11 @@ function makeHumanoid(o) {
 }
 
 
+/* blades are turned a quarter-turn about their length so the EDGE leads the swing (the flat side used to hit) */
+function wTwist(kind) { return (kind === 'sword' || kind === 'greatsword' || kind === 'dagger' || kind === 'eyeblade' || kind === 'ssjblade' || kind === 'godsword' || kind === 'axe' || /^sw_/.test(kind || '')) ? Math.PI / 2 : 0; }
 function setWeapon(c, kind, color, glow, wingGuard, dark) {
   var holder = c.rig.wpn; c.wMat = null; c.wAnim = null; c.wSpikes = null; c.nock = null; c.wKind = kind; c.sheathed = null;
+  c.wTw = wTwist(kind); if (holder.parent === c.rig.armR.el && holder.rotation.x === 1.9) holder.rotation.y = c.wTw;
   while (holder.children.length) {
     var o = holder.children[0]; holder.remove(o);
     if (o.geometry) o.geometry.dispose();
@@ -828,7 +831,7 @@ function setSheath(c, mode) {            // mode: 'hand' | 'back' | 'shoulder' (
   else if (mode === 'back') { c.rig.torso.add(w); w.position.set(0.28, 0.72, -0.3); w.rotation.set(0.05, 0, Math.PI - 0.55); w.scale.setScalar(0.72 * (c.wSize || 1)); }   // handle level with the helmet, blade points down across the back
   else if (mode === 'carry') { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(4.0, 0, 0.1); w.scale.setScalar(1 * (c.wSize || 1)); }   // walk: relaxed grip, blade trails pointing down/back (Ran Online style)
   else if ((c.wKind === 'bow' || c.wKind === 'godbow')) { c.rig.armL.el.add(w); w.position.set(0, -0.26, 0); w.scale.setScalar(1.3 * (c.wSize || 1)); }       // bow is held in the left hand
-  else { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(1.9, 0, 0); w.scale.setScalar(1 * (c.wSize || 1)); }
+  else { c.rig.armR.el.add(w); w.position.set(0, -0.26, 0); w.rotation.set(1.9, c.wTw || 0, 0); w.scale.setScalar(1 * (c.wSize || 1)); }
 }
 function updateSheath(c, a, dt) {
   if (!c.sheath) return;
@@ -998,6 +1001,20 @@ function animateChar(c, dt, spd) {
   r.hips.position.y = 0.97 - kneeB * 0.12 + Math.abs(co) * 0.035 * mv;
   if (a && a.type === 'death') { var dk = c.deathKnee || 0; r.legR.hp.rotation.x = r.legL.hp.rotation.x = -1.0 * dk; r.legR.kn.rotation.x = r.legL.kn.rotation.x = 1.7 * dk; r.hips.position.y = 0.97 - 0.4 * dk; }
   r.body.rotation.y = bodyYaw; r.body.rotation.x = bodyRX; r.body.position.y = bodyY; r.body.position.z = lunge * 0.3;
+  /* swimming: when the water reaches the neck (deep lake / sea) the hero lies flat on the surface and does a front crawl */
+  var inDeep = !!(TERR.on && TERR.water && c.g && c.g.position.y < TERR.wl - 1.3 && !(a && a.type === 'death') && !c.demo && !c.sit);
+  c.swW = lerp(c.swW || 0, inDeep ? 1 : 0, Math.min(1, dt * 6));
+  if (c.swW > 0.01) {
+    var sw1 = c.swW, sph = t * (4 + 4 * mv), sk = Math.sin(sph), sc2 = Math.cos(sph), sk2 = 0.5 + 0.5 * mv;
+    r.body.rotation.x = lerp(bodyRX, 1.3, sw1); r.body.position.y = lerp(bodyY, 0.95, sw1) + Math.sin(t * 2.2) * 0.04 * sw1; r.body.position.z = lerp(lunge * 0.3, 0.15, sw1);
+    r.armR.sh.rotation.x = lerp(aR, -2.4 + sk * 1.1 * sk2, sw1); r.armL.sh.rotation.x = lerp(aL, -2.4 - sk * 1.1 * sk2, sw1);
+    r.armR.el.rotation.x = lerp(eR, -0.25 - Math.max(0, sc2) * 0.6, sw1); r.armL.el.rotation.x = lerp(eL, -0.25 - Math.max(0, -sc2) * 0.6, sw1);
+    r.armR.sh.rotation.z = lerp(0.08 + armRZ, 0.12, sw1); r.armL.sh.rotation.z = lerp(-0.08 + armLZ, -0.12, sw1);
+    r.legR.hp.rotation.x = lerp(r.legR.hp.rotation.x, Math.sin(sph * 1.8) * 0.4, sw1); r.legL.hp.rotation.x = lerp(r.legL.hp.rotation.x, -Math.sin(sph * 1.8) * 0.4, sw1);
+    r.legR.kn.rotation.x = lerp(r.legR.kn.rotation.x, 0.15 + Math.max(0, -Math.sin(sph * 1.8)) * 0.3, sw1); r.legL.kn.rotation.x = lerp(r.legL.kn.rotation.x, 0.15 + Math.max(0, Math.sin(sph * 1.8)) * 0.3, sw1);
+    r.torso.rotation.x = lerp(r.torso.rotation.x, 0, sw1); r.torso.rotation.y = lerp(r.torso.rotation.y, sk * 0.18, sw1);
+    r.head.rotation.x = lerp(r.head.rotation.x, -1.15, sw1); r.head.rotation.y = lerp(r.head.rotation.y, 0, sw1);
+  }
   if (r.cape) r.cape.rotation.x = 0.08 + mv * 0.5 + Math.sin(t * 3 + c.phase) * 0.05;
   if (r.wings && r.wings.length && (r.wingsG.visible || r.wingsG2.visible || r.wingsG3.visible || (r.wingsG4 && r.wingsG4.visible) || (r.wingsG5 && r.wingsG5.visible) || (r.wingsG6 && r.wingsG6.visible))) {
     var flap = Math.sin(t * (4 + mv * 5)) * (0.1 + mv * 0.14);
@@ -1069,7 +1086,7 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   if (r.cwings) r.cwings.forEach(function (g, i) { g.visible = i === cwi; });
   if (r.maskG) { r.maskG.visible = mask; r.ssjWings.visible = sw; }
   if (r.crownG) r.crownG.visible = crown;
-  if (r.ssjG) { r.ssjG.visible = ssj; r.aura.visible = ssj && !lowFx(); }
+  if (r.ssjG) { r.ssjG.visible = ssj; r.aura.visible = false; }
   if (r.groundAura) { var ai = ITEMS[P.equip.aura]; r.groundAura.userData.want = !!(ai && ai.aura); r.groundAura.visible = r.groundAura.userData.want && !lowFx(); if (ai && ai.aura) { r.groundAura.userData.mats.forEach(function (m) { m.color.setHex(ai.color); }); auraSetStyle(r.groundAura, ai.astyle || ''); } }
   if (r.necklaceG) {   // jewelry visuals (items without a jw style, e.g. Starter jewelry, show nothing)
     var jn = ITEMS[P.equip.necklace], jl = ITEMS[P.equip.ringL], jr = ITEMS[P.equip.ringR], nu = r.necklaceG.userData, jwN = jn && jn.jw || '';
@@ -1293,37 +1310,32 @@ function auraBuild(style) {
   function flat(m) { m.rotation.x = -Math.PI / 2; return m; }
   var i, a, m, T = Math.PI * 2;
   if (style === 'flame') {
-    for (i = 0; i < 16; i++) { a = i / 16 * T; m = add(new THREE.ConeGeometry(0.17, 0.8, 6), i % 2 ? 0xffd24a : 0xff5a14, 0.8, Math.cos(a) * 1.75, 0.4, Math.sin(a) * 1.75); m.userData.i = i; L.push(m); }
-    g.userData.anim = function (t) { L.forEach(function (c, k) { var s = 0.7 + 0.6 * Math.abs(Math.sin(t * 7 + k * 1.3)); c.scale.set(1, s, 1); c.position.y = 0.4 * s; }); g.rotation.y = t * 0.4; };
+    var f1 = flat(add(new THREE.RingGeometry(1.65, 1.78, 40), 0xff5a14, 0.8, 0, 0.03, 0)), f2 = flat(add(new THREE.RingGeometry(1.1, 1.18, 40), 0xffd24a, 0.7, 0, 0.04, 0));
+    g.userData.anim = function (t) { f1.material.opacity = 0.55 + 0.3 * Math.sin(t * 6); f2.material.opacity = 0.5 + 0.3 * Math.sin(t * 6 + 2); f1.rotation.z = t * 0.5; };
   } else if (style === 'frost') {
-    for (i = 0; i < 8; i++) { a = i / 8 * T; m = add(new THREE.ConeGeometry(0.14, 1.0, 4), 0xcff6ff, 0.75, Math.cos(a) * 1.6, 0.5, Math.sin(a) * 1.6); L.push(m); }
-    var sp = []; for (i = 0; i < 3; i++) { m = flat(add(new THREE.PlaneGeometry(3.6, 0.07), 0xaeeeff, 0.7, 0, 0.02, 0)); m.rotation.z = i * T / 6; sp.push(m); }
-    g.userData.anim = function (t) { g.rotation.y = -t * 0.35; sp.forEach(function (s) { s.material.opacity = 0.45 + 0.35 * Math.sin(t * 3); }); L.forEach(function (c, k) { c.scale.y = 0.85 + 0.25 * Math.sin(t * 2 + k); }); };
+    var fr = flat(add(new THREE.RingGeometry(1.55, 1.65, 6), 0xcff6ff, 0.8, 0, 0.03, 0)), sp = []; for (i = 0; i < 3; i++) { m = flat(add(new THREE.PlaneGeometry(3.6, 0.07), 0xaeeeff, 0.7, 0, 0.02, 0)); m.rotation.z = i * T / 6; sp.push(m); }
+    g.userData.anim = function (t) { g.rotation.y = -t * 0.35; sp.forEach(function (s) { s.material.opacity = 0.45 + 0.35 * Math.sin(t * 3); }); };
   } else if (style === 'thunder') {
     for (i = 0; i < 6; i++) { var bg = new THREE.Group(), px = 0.2, pz = 0; for (var s2 = 0; s2 < 4; s2++) { var nx = px + 0.4, nz = (s2 % 2 ? -1 : 1) * 0.22, len = Math.hypot(nx - px, nz - pz), seg = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.07), M(0xfff08a, 0.95)); seg.position.set((px + nx) / 2, 0.04, (pz + nz) / 2); seg.rotation.y = -Math.atan2(nz - pz, nx - px); bg.add(seg); px = nx; pz = nz; } bg.rotation.y = i / 6 * T; g.add(bg); L.push(bg); }
-    var spk = add(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 5, 1, true), 0xfff08a, 0.7, 0, 0.7, 0);
-    g.userData.anim = function (t) { L.forEach(function (b) { if (Math.random() < 0.12) { b.visible = !b.visible || Math.random() < 0.5; b.rotation.y = Math.random() * T; b.scale.setScalar(0.8 + Math.random() * 0.4); } }); spk.scale.y = 0.5 + Math.random(); spk.material.opacity = 0.3 + Math.random() * 0.6; };
+    g.userData.anim = function (t) { L.forEach(function (b) { if (Math.random() < 0.12) { b.visible = !b.visible || Math.random() < 0.5; b.rotation.y = Math.random() * T; b.scale.setScalar(0.8 + Math.random() * 0.4); } }); };
   } else if (style === 'toxic') {
-    for (i = 0; i < 14; i++) { m = add(new THREE.SphereGeometry(0.14, 6, 6), i % 3 ? 0x6dff3a : 0xc6ff6a, 0.75, 0, 0, 0); m.userData = { r: 0.5 + (i * 0.37 % 1.4), a: i * 2.4, ph: i / 14, sp: 0.35 + (i % 4) * 0.08 }; L.push(m); }
-    var tr = flat(add(new THREE.RingGeometry(1.3, 1.38, 40), 0x9dff5a, 0.6, 0, 0.03, 0));
-    g.userData.anim = function (t) { L.forEach(function (b) { var u = b.userData, k = (t * u.sp + u.ph) % 1, ang = u.a + t * 0.5; b.position.set(Math.cos(ang) * u.r, 0.1 + k * 1.7, Math.sin(ang) * u.r); b.scale.setScalar(Math.max(0.1, 1 - k) * (0.8 + 0.3 * Math.sin(t * 9 + u.a))); }); tr.rotation.z = t; tr.material.opacity = 0.4 + 0.3 * Math.sin(t * 4); };
+    var tr = flat(add(new THREE.RingGeometry(1.3, 1.38, 40), 0x9dff5a, 0.6, 0, 0.03, 0)), tr2 = flat(add(new THREE.RingGeometry(0.8, 0.86, 40), 0xc6ff6a, 0.6, 0, 0.04, 0));
+    g.userData.anim = function (t) { tr.rotation.z = t; tr.material.opacity = 0.4 + 0.3 * Math.sin(t * 4); tr2.material.opacity = 0.4 + 0.3 * Math.sin(t * 4 + 2); };
   } else if (style === 'shadow') {
     var rr = [0.9, 1.4, 1.9]; rr.forEach(function (r, k) { var rg = flat(add(new THREE.RingGeometry(r - 0.05, r, 6 + k * 2), 0xb070ff, 0.8, 0, 0.02 + k * 0.005, 0)); for (var q = 0; q < 6; q++) { var tk = flat(add(new THREE.PlaneGeometry(0.18, 0.06), 0xd9b0ff, 0.9, 0, 0, 0)); tk.position.set(Math.cos(q / 6 * T) * r, 0, Math.sin(q / 6 * T) * r); tk.rotation.z = q / 6 * T; rg.add(tk); tk.position.set(r * Math.cos(q / 6 * T), r * Math.sin(q / 6 * T), 0); tk.rotation.z = q / 6 * T; g.remove(tk); } L.push(rg); });
     g.userData.anim = function (t) { L.forEach(function (r, k) { r.rotation.z += (k % 2 ? -1 : 1) * 0.02 * (k + 1); }); };
   } else if (style === 'blossom') {
-    for (i = 0; i < 20; i++) { m = add(new THREE.PlaneGeometry(0.22, 0.14), i % 2 ? 0xffb6dc : 0xff7ab8, 0.85, 0, 0, 0); m.userData = { r: 0.5 + (i * 0.43 % 1.5), a: i * 1.9, ph: i / 20, sp: 0.18 + (i % 3) * 0.05 }; L.push(m); }
-    g.userData.anim = function (t) { L.forEach(function (p, k) { var u = p.userData, h = (t * u.sp + u.ph) % 1, ang = u.a + t * (0.7 - u.r * 0.2); p.position.set(Math.cos(ang) * u.r, 0.05 + h * 1.8, Math.sin(ang) * u.r); p.rotation.set(t * 3 + k, t * 2 + k, t * 4); p.material.opacity = 0.9 * (1 - h * h); }); };
+    var b1 = flat(add(new THREE.RingGeometry(1.5, 1.58, 5), 0xff7ab8, 0.8, 0, 0.03, 0)), b2 = flat(add(new THREE.RingGeometry(0.95, 1.0, 5), 0xffb6dc, 0.8, 0, 0.04, 0));
+    g.userData.anim = function (t) { b1.rotation.z = t * 0.5; b2.rotation.z = -t * 0.7; };
   } else if (style === 'holy') {
     var st1 = flat(add(new THREE.RingGeometry(1.2, 1.28, 4), 0xffe27a, 0.9, 0, 0.03, 0)), st2 = flat(add(new THREE.RingGeometry(1.2, 1.28, 4), 0xffe27a, 0.9, 0, 0.035, 0)); st2.rotation.z = Math.PI / 4;
     g.userData.anim = function (t) { st1.rotation.z = t * 0.6; st2.rotation.z = Math.PI / 4 - t * 0.6; };
   } else if (style === 'angel') {
     var hr1 = flat(add(new THREE.RingGeometry(1.5, 1.58, 48), 0xfff2c0, 0.9, 0, 0.03, 0)), hr2 = flat(add(new THREE.RingGeometry(1.0, 1.05, 48), 0xffffff, 0.8, 0, 0.04, 0)), hr3 = flat(add(new THREE.RingGeometry(2.0, 2.04, 6), 0xffe27a, 0.6, 0, 0.02, 0));
-    for (i = 0; i < 24; i++) { m = add(new THREE.PlaneGeometry(0.1, 0.32), i % 2 ? 0xffffff : 0xfff0c0, 0.9, 0, 0, 0); m.userData = { r: 0.5 + (i * 0.41 % 1.4), a: i * 2.1, ph: i / 24, sp: 0.2 + (i % 4) * 0.05 }; L.push(m); }
-    g.userData.anim = function (t) { hr1.rotation.z = t * 0.6; hr2.rotation.z = -t * 0.9; hr3.rotation.z = t * 0.3; hr1.material.opacity = 0.65 + 0.3 * Math.sin(t * 3); L.forEach(function (f, k) { var u = f.userData, h = (t * u.sp + u.ph) % 1, ang = u.a + t * 0.6; f.position.set(Math.cos(ang) * u.r, 0.05 + h * 2.2, Math.sin(ang) * u.r); f.rotation.set(0.4 * Math.sin(t * 3 + k), t * 2 + k, 0.5 * Math.sin(t * 2 + k)); f.material.opacity = 0.9 * (1 - h * h); }); };
+    g.userData.anim = function (t) { hr1.rotation.z = t * 0.6; hr2.rotation.z = -t * 0.9; hr3.rotation.z = t * 0.3; hr1.material.opacity = 0.65 + 0.3 * Math.sin(t * 3); };
   } else if (style === 'galaxy') {
-    for (i = 0; i < 8; i++) { m = add(new THREE.SphereGeometry(0.09 + (i % 3) * 0.05, 8, 8), [0x8a9bff, 0xff8aff, 0x8affff][i % 3], 0.95, 0, 0, 0); m.userData = { r: 0.7 + i * 0.16, a: i * 0.8, sp: (1.4 - i * 0.12) * (i % 2 ? -1 : 1) }; L.push(m); }
-    var o1 = add(new THREE.RingGeometry(1.45, 1.5, 48), 0xa0b0ff, 0.6, 0, 0.5, 0), o2 = add(new THREE.RingGeometry(1.1, 1.14, 48), 0xff9aff, 0.6, 0, 0.5, 0); o1.rotation.x = 1.1; o2.rotation.x = 1.1; o2.rotation.y = 1.0;
-    g.userData.anim = function (t) { L.forEach(function (p) { var u = p.userData, ang = u.a + t * u.sp; p.position.set(Math.cos(ang) * u.r, 0.4 + 0.35 * Math.sin(ang * 2 + u.a), Math.sin(ang) * u.r); }); o1.rotation.z = t * 0.5; o2.rotation.z = -t * 0.7; };
+    var o1 = flat(add(new THREE.RingGeometry(1.45, 1.5, 48), 0xa0b0ff, 0.7, 0, 0.03, 0)), o2 = flat(add(new THREE.RingGeometry(1.0, 1.04, 6), 0xff9aff, 0.7, 0, 0.04, 0));
+    g.userData.anim = function (t) { o1.rotation.z = t * 0.5; o2.rotation.z = -t * 0.7; };
   }
   return g;
 }
@@ -1346,7 +1358,8 @@ function updateCostumeFx(dt, pvc) {
   if (r.cwings) { var ct = performance.now() / 1000; r.cwings.forEach(function (g) { if (g.visible && g.userData.anim) g.userData.anim(ct); }); }
   var ga = cc.groundAura || (cc.rig && cc.rig.groundAura);
   if (ga && ga.userData.want !== undefined) ga.visible = ga.userData.want && !lowFx();
-  if (cc.rig && cc.rig.aura && cc.rig.ssjG) cc.rig.aura.visible = cc.rig.ssjG.visible && !lowFx();
+  if (cc.rig && cc.rig.aura && cc.rig.ssjG) cc.rig.aura.visible = false;
+  if (ga && ga.visible && TERR.on) { var gU = ga.userData; gU.gcT = (gU.gcT || 0) - dt; if (gU.gcT <= 0) { gU.gcT = 0.08; try { if (!gU.gcL || gU.gcCur !== gU.cur) { gU.gcL = groundList(ga); gU.gcCur = gU.cur; } groundFitAll(gU.gcL, 0.06); } catch (e) { gU.gcL = []; } } }      // aura rings follow the hills
   if (ga && ga.visible) { var gt = performance.now() / 1000, gu = ga.userData, gp = 0.5 + 0.5 * Math.sin(gt * 2.4); gu.ring.rotation.z += dt * 0.8; gu.ring2.rotation.z -= dt * 1.4; ga.scale.setScalar(2 * (1 + 0.06 * gp)); if (gu.cur && gu.cur.userData.anim) gu.cur.userData.anim(gt, dt); gu.mats[0].opacity = 0.55 + 0.4 * gp; gu.mats[1].opacity = 0.35 + 0.45 * (1 - gp); gu.mats[2].opacity = 0.1 + 0.25 * gp; }
   if (!r.aura || !r.aura.visible) return;
   var sg = r.ssjG, tt = performance.now() / 1000;

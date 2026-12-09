@@ -1,4 +1,4 @@
-/* map_13.js - Boss Room (Developer Game Station): no NPCs. Abyss Sovereign, Bad Santa, Croczilla, 7x Dark Swordman, The Game Master. Each boss drops 1 Diamond (10%). */
+/* map_13.js - Boss Room (Developer Game Station): no NPCs. Abyss Sovereign, Bad Santa, Croczilla, 7x Dark Swordman, The Game Master. Each boss drops 1 Diamond (2%). */
 MAPS.push({ id: 'bossroom', name: 'Boss Room', min: 100, R: 150, safeR: 10, tier: 9, hub: false, boss: true, bossRoom: true, noNPC: true, noCamp: true, noAI: true,
   enemies: ['abyss', 'santa', 'croczilla', 'darksword', 'gamemaster'],
   bossList: [['abyss', 1], ['santa', 1], ['croczilla', 1], ['darksword', 7], ['gamemaster', 1]],

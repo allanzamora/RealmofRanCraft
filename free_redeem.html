@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Free Redeem Codes - Realm of RanCraft</title>
+  <meta name="description" content="Claim free starter and event redeem codes for Realm of RanCraft. Limited to one redemption per account.">
+  <meta name="author" content="RanCraft">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://realmofrancraft.vercel.app/free_redeem.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Realm of RanCraft">
+  <meta property="og:title" content="Free Redeem Codes - Realm of RanCraft">
+  <meta property="og:description" content="Claim free starter and event redeem codes for Realm of RanCraft. Limited to one redemption per account.">
+  <meta property="og:url" content="https://realmofrancraft.vercel.app/free_redeem.html">
+  <meta property="og:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Free Redeem Codes - Realm of RanCraft">
+  <meta name="twitter:description" content="Claim free starter and event redeem codes for Realm of RanCraft. Limited to one redemption per account.">
+  <meta name="twitter:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <link rel="stylesheet" href="src/css/ui.css">
+
+  <style>
+    .meurl {
+      color: #A8D9DB;
+      font-weight: bold;
+    }
+    a {
+      text-decoration: none;
+      color: #BBE9F8;
+      font-weight: bold;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .redeem-container {
+      width: 100%;
+      text-align: left;
+      margin-top: 20px;
+      line-height: 1.7;
+    }
+    .redeem-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(168, 217, 219, 0.25);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .redeem-card h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.15rem;
+      color: #BBE9F8;
+    }
+    .redeem-note {
+      margin: 0 0 14px 0;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
+    .code-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px 0;
+    }
+    .code-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .code-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .code-badge {
+      font-family: monospace;
+      font-size: 0.98rem;
+      font-weight: bold;
+      color: #facc15;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px dashed rgba(250, 204, 21, 0.5);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .reward-text {
+      font-size: 0.92rem;
+      color: #f1f5f9;
+    }
+    .copy-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .copy-btn:hover {
+      background: #0369a1;
+    }
+    .copy-btn.copied {
+      background: #16a34a;
+    }
+    .how-to-redeem {
+      background: rgba(30, 41, 59, 0.5);
+      border-left: 3px solid #38bdf8;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+    .how-to-redeem strong {
+      color: #BBE9F8;
+    }
+  </style>
+</head>
+
+<body class="wm">
+  <div id="welcome">
+    <div id="welcome-card">
+      <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft Logo" onerror="this.style.display='none'">
+      <h1>Free Redeem Codes - Realm of RanCraft</h1>
+
+      <div class="redeem-container">
+        <div class="redeem-card">
+          <h2>Available Free Codes</h2>
+          <p class="redeem-note">
+            Free gift codes for all players. Each code can only be redeemed <strong>once per account</strong>.
+          </p>
+
+          <ul class="code-list">
+            <li class="code-item">
+              <div class="code-left">
+                <span class="code-badge">up12345</span>
+                <span class="reward-text">1,000,000 Gold &amp; 500,000 EXP</span>
+              </div>
+              <button type="button" class="copy-btn" onclick="copyCode(this, 'up12345')">Copy</button>
+            </li>
+
+            <li class="code-item">
+              <div class="code-left">
+                <span class="code-badge">beta123</span>
+                <span class="reward-text">500,000 Gold &amp; 200,000 EXP</span>
+              </div>
+              <button type="button" class="copy-btn" onclick="copyCode(this, 'beta123')">Copy</button>
+            </li>
+
+            <li class="code-item">
+              <div class="code-left">
+                <span class="code-badge">rancraft</span>
+                <span class="reward-text">1,000,000 Gold &amp; 100,000 EXP</span>
+              </div>
+              <button type="button" class="copy-btn" onclick="copyCode(this, 'rancraft')">Copy</button>
+            </li>
+
+            <li class="code-item">
+              <div class="code-left">
+                <span class="code-badge">christmas2026</span>
+                <span class="reward-text">1,000,000 Gold &amp; 120,000 EXP</span>
+              </div>
+              <button type="button" class="copy-btn" onclick="copyCode(this, 'christmas2026')">Copy</button>
+            </li>
+          </ul>
+
+          <div class="how-to-redeem">
+            <strong>How to Redeem:</strong> Go to <strong>Menu &gt; Enter Redeem Code &gt; Submit</strong>. Enter codes in <strong>lowercase letters with no spaces</strong>.
+          </div>
+        </div>
+      </div>
+
+      <div id="frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;">
+        <iframe data-aa="2462668" src="//acceptable.a-ads.com/2462668/?size=Adaptive"
+          style="border:0; padding:0; width:70%; height:auto; overflow:hidden; display:block; margin:auto;"></iframe>
+      </div>
+      <br>
+
+      <a href="/" id="w-play">Back to the Game &raquo;</a>
+      <p class="w-small">This is a work of fiction. All names, items, maps, and characters are entirely fictional.</p>
+      <p class="w-small">
+        <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a> |
+        <a href="product.html" class="meurl">Official Store</a> |
+        <a href="rmt_support.html" class="meurl">RMT Policy</a> |
+        <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> |
+        <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> |
+        <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
+        #RealmOfRanCraft #RanOnline #Minecraft
+      </p>
+    </div>
+  </div>
+
+  <script>
+    function copyCode(btnEl, codeText) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(codeText).catch(() => fallbackCopy(codeText));
+      } else {
+        fallbackCopy(codeText);
+      }
+
+      const originalText = btnEl.textContent;
+      btnEl.textContent = "Copied!";
+      btnEl.classList.add("copied");
+
+      setTimeout(() => {
+        btnEl.textContent = originalText;
+        btnEl.classList.remove("copied");
+      }, 1500);
+    }
+
+    function fallbackCopy(text) {
+      const tempInput = document.createElement("input");
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand("copy");
+      document.body.removeChild(tempInput);
+    }
+  </script>
+</body>
+</html>

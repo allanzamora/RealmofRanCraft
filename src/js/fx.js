@@ -30,7 +30,8 @@ var particleGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
 var particleMats = {};
 function burst(pos, color, n, speed, up) {
   if (lowFx()) return;
-  if (fxList.length > 160) return;
+  if (fxList.length > 70) return;
+  n = Math.max(1, Math.round(n * 0.35));      // lighter skill effects: fewer sparks
   if (!particleMats[color]) particleMats[color] = new THREE.MeshBasicMaterial({ color: color });
   for (var i = 0; i < n; i++) {
     var m = new THREE.Mesh(particleGeo, particleMats[color]);
@@ -86,6 +87,8 @@ function updateFx(dt) {
     if (f.obj && !f.ground && f.obj.visible !== !lowFx()) f.obj.visible = !lowFx();      // Low graphics: skill effects stay hidden (not rendered)
     var k = Math.min(1, f.t / f.dur);
     f.update(k, dt);
+    if (TERR.on && f.obj) { try { if (!f.gcL) f.gcL = groundList(f.obj); if (f.gcL.length) groundFitAll(f.gcL, 0.07); } catch (e) { f.gcL = []; } }      // skill circles follow the hills
+    if (!f.liteDone && f.obj && !f.ground) { f.liteDone = true; try { f.obj.traverse(function (o) { if (o.isMesh && o.material && o.material.transparent && o.material.opacity < 0.4 && o.material.opacity > 0.05 && !o.userData.keepFx) o.visible = false; }); } catch (e) {} }      // lighter skill effects: hide the faint see-through glow shells
     if (!f.fyDone) {      // skill effects are authored for flat ground: lift each one to the floor/stairs/block surface where it happens (measured after its first update so beams/balls that start at 0,0 are placed first)
       f.fyDone = true;
       var op = f.obj && f.obj.position, by = 0;

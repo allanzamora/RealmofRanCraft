@@ -92,7 +92,7 @@ function pvpAddPeer(p) {
   if (!p || pvpPeer(p.id)) return;
   var L = Object.assign({ scale: 1, hairStyles: true, gear: true, pads: true, padColor: 0x8a97a6, skin: 0xf0c8a0, boots: 0x3a2a1a }, P.look, p.look || {});   // full player rig so costumes / wings / helmets / hair styles can be shown
   var c = newChar(L, p.name, p.lvl, (curMap && (curMap.online || curMap.arena || (curMap.gw && !gwAlly(p)))) ? '#ff9a7a' : '#9fe3ff', true, { kind: 'sword', color: 0x9b7653 });
-  pvpDress(L, p.eq, p.cw, function () { applyEquipVisuals(c); });   // dress the model with the other player's look / gear
+  pvpDress(L, p.eq, p.cw, function () { applyEquipVisuals(c); c.shOn = null; });   // dress the model with the other player's look / gear
   c.sheath = true; c.pvpLook = L;
   c.g.position.set(p.x || 0, 0, p.z || 0); c.g.rotation.y = p.ry || 0;
   var a = { isAI: true, remote: true, pid: p.id, name: p.name, lvl: p.lvl, c: c, pos: c.g.position, state: 'alive', hostile: (curMap && (curMap.online || curMap.arena || (curMap.gw && !gwAlly(p)))) ? 1e9 : 0, hp: p.hp || 1, maxHp: p.mh || 1, mp: 0, maxMp: 0, atk: 0, def: 0, shield: 0, cd: {}, deadT: 0, tx: p.x || 0, tz: p.z || 0, tr: p.ry || 0, spd: 0,
@@ -104,7 +104,7 @@ function pvpRemovePeer(id) { var a = pvpPeer(id); if (!a) return; emoClear(a); p
 function pvpReskin(a, m) {
   a.lk = m.look; a.eqb = m.eq; a.cwx = m.cw; a.lowD = lowFx();
   var L = Object.assign({ scale: 1, hairStyles: true, gear: true, pads: true }, P.look, m.look || {});
-  pvpDress(L, m.eq, m.cw, function () { applyEquipVisuals(a.c); });
+  pvpDress(L, m.eq, m.cw, function () { applyEquipVisuals(a.c); a.c.shOn = null; });
   a.lvl = m.lvl || a.lvl; a.c.lvl = a.lvl; a.T.lvl = a.lvl; a.c.tag.draw(Math.max(0, a.hp / a.maxHp)); pvpExtras(a, m.cw || {});
 }
 
@@ -338,8 +338,11 @@ function updatePvp(dt) {
     var spd = dt > 0 ? Math.min(14, Math.hypot(pos.x - ox, pos.z - oz) / dt) : 0, dP = distP(pos);
     if (a.lowD !== lowFx()) pvpReskin(a, { look: a.lk, eq: a.eqb, cw: a.cwx, lvl: a.lvl });      // graphics setting changed: dress / undress this player now
     var low = lowFx(), offFl = Math.abs((a.ty || 0) - (P.pos.y || 0)) > 4; a.offFl = offFl; c.g.visible = !offFl && dP < (low ? 60 : 95); c.tag.spr.visible = !offFl && dP < 45;   // players on another floor are hidden
+    var crowd = peers.length >= 4, want = !crowd && !low;      // crowded room: other players cast no shadows (the shadow pass redraws every part of every player) and far ones animate less often
+    if (c.shOn !== want) { c.shOn = want; c.g.traverse(function (o) { if (!o.geometry) return; if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = want ? o.userData.cs0 : false; }); }
     if (c.g.visible) {
-      if (low) { a.af = (a.af || 0) + dt; if (a.af >= 0.07) { animateChar(c, a.af, spd); a.af = 0; } }      // Low graphics: other players animate at ~14 fps, no costume / mount effects
+      if (!low && crowd && dP > 22) { a.af = (a.af || 0) + dt; if (a.af >= (peers.length >= 7 ? 0.08 : 0.05)) { animateChar(c, a.af, spd); a.af = 0; } }
+      else if (low) { a.af = (a.af || 0) + dt; if (a.af >= 0.07) { animateChar(c, a.af, spd); a.af = 0; } }      // Low graphics: other players animate at ~14 fps, no costume / mount effects
       else { animateChar(c, dt, spd); pvpMountAnim(a, dt); try { updateCostumeFx(dt, c); } catch (e) {} }   // costume + aura effects of other players
     }   // costume + aura effects of other players
     pvpPetAnim(a, dt);

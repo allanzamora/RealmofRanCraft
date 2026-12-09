@@ -1,7 +1,7 @@
 /* terrain.js - Map Editor terrain: hills, mountains, lakes, ocean, sky presets.
    MAP_EDITS[id].terr = { h: [[x, z, radius, height, kind]], sea: 0|1, sky: 'key', snow: 0|1 }   kind: 0 hill, 1 mountain, 2 lake (height = depth)
    terrY(x, z) is the ground height. Walking, mobs, props and effects all follow it (it feeds floorHeightAt in mapedit.js). */
-var TERR = { on: false, h: [], sea: false, water: false, sky: null, snow: false, snowY: 99, sc: [0, 0], sr: 0, pt: [9.5, 9.5], R: 200, wl: -0.55, swim: -1.7 };
+var TERR = { on: false, h: [], sea: false, water: false, sky: null, snow: false, snowY: 99, sc: [0, 0], sr: 0, pt: [9.5, 9.5], R: 200, wl: -0.55, swim: -2.0 };      // swim = feet height when floating in deep water (neck at the surface)
 var SKYD = null, SKYT = { t: 0, aur: [], stars: null };
 function terrSS(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 function terrSetup(m, ed) {
@@ -40,6 +40,31 @@ function terrY(x, z) {            // the surface you walk on: wading depth is li
   if (!TERR.on) return 0;
   var y = terrVis(x, z); return y < TERR.swim ? TERR.swim : y;
 }
+/* ---- ground circles (auras, skill rings) hug the hills: each vertex of a flat ring is lifted/lowered to the terrain height under it ---- */
+function groundFit(m, lift) {
+  var pa = m.geometry && m.geometry.attributes && m.geometry.attributes.position; if (!pa) return;
+  var b = m.userData.gcB, i, n = pa.count;
+  if (!b) { b = m.userData.gcB = new Float32Array(n * 2); for (i = 0; i < n; i++) { b[i * 2] = pa.getX(i); b[i * 2 + 1] = pa.getY(i); } m.frustumCulled = false; }
+  m.updateMatrixWorld(true);
+  var e = m.matrixWorld.elements, ky = e[9]; if (Math.abs(ky) < 1e-4) return;
+  for (i = 0; i < n; i++) {
+    var lx = b[i * 2], ly = b[i * 2 + 1], wx = e[0] * lx + e[4] * ly + e[12], wz = e[2] * lx + e[6] * ly + e[14], wy0 = e[1] * lx + e[5] * ly + e[13];
+    pa.setZ(i, (terrY(wx, wz) + lift - wy0) / ky);
+  }
+  pa.needsUpdate = true;
+}
+function groundList(root) {          // flat rings / discs close to the ground inside root
+  var out = []; root.updateMatrixWorld(true);
+  root.traverse(function (o) {
+    if (!o.isMesh || !o.geometry || (o.geometry.type !== 'RingGeometry' && o.geometry.type !== 'CircleGeometry')) return;
+    var e = o.matrixWorld.elements, len = Math.hypot(e[8], e[9], e[10]) || 1;
+    if (Math.abs(e[9]) / len < 0.9) return;
+    if (e[13] - terrY(e[12], e[14]) > 1.3) return;
+    out.push(o);
+  });
+  return out;
+}
+function groundFitAll(list, lift) { for (var i = 0; i < list.length; i++) groundFit(list[i], lift); }
 function terrBuild(m, g) {
   if (!TERR.on) return;
   var R = m.R, x0, x1, z0, z1;

@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Products - Realm of RanCraft Official</title>
+  <meta name="description" content="Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.">
+  <meta name="author" content="RanCraft">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://realmofrancraft.vercel.app/product.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Realm of RanCraft">
+  <meta property="og:title" content="Products - Realm of RanCraft Official">
+  <meta property="og:description" content="Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.">
+  <meta property="og:url" content="https://realmofrancraft.vercel.app/product.html">
+  <meta property="og:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Realm of RanCraft - 3D MMORPG">
+  <meta name="twitter:description" content="Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.">
+  <meta name="twitter:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <link rel="stylesheet" href="src/css/ui.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    .meurl {
+      color: #A8D9DB;
+      font-weight: bold;
+    }
+    a {
+      text-decoration: none;
+      color: #BBE9F8;
+      font-weight: bold;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .store-container {
+      width: 100%;
+      text-align: left;
+      margin-top: 24px;
+    }
+    .section-title {
+      text-align: center;
+      margin-bottom: 18px;
+      color: #ffffff;
+    }
+    .pkg-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .prd {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(168, 217, 219, 0.28);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .prd:hover {
+      border-color: #A8D9DB;
+      transform: translateY(-2px);
+    }
+    .prd.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+    .prd.featured {
+      border-color: rgba(250, 204, 21, 0.55);
+    }
+    .prd h3 {
+      margin: 0 0 10px 0;
+      font-size: 1.15rem;
+      color: #BBE9F8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .badge-promo {
+      background: #facc15;
+      color: #0b1020;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .prd ul {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px 0;
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+    .prd ul li {
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .prd ul li:last-child {
+      border-bottom: none;
+    }
+    .price-tag {
+      color: #4ade80;
+      font-size: 1.05rem;
+    }
+    .select-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      font-weight: bold;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.1s ease;
+    }
+    .select-btn:hover {
+      opacity: 0.92;
+    }
+    .select-btn:active {
+      transform: scale(0.98);
+    }
+    .qr-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      text-align: center;
+      animation: fadeIn 0.25s ease;
+    }
+    .qr-box.show {
+      display: block;
+    }
+    .qr-box img {
+      width: 100%;
+      max-width: 210px;
+      height: auto;
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 6px;
+      display: block;
+      margin: 0 auto 8px auto;
+    }
+    .qr-caption {
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      margin: 4px 0 8px 0;
+    }
+    .qr-download {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(187, 233, 248, 0.15);
+      color: #BBE9F8;
+    }
+    .how-to-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(168, 217, 219, 0.2);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-top: 20px;
+    }
+    .how-to-box h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+      color: #BBE9F8;
+    }
+    .how-to-box ol {
+      margin: 0;
+      padding-left: 20px;
+      line-height: 1.7;
+      font-size: 0.93rem;
+    }
+    .how-to-box li {
+      margin-bottom: 6px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body class="wm">
+  <div id="welcome">
+    <div id="welcome-card">
+      <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft Logo" onerror="this.style.display='none'">
+      <h1>Products - Realm of RanCraft Official</h1>
+      <p>Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.</p>
+
+      <div class="store-container">
+        <h2 class="section-title">Available In-Game Packages</h2>
+
+        <div class="pkg-grid">
+          <!-- Package #1 -->
+          <div class="prd" id="pkg-card-1">
+            <div>
+              <h3 id="package1">Package #1</h3>
+              <ul>
+                <li>Gold: <strong>5,000,000</strong></li>
+                <li>Diamonds: <strong>150</strong></li>
+                <li>Freebies: <strong>5 White Angel Fragments</strong></li>
+                <li>Price: <strong class="price-tag">$1 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #1 ($1 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+
+          <!-- Package #2 -->
+          <div class="prd" id="pkg-card-2">
+            <div>
+              <h3 id="package2">Package #2</h3>
+              <ul>
+                <li>Gold: <strong>17,000,000</strong></li>
+                <li>Diamonds: <strong>600</strong></li>
+                <li>Freebies: <strong>10 White Angel Fragments</strong></li>
+                <li>Price: <strong class="price-tag">$3 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #2 ($3 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+
+          <!-- Package #3 -->
+          <div class="prd" id="pkg-card-3">
+            <div>
+              <h3 id="package3">Package #3</h3>
+              <ul>
+                <li>Gold: <strong>30,000,000</strong></li>
+                <li>Diamonds: <strong>600</strong></li>
+                <li>Freebies: <strong>25 White Angel Fragments</strong></li>
+                <li>Price: <strong class="price-tag">$5 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #3 ($5 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+
+          <!-- Package #4 -->
+          <div class="prd" id="pkg-card-4">
+            <div>
+              <h3 id="package4">Package #4</h3>
+              <ul>
+                <li>Gold: <strong>80,000,000</strong></li>
+                <li>Diamonds: <strong>2,500</strong></li>
+                <li>Freebies: <strong>60 White Angel Fragments</strong></li>
+                <li>Price: <strong class="price-tag">$10 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #4 ($10 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+
+          <!-- Package #5 -->
+          <div class="prd" id="pkg-card-5">
+            <div>
+              <h3 id="package5">Package #5</h3>
+              <ul>
+                <li>Gold: <strong>300,000,000</strong></li>
+                <li>Diamonds: <strong>5,500</strong></li>
+                <li>Freebies: <strong>150 White Angel Fragments</strong></li>
+                <li>Price: <strong class="price-tag">$20 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #5 ($20 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+
+          <!-- Package #6 -->
+          <div class="prd featured" id="pkg-card-6">
+            <div>
+              <h3 id="package6">
+                <span>Package #6</span>
+                <span class="badge-promo">Best Value</span>
+              </h3>
+              <ul>
+                <li>Gold: <strong>1,000,000,000</strong></li>
+                <li>Diamonds: <strong>16,000</strong></li>
+                <li>Freebies: <strong>500 White Angel Fragments + Limited GM Necklace, GM Ring (Left), and GM Ring (Right) (1 pc each, available until Dec 31, 2026)</strong></li>
+                <li>Price: <strong class="price-tag">$50 USD</strong></li>
+              </ul>
+            </div>
+            <div>
+              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #6 ($50 USD)')">Select</button>
+              <div class="qr-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="how-to-box">
+          <h2>How to Purchase &amp; Redeem</h2>
+          <ol>
+            <li>Choose your preferred package from the list above and click <strong>Select</strong>.</li>
+            <li>Scan or download the GCash QR code displayed below the package details.</li>
+            <li>Once you complete the payment transfer, take a clear screenshot of your receipt as proof of payment.</li>
+            <li>Email your proof of payment along with your in-game username to <a href="mailto:koruruz90@gmail.com">koruruz90@gmail.com</a>.</li>
+            <li>Please allow a few hours for an admin to verify your payment. Once confirmed, we will reply with your one-time redeem code.</li>
+          </ol>
+        </div>
+      </div>
+
+      <br>
+      <div id="frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;">
+        <iframe data-aa="2462668" src="//acceptable.a-ads.com/2462668/?size=Adaptive"
+          style="border:0; padding:0; width:70%; height:auto; overflow:hidden; display:block; margin:auto;"></iframe>
+      </div>
+      <br>
+
+      <a href="/" id="w-play">Back to the Game &raquo;</a>
+      <p class="w-small">This is a work of fiction. All names, items, maps, and characters are entirely fictional.</p>
+      <p class="w-small">
+        <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a> |
+        <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> |
+        <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> |
+        <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
+        #RealmOfRanCraft #RanOnline #Minecraft
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const QR_IMAGE_URL = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgzsQpH4IJNOiMZp1c-T8ZytpxsBFlFB-e3l-wm_gmG3cQAz6RRwVAI6qa6OMe9TeVnHWhAMj9bNWAl0UkmlCcsm8s8bVXoXmQbBTMmp22Rau3Mw4LunXBd0DDHOI-dMJFl_ZumjlkiYUw4lV5K3EWMuWGh1pvmg8HXhBAJRiHiGcHYnUZfs7Tfl9P_45vl/s1339/GCash_QR_Code%20%281%29.png";
+
+    function toggleQR(buttonEl, packageLabel) {
+      const currentCard = buttonEl.closest(".prd");
+      const currentQrBox = currentCard.querySelector(".qr-box");
+      const isAlreadyOpen = currentQrBox.classList.contains("show");
+
+      document.querySelectorAll(".prd").forEach(card => {
+        card.classList.remove("active");
+        const box = card.querySelector(".qr-box");
+        const btn = card.querySelector(".select-btn");
+        box.classList.remove("show");
+        btn.textContent = "Select";
+      });
+
+      if (!isAlreadyOpen) {
+        currentCard.classList.add("active");
+        buttonEl.textContent = "Hide QR Code";
+        currentQrBox.innerHTML = `
+          <img src="${QR_IMAGE_URL}" alt="GCash Payment QR Code for ${packageLabel}">
+          <p class="qr-caption">Scan to pay for <strong>${packageLabel}</strong></p>
+          <a href="${QR_IMAGE_URL}" target="_blank" rel="noopener" download="GCash_QR_Code.png" class="qr-download">Open / Download QR</a>
+        `;
+        currentQrBox.classList.add("show");
+      }
+    }
+  </script>
+</body>
+</html>

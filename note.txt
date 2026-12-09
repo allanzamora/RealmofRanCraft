@@ -1,4 +1,3 @@
-
 <style>
 .meurl {color:#A8D9DB;font-weight:bold;}
 .leftt {width:100%;text-align:left;}
@@ -11,12 +10,7 @@
 <button id="w-play">Play Now &raquo;</button>
 
 <br><br>
-<div class="leftt">
-<h3>RMT Supported</h3>
-<p>Grind, farm, and trade freely! Realm of RanCraft officially supports Open Real-Money Trading (RMT). Players are free to buy, sell, and trade rare gear, accessories, and gold directly with one another without fear of account bans.</p>
-<h4>RMT Disclaimer & Safety Warning</h4>
-<p>While Realm of RanCraft allows player-to-player Real-Money Trading (RMT), all external cash transactions (GCash, Maya, PayPal, etc.) are conducted strictly at your own risk. The developers do not mediate private trades and are not liable for scams, chargebacks, or lost items. Always trade with trusted players or use verified community midmen—never share your account password or login credentials with anyone.</p>
-</div>
+
 
 
 <br>
@@ -25,7 +19,16 @@
                             style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
         </div>
 <br>
-<p class="w-small">This a work of fiction, any name, items, maps etc. are fictional.</p>
-<p class="w-small"><a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a> | <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
-Other app <a href="https://tagalog-movies.vercel.app/" target="_blank" class="meurl">Tagalog Moviex</a></p>
+
+<p class="w-small">
+    <a href="product.html" class="meurl" target="_blank">Products</a> |
+    <a href="rmt_support.html" class="meurl" target="_blank">RMT Supported</a> | 
+    <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a>
+    
+    <br><br>
+    Connect us: <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
+#RealmOfRanCraft #RanOnline #Minecraft</p>
+
+
+<p class="w-small">© 2026 Realm of RanCraft | This a work of fiction, any name, items, maps etc. are fictional.</p>
 </div></div></div>

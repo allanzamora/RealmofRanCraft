@@ -120,6 +120,7 @@ function meSafeVisual(m, ed) {      // move (or, on an emptied map, redraw) the 
 }
 function mapEditBuild(m) {
   var ed = CUR_EDIT; if (!ed) return;
+  var mgN0 = worldGroup.children.length;
   try { meSafeVisual(m, ed); } catch (e) {}
   var pt = OBS_TAG, pf = OBS_FY; OBS_TAG = 'ed';
   try {
@@ -181,7 +182,56 @@ function mapEditBuild(m) {
     }
     if (FL.floors.length || FL.stairs.length || BL.on) FL.on = true;
   } finally { OBS_TAG = pt; OBS_FY = pf; }
+  try { meMergeStatic(mgN0); } catch (e) { console.warn('map merge skipped', e); }
 }
+
+/* ---- Merge static map objects (trees, buildings, walls, floors...) into a few big meshes per 50x50 area + material: far fewer draw calls. Animated items and the Map Editor itself are left alone. ---- */
+var MAP_MERGE = true;
+function meMergeStatic(n0) {
+  if (!MAP_MERGE || (typeof ME !== 'undefined' && ME.on) || S.gfx === 'low') return;
+  var kids = worldGroup.children.slice(n0), meshes = [], keep = [];
+  kids.forEach(function (c) {
+    if (c.isInstancedMesh || (c.userData && c.userData.an)) { keep.push(c); return; }
+    var ok = true, list = [];
+    c.traverse(function (o) { if (o.isMesh) { if (o.isInstancedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position || !o.material || Array.isArray(o.material) || o.userData.an) ok = false; else list.push(o); } else if (o.userData && o.userData.an && o !== c) ok = false; });
+    if (ok && list.length) { meshes = meshes.concat(list); c._mg = true; } else keep.push(c);
+  });
+  if (meshes.length < 8) return;
+  worldGroup.updateMatrixWorld(true);
+  var CELL = 50, buckets = {}, nm = new THREE.Matrix3();
+  meshes.forEach(function (o) {
+    var g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, idx = g.index, mw = o.matrixWorld;
+    if (pos.count > 3000) return;
+    var key = Math.floor(mw.elements[12] / CELL) + ',' + Math.floor(mw.elements[14] / CELL) + ',' + o.material.uuid + (o.castShadow ? 's' : 'n'), bk = buckets[key];
+    if (!bk) bk = buckets[key] = { mat: o.material, sh: o.castShadow, rs: o.receiveShadow, P: [], N: [], U: [], I: [], n: 0, hasUV: !!uv, objs: [] };
+    if (!!uv !== bk.hasUV) return;
+    nm.getNormalMatrix(mw);
+    var v = new THREE.Vector3(), i;
+    for (i = 0; i < pos.count; i++) { v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(mw); bk.P.push(v.x, v.y, v.z);
+      if (nor) { v.set(nor.getX(i), nor.getY(i), nor.getZ(i)).applyMatrix3(nm).normalize(); bk.N.push(v.x, v.y, v.z); } else bk.N.push(0, 1, 0);
+      if (uv) bk.U.push(uv.getX(i), uv.getY(i)); }
+    if (idx) for (i = 0; i < idx.count; i++) bk.I.push(idx.getX(i) + bk.n); else for (i = 0; i < pos.count; i++) bk.I.push(i + bk.n);
+    bk.n += pos.count; bk.objs.push(o);
+  });
+  var made = [];
+  Object.keys(buckets).forEach(function (k) {
+    var bk = buckets[k]; if (bk.objs.length < 2) return;
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(bk.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(bk.N, 3));
+    if (bk.hasUV) g.setAttribute('uv', new THREE.Float32BufferAttribute(bk.U, 2));
+    g.setIndex(bk.n > 65000 ? new THREE.Uint32BufferAttribute(bk.I, 1) : new THREE.Uint16BufferAttribute(bk.I, 1));
+    g.computeBoundingSphere();
+    var bad = !g.boundingSphere || !isFinite(g.boundingSphere.radius); if (bad) return;
+    var me = new THREE.Mesh(g, bk.mat); me.castShadow = bk.sh; me.receiveShadow = bk.rs; me.userData.mapMerged = true; made.push({ me: me, bk: bk });
+  });
+  if (!made.length) return;
+  made.forEach(function (m) {   // drop the originals that were merged, add the merged meshes
+    m.bk.objs.forEach(function (o) { o.visible = false; if (o.parent) o.parent.remove(o); try { o.geometry.dispose(); } catch (e) {} });
+    worldGroup.add(m.me);
+  });
+  kids.forEach(function (c) { if (c._mg && !c.children.length && !c.isMesh && c.parent) c.parent.remove(c); });
+}
+
 
 /* ===================== CUSTOM MAPS (created with "New map" in the Map Editor) =====================
    The editor writes src/js/custom_maps.js: one defCustomMap({...}) line per map + that map's MAP_EDITS. */

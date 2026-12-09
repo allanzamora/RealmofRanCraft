@@ -78,6 +78,17 @@ function iePreview() {
   P.c.forceSheath = false; P.c.drawT = 5; try { applyEquipVisuals(); } catch (x) { IE.msg = 'Error: ' + x.message; }
   ieIsolate();
 }
+function iePerf(sl, parts) {      // how heavy is this item for phones? count draw calls (each separate mesh the phone must draw) with and without merging
+  var pair = sl === 'pants' || sl === 'gloves', sides = pair ? 2 : 1, raw = 0, groups = {}, sep = 0;
+  parts.forEach(function (p) {
+    if (p.v === 0) return; var copies = sides * (!pair && p.m ? 2 : 1); raw += copies;
+    if (itemMergeable(Object.assign({}, p, { v: 1 }))) { var low = sl === 'pants' && (p.b === 'shin' || (!p.b && (p.y || 0) < -0.4)), arm = sl === 'armor' && (p.b === 'arm' || (!p.b && Math.abs(p.x || 0) > 0.3 && (p.y || 0) > 0.1)); groups[(low ? 'k' : arm ? 'a' : 'g')] = 1; }
+    else sep += copies;
+  });
+  var merged = sep; Object.keys(groups).forEach(function (k) { merged += k === 'a' ? 2 : sides; });
+  var n = ITEM_MERGE ? merged : raw, lvl = n <= 6 ? 0 : n <= 14 ? 1 : 2;
+  return { text: (lvl === 0 ? '✅ Light' : lvl === 1 ? '⚠ Getting heavy' : '🔥 Heavy') + ' - ' + parts.length + ' shapes = about ' + n + ' draw calls per player' + (ITEM_MERGE ? ' (merged; ' + raw + ' without merging)' : ' (merging is OFF)') + '. Spinning, glowing and see-through shapes cost the most. Aim for 6 or less per item; 10 players in one room multiply it.', bg: ['#17402a', '#4a3d12', '#4a1a1a'][lvl] };
+}
 function ieRestore() {
   var c = P.c; if (!c) return; (c.ieHid || []).forEach(function (m) { m.visible = true; }); c.ieHid = [];
   try { if (c.tag && c.tag.spr) c.tag.spr.visible = true; } catch (x) {} try { if (typeof petObj !== 'undefined' && petObj) petObj.visible = true; } catch (x) {}
@@ -131,6 +142,7 @@ function openItemEditor() {
   ieList().forEach(function (g) { var og = document.createElement('optgroup'); og.label = g[0]; g[1].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; og.appendChild(op); }); sel.appendChild(og); });
   sel.addEventListener('change', function () { IE.id = sel.value; IE.sel = 0; IE.msg = ''; if (IE.tab === 'fx' && ieIsCostume()) IE.tab = 'stats'; ieSnapId(); iePreview(); cam.dist = IE_SLOT_DIST[ieSlot()] || 4; render(); });
   function ieSnapId() { itemSnap(IE.id); }
+  var mb = B('⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'), function () { ITEM_MERGE = !ITEM_MERGE; mb.textContent = '⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'); iePreview(); render(); }, top, '#1f5a7a');
   var vb = B('🧍 View: Item only', function () { IE.view = IE.view === 'item' ? 'body' : 'item'; vb.textContent = IE.view === 'item' ? '🧍 View: Item only' : '🧍 View: On character'; iePreview(); }, top, '#2a4a9a');
   B('👁 View', function () { IE.yaw = (IE.yaw + 1) % 4; cam.yaw = [0, 1.57, 3.14, -1.57][IE.yaw]; }, top);
   var sp = B('🔄 Spin: off', function () { IE.spin = !IE.spin; sp.textContent = '🔄 Spin: ' + (IE.spin ? 'on' : 'off'); }, top);
@@ -210,6 +222,7 @@ function openItemEditor() {
       var parts = (d.edParts || []), ed = ieE();
       var def = { weapon: [0, 0.9, 0], helmet: [0, 0.45, 0.1], armor: [0, 0.35, 0.22], wings: [0.3, 0.5, -0.1], gloves: [0, -0.2, 0.12], pants: [0, -0.25, 0.14] }[sl];
       function addPart(pr) { var e2 = ieE(true); e2.parts = e2.parts || []; var q = Object.assign({ s: 'box', x: def[0], y: def[1], z: def[2], w: 0.1, h: 0.1, d: 0.1, rx: 0, ry: 0, rz: 0, c: 0xffd54f, g: 1, m: sl === 'weapon' ? 0 : 1 }, pr || {}); e2.parts.push(q); IE.sel = e2.parts.length - 1; ieCommit(); render(); }
+      var pf = iePerf(sl, parts), pe = mk('div', 'margin:3px 0;padding:5px 7px;border-radius:7px;font-size:11px;background:' + pf.bg, null, body); pe.textContent = pf.text;
       var br = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0;align-items:center', null, body);
       B('+ Add shape', function () { addPart(); }, br, '#1f7a3a');
       br.appendChild(selIn([['', 'Quick add…'], ['gem', 'Gem'], ['spike', 'Spike'], ['horn', 'Horn pair'], ['halo', 'Spinning halo'], ['orb', 'Orbiting orb'], ['fin', 'Glow fin']], '', function (v) { if (v) addPart(IE_PRESETS[v]); }));
