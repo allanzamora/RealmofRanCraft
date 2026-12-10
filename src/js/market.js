@@ -44,7 +44,7 @@ function renderMarket(body) {
       var own = x.sn === P.name && MK.mineIds && MK.mineIds[x.id];
       h('span', 'tag eq', mkPriceTxt(x.p, x.cur), r.row);
       var afford = x.cur === 'd' ? P.diamonds >= x.p : P.gold >= x.p;
-      btn(r.row, 'Buy', function () { if ((x.cur === 'd' ? P.diamonds : P.gold) < x.p) { log('Not enough ' + (x.cur === 'd' ? 'diamonds' : 'gold') + '.', '#ff9a9a'); return; } mkSend({ t: 'mxb', id: x.id }); }, { cls: 'good', disabled: !afford || own });
+      btn(r.row, 'Buy', function () { if ((x.cur === 'd' ? P.diamonds : P.gold) < x.p) { log('Not enough ' + (x.cur === 'd' ? 'diamonds' : 'gold') + '.', '#ff9a9a'); return; } mkBuy(x.id); }, { cls: 'good', disabled: !afford || own });
     });
     return;
   }
@@ -86,17 +86,23 @@ function marketOnMsg(m) {
     case 'mxl': if (m.slot === MK.slot && m.cur === MK.cur) { MK.list = m.l || []; MK.n = m.n || 0; MK.loading = false; re(); } return true;
     case 'mxmine': MK.mine = m.l || []; MK.earn = m.e || { g: 0, d: 0 }; MK.mineIds = {}; MK.mine.forEach(function (x) { MK.mineIds[x.id] = 1; }); re(); return true;
     case 'mxo':
-      if (m.ok && MK.pend && ITEMS[MK.pend]) { var nm = itemName(MK.pend); P.gold = Math.max(0, P.gold - MK_FEE); removeInstance(MK.pend); MK.pend = null; MK.sel = null; MK.price = ''; saveGame(); log('Listed ' + nm + ' on the Market.', '#ffd54f'); mkSend({ t: 'mxm' }); }
+      if (m.ok && MK.pend && ITEMS[MK.pend]) { var nm = itemName(MK.pend); P.gold = Math.max(0, P.gold - MK_FEE); removeInstance(MK.pend); MK.pend = null; MK.sel = null; MK.price = ''; cloudNow(); log('Listed ' + nm + ' on the Market.', '#ffd54f'); mkSend({ t: 'mxm' }); }
       else if (!m.ok) { MK.pend = null; log(m.msg || 'Could not list the item.', '#ff9a9a'); }
       rerender(); return true;
     case 'mxbk':
       if (!m.ok) { log(m.msg || 'Could not buy.', '#ff9a9a'); mkFetch(); return true; }
       if ((m.cur === 'd' ? P.diamonds : P.gold) < m.p) { mkSend({ t: 'mxs', slot: m.slot, it: m.it, p: m.p, cur: m.cur }); log('Not enough currency - item returned to the market.', '#ff9a9a'); return true; }
       if (m.cur === 'd') P.diamonds -= m.p; else P.gold -= m.p;
-      lootGive(m.it); log('Bought for ' + mkPriceTxt(m.p, m.cur) + '.', '#ffd54f'); saveGame(); mkFetch(); return true;
-    case 'mxcx': if (m.ok) { lootGive(m.it); log('Listing cancelled - item returned.', '#ffd54f'); } mkSend({ t: 'mxm' }); return true;
-    case 'mxcl': if (m.g || m.d) { P.gold += m.g | 0; P.diamonds += m.d | 0; saveGame(); sfx('coin'); log('Collected ' + (m.g ? mkPriceTxt(m.g, 'g') + ' ' : '') + (m.d ? mkPriceTxt(m.d, 'd') : ''), '#ffd54f'); } else log('Nothing to collect.', '#9fd8ff'); mkSend({ t: 'mxm' }); return true;
+      lootGive(m.it); log('Bought for ' + mkPriceTxt(m.p, m.cur) + '.', '#ffd54f'); cloudNow(); mkFetch(); return true;
+    case 'mxcx': if (m.ok) { lootGive(m.it); log('Listing cancelled - item returned.', '#ffd54f'); cloudNow(); } mkSend({ t: 'mxm' }); return true;
+    case 'mxcl': if (m.g || m.d) { P.gold += m.g | 0; P.diamonds += m.d | 0; cloudNow(); sfx('coin'); log('Collected ' + (m.g ? mkPriceTxt(m.g, 'g') + ' ' : '') + (m.d ? mkPriceTxt(m.d, 'd') : ''), '#ffd54f'); } else log('Nothing to collect.', '#9fd8ff'); mkSend({ t: 'mxm' }); return true;
     case 'mxe': log('🛒 ' + m.msg, '#ffd54f'); sfx('coin'); return true;
   }
   return false;
+}
+
+/* before asking the server to buy, push my latest save to the cloud: the server checks my balance from the cloud save */
+function mkBuy(id) {
+  var sent = false, go = function () { if (sent) return; sent = true; mkSend({ t: 'mxb', id: id }); };
+  try { saveGame(); var pr = (typeof cloudPush === 'function') ? cloudPush(true) : null; if (pr && pr.then) { pr.then(go, go); setTimeout(go, 6000); } else go(); } catch (e) { go(); }
 }

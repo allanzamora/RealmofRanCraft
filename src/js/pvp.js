@@ -48,6 +48,8 @@ function pvpDress(L, eq, cw, fn) {
   try { fn(); } catch (e) {} finally { P.look = sv[0]; P.equip = sv[1]; P.costumeWorn = sv[2]; P.upg = sv[3]; }
 }   // mount + pet ride inside cw (no server change needed)
 function pvpMe() { return { uid: socUid(), name: P.name, lvl: P.lvl, look: P.look, eq: pvpEq(), cw: pvpCw(), mh: maxHp() }; }
+/* proves to the server which account this is (Firebase login token) - the server only trusts a verified account id for the Market Place */
+function pvpAuthTok() { try { if (typeof CLOUD !== 'undefined' && CLOUD.user && CLOUD.user.getIdToken) CLOUD.user.getIdToken().then(function (tok) { pvpSend({ t: 'auth', tok: tok }); }, function () {}); } catch (e) {} }
 function pvpEqKey() { try { return JSON.stringify([pvpEq(), pvpCw(), P.look, P.lvl]); } catch (e) { return ''; } }
 
 function pvpWanted(m) { return !!(m && !m.key && !m.moba); }          // every map except dungeons (and the scripted 5v5) shows other real players
@@ -78,7 +80,7 @@ function pvpConnect() {
   clearTimeout(PVP.retry); PVP.status = 'connecting';
   var ws; try { ws = new WebSocket(url); } catch (e) { PVP.status = 'error'; pvpRetry(); return; }
   PVP.ws = ws;
-  ws.onopen = function () { PVP.status = 'online'; PVP.tries = 0; pvpSend(Object.assign({ t: 'join', b: BUILD_NO, map: PVP.room }, pvpMe())); PVP.eqKey = pvpEqKey(); };
+  ws.onopen = function () { PVP.status = 'online'; PVP.tries = 0; pvpSend(Object.assign({ t: 'join', b: BUILD_NO, map: PVP.room }, pvpMe())); PVP.eqKey = pvpEqKey(); pvpAuthTok(); };
   ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } pvpOnMsg(m); };
   ws.onclose = function () { if (PVP.ws === ws) { PVP.ws = null; PVP.status = 'off'; pvpClearPeers(); if (PVP.on) { log('PvP server disconnected - reconnecting...', '#ff9a9a'); pvpRetry(); } } };
   ws.onerror = function () { PVP.status = 'error'; };
@@ -154,6 +156,7 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
 }
 /* ----- admin messages from the server: reload everyone, maintenance, drop rollback ----- */
 function adminMsg(m) {
+  if (m.t === 'ban') { banScreen(m.msg); return; }
   if (m.t === 'reload') {
     log('The game was updated - reloading...', '#ffd24a');
     try { saveGame(); } catch (e) {}
@@ -198,7 +201,7 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
-  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv') { adminMsg(m); return; }
+  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'ban') { adminMsg(m); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();

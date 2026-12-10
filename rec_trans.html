@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trade Records - Realm of RanCraft</title>
+<style>
+  :root { --bg:#0b1020; --card:#151c33; --line:#26304f; --txt:#eef2ff; --dim:#8b97bd; --dia:#5fe3ff; --mk:#ffd54f; --rd:#7dff9a; --ot:#c8a0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 500px at 50% -120px,#1d2b5c 0%,var(--bg) 60%); color:var(--txt); font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
+  .wrap { max-width:680px; margin:0 auto; padding:16px; }
+  h1 { margin:6px 0 2px; font-size:24px; text-align:center; } h1 span { color:var(--dia); }
+  .sub { text-align:center; color:var(--dim); font-size:13px; margin-bottom:12px; }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .tabs button { flex:1; min-width:80px; padding:9px 6px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-weight:700; font-size:13px; }
+  .tabs button.on { background:#22305e; border-color:#5fe3ff; }
+  .bar { display:flex; gap:8px; margin-bottom:10px; }
+  .bar input { flex:1; min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; }
+  .bar button { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#22305e; color:var(--txt); font-weight:700; }
+  .sum { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:12px; }
+  .sum div { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 4px; text-align:center; font-size:11px; color:var(--dim); }
+  .sum b { display:block; font-size:15px; color:var(--dia); }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .row { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ot); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  .row.market { border-left-color:var(--mk); } .row.trade { border-left-color:var(--dia); } .trade .tag { color:var(--dia); } .row.redeem { border-left-color:var(--rd); }
+  .row .nm { flex:1; min-width:0; } .row .nm b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .nm small { color:var(--dim); display:block; overflow-wrap:anywhere; } .row .nm .gv { color:var(--txt); font-size:13px; margin-top:3px; }
+  .tag { font-size:11px; font-weight:800; text-transform:uppercase; } .market .tag { color:var(--mk); } .redeem .tag { color:var(--rd); } .other .tag { color:var(--ot); }
+  .row .dv { color:var(--dim); font-size:11px; font-weight:800; white-space:nowrap; text-align:right; } .row .dv small { display:block; color:var(--dim); font-weight:400; font-size:11px; }
+  .msg { text-align:center; color:var(--dim); padding:24px 8px; } .err { color:#ff9a9a; }
+  .foot { text-align:center; color:var(--dim); font-size:12px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🤝 <span>Trade Records</span></h1>
+  <div class="sub">Every player-to-player trade and Market Place sale</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="bar"><input id="q" type="search" placeholder="Search player, item or gold…" autocomplete="off"><button id="rf">↻</button></div>
+  <div class="sum" id="sum"></div>
+  <div class="list" id="list"><div class="msg">Loading…</div></div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+/* Settings: your Firebase Realtime Database address (same as the game) and how many recent entries to load. */
+var DB_URL = 'https://html-codes-encrytper.firebaseio.com';
+var LAST_N = 500, REFRESH_SEC = 60;
+var TABS = [['all', 'All'], ['trade', 'Player Trades'], ['market', 'Market Place']], tab = 'all', rows = [];
+function el(i) { return document.getElementById(i); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function when(t) { return t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+function arr(a) { return Array.isArray(a) ? a.map(String) : (a && typeof a === 'object' ? Object.keys(a).map(function (k) { return String(a[k]); }) : []); }
+function load() {
+  el('rf').disabled = true;
+  fetch(DB_URL.replace(/\/$/, '') + '/rectrans.json?orderBy=' + encodeURIComponent('"t"') + '&limitToLast=' + LAST_N, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('rules'); return r.json();
+  }).then(function (j) {
+    if (j && j.error) throw new Error(/index/i.test(j.error) ? 'index' : 'rules');
+    rows = Object.keys(j || {}).map(function (k) { var v = j[k] || {}; return { ty: v.ty === 'market' ? 'market' : 'trade', a: String(v.a || '?'), b: String(v.b || '?'), ag: v.ag | 0, bg: v.bg | 0, ai: arr(v.ai), bi: arr(v.bi), it: String(v.it || ''), p: v.p | 0, cur: v.cur === 'd' ? '💎' : 'gold', net: v.net | 0, t: v.t || 0 }; });
+    rows.sort(function (a, b) { return b.t - a.t; });
+    el('foot').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · last ' + LAST_N + ' entries · refreshes every ' + REFRESH_SEC + 's';
+    draw();
+  }).catch(function (e) {
+    var m = String(e.message || e), t = 'Could not load. Check your internet and try again.';
+    if (m === 'rules') t = 'Not readable yet. In Firebase → Realtime Database → Rules add the "rectrans" block from FIREBASE_SETUP.txt (section 9) and Publish.';
+    if (m === 'index') t = 'Add  ".indexOn": ["t"]  under "rectrans" in your Realtime Database rules (FIREBASE_SETUP.txt, section 9) and Publish.';
+    el('list').innerHTML = '<div class="msg err">' + esc(t) + '</div>';
+  }).then(function () { el('rf').disabled = false; });
+}
+function side(who, g, items) { var parts = []; if (g) parts.push(fmt(g) + ' gold'); items.forEach(function (i) { parts.push(i); }); return esc(who) + ' gave: ' + (parts.length ? esc(parts.join(', ')) : 'nothing'); }
+function body(x) {
+  if (x.ty === 'market') return '<span class="tag">Market Place</span><b>' + esc(x.a) + ' bought from ' + esc(x.b) + '</b><div class="gv">' + esc(x.it || 'item') + ' for ' + fmt(x.p) + ' ' + x.cur + '</div><small>seller receives ' + fmt(x.net) + ' after tax</small>';
+  return '<span class="tag">Player trade</span><b>' + esc(x.a) + ' ⇄ ' + esc(x.b) + '</b><div class="gv">' + side(x.b, x.bg, x.bi) + '</div><div class="gv">' + side(x.a, x.ag, x.ai) + '</div>';
+}
+function draw() {
+  var f = el('q').value.trim().toLowerCase();
+  el('tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  Array.prototype.forEach.call(el('tabs').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
+  var nt = 0, nm = 0; rows.forEach(function (x) { if (x.ty === 'market') nm++; else nt++; });
+  el('sum').innerHTML = [['Total', nt + nm], ['Player trades', nt], ['Market sales', nm]].map(function (s) { return '<div><b>' + fmt(s[1]) + '</b>' + s[0] + '</div>'; }).join('');
+  var show = rows.filter(function (x) { return (tab === 'all' || x.ty === tab) && (!f || (x.a + ' ' + x.b + ' ' + x.it + ' ' + x.ai.join(' ') + ' ' + x.bi.join(' ')).toLowerCase().indexOf(f) >= 0); });
+  el('list').innerHTML = show.length ? show.map(function (x) {
+    return '<div class="row ' + x.ty + '"><div class="nm">' + body(x) + '</div><div class="dv">' + esc(when(x.t)) + '</div></div>';
+  }).join('') : '<div class="msg">No records yet.</div>';
+}
+el('q').addEventListener('input', draw); el('rf').addEventListener('click', load);
+load(); setInterval(load, REFRESH_SEC * 1000);
+</script>
+</body>
+</html>

@@ -139,7 +139,8 @@ function openItemEditor() {
   var icss = 'padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px;min-width:0';
   var top = mk('div', 'pointer-events:auto;background:rgba(22,27,46,.92);padding:4px;display:flex;flex-wrap:wrap;align-items:center');
   var sel = mk('select', 'max-width:46vw;padding:6px;background:#222a44;color:#fff;border:1px solid #556;border-radius:6px;font-weight:700', null, top);
-  ieList().forEach(function (g) { var og = document.createElement('optgroup'); og.label = g[0]; g[1].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; og.appendChild(op); }); sel.appendChild(og); });
+  function ieFill() { sel.innerHTML = ''; ieList().forEach(function (g) { var og = document.createElement('optgroup'); og.label = g[0]; g[1].forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; og.appendChild(op); }); sel.appendChild(og); }); sel.value = IE.id; }
+  ieFill();
   sel.addEventListener('change', function () { IE.id = sel.value; IE.sel = 0; IE.msg = ''; if (IE.tab === 'fx' && ieIsCostume()) IE.tab = 'stats'; ieSnapId(); iePreview(); cam.dist = IE_SLOT_DIST[ieSlot()] || 4; render(); });
   function ieSnapId() { itemSnap(IE.id); }
   var mb = B('⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'), function () { ITEM_MERGE = !ITEM_MERGE; mb.textContent = '⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'); iePreview(); render(); }, top, '#1f5a7a');
@@ -151,7 +152,21 @@ function openItemEditor() {
   holdBtn('🔍＋', 0.96); holdBtn('🔍－', 1.04);
   B('💾 Save code', function () { var c = ieCode(); ieDialog('Save code (' + c.n + ' items edited) - paste over the block in item_edits.js', c.text, true); }, top, '#1f7a3a');
   B('📥 Load code', function () { ieDialog('Paste a saved block here', '', false, function (t) { (0, eval)(t); itemEditApplyAll(); iePreview(); render(); }); }, top);
-  B('✖ Reset item', function () { delete ITEM_EDITS[IE.id]; ieCommit(); IE.sel = 0; render(); }, top);
+  B('➕ New item', function () {
+    ieiNewItemDialog(function (n) {
+      ITEM_EDITS[n.id] = { nw: 1, slot: n.slot, name: n.name, price: n.price, st: n.st }; itemEditApplyAll(); itemSnap(n.id);
+      IE.id = n.id; IE.sel = 0; IE.tab = 'stats'; IE.msg = 'Created "' + n.name + '". Set its look in Design / Shapes, then 💾 Save code.'; ieCommit(); ieFill(); iePreview(); cam.dist = IE_SLOT_DIST[ieSlot()] || 4; render();
+    });
+  }, top, '#7a4a1f');
+  B('✖ Reset item', function () {
+    var e0 = ITEM_EDITS[IE.id];
+    if (e0 && e0.nw) {      // a NEW item: delete it completely (after asking)
+      if (!window.confirm('Delete the new item "' + (e0.name || IE.id) + '" for good?')) return;
+      delete ITEM_EDITS[IE.id]; delete COSTUME_DEFS[IE.id]; delete ITEM_SNAP[IE.id]; try { localStorage.setItem('ie_wip', JSON.stringify(ITEM_EDITS)); } catch (x) {}
+      IE.id = Object.keys(ITEMS).filter(function (k) { return ITEMS[k].type === 'gear' && ITEMS[k].slot === 'weapon' && k !== 'ie_none'; })[0] || 'weapon1'; IE.sel = 0; IE.msg = 'Item deleted.'; ieFill(); iePreview(); render(); return;
+    }
+    delete ITEM_EDITS[IE.id]; ieCommit(); IE.sel = 0; render();
+  }, top);
   mk('div', 'flex:1;pointer-events:none');
   var panel = mk('div', 'pointer-events:auto;background:rgba(16,20,36,.95);height:46vh;overflow-y:auto;padding:6px;border-top:2px solid #445;touch-action:pan-y'), body = panel;
   function field(label, parent, input) { var r = mk('div', 'display:flex;align-items:center;gap:6px;margin:3px 0', null, parent); mk('span', 'width:104px;flex:none;font-size:11px;color:#bcd', label, r); r.appendChild(input); return r; }
@@ -179,8 +194,11 @@ function openItemEditor() {
         BASE_KEYS.concat(IE_EXTRA).forEach(function (k) { field(k[1] + (k[2] ? ' (%)' : ''), body, numIn(d[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); render(); })); });
         mk('div', 'color:#9ab;margin:4px 0', 'Each stat is the item\'s base value. Items dropped before the change keep their bonus rolls; the base stats update on next load.', body);
       } else {
-        Object.keys(d.stats || {}).forEach(function (k) { field(k, body, numIn(d.stats[k], function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k] = v; ieCommit(); })); });
-        mk('div', 'color:#9ab;margin:4px 0', 'Costume bonus stats (HP, Attack, EXP% etc. as the shop lists them).', body);
+        field('Price (💎 Diamonds)', body, numIn(d.diamonds || 0, function (v) { var ed = ieE(true); ed.price = Math.max(0, v | 0); ieCommit(); }));
+        var dsc = mk('input', icss + ';flex:1', null, null); dsc.type = 'text'; dsc.value = d.desc || ''; dsc.addEventListener('change', function () { var ed = ieE(true); ed.desc = dsc.value.trim(); ieCommit(); }); field('Description', body, dsc);
+        mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Costume bonus stats - type a number, 0 = none', body);
+        IEI_STATS.forEach(function (k) { field(k[1], body, numIn((d.stats || {})[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); })); });
+        mk('div', 'color:#9ab;margin:4px 0', 'The shop lists the price in Diamonds and these bonuses. Worn costumes add the bonuses to the hero.', body);
       }
     } else if (IE.tab === 'fx') {
       if (cost) { mk('div', 'color:#9ab;margin:4px 0', 'Costumes have fixed effects - use the Design and Parts tabs to add glowing parts and sparkles.', body); }
@@ -225,6 +243,9 @@ function openItemEditor() {
       var pf = iePerf(sl, parts), pe = mk('div', 'margin:3px 0;padding:5px 7px;border-radius:7px;font-size:11px;background:' + pf.bg, null, body); pe.textContent = pf.text;
       var br = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0;align-items:center', null, body);
       B('+ Add shape', function () { addPart(); }, br, '#1f7a3a');
+      function addImg(r) { var wv = { weapon: 0.35, helmet: 0.3, armor: 0.4, wings: 0.5, gloves: 0.18, pants: 0.25 }[sl] || 0.3; addPart({ s: 'img', im: r.url, ar: +r.ar.toFixed(3), w: +wv.toFixed(3), h: +(wv * r.ar).toFixed(3), d: 0.02, g: 0, m: 0 }); }
+      B('🖼 Add picture', function () { ieiPickImage(addImg); }, br, '#2a4a9a');
+      B('✏ Draw', function () { ieiDrawDialog(addImg); }, br, '#2a4a9a');
       br.appendChild(selIn([['', 'Quick add…'], ['gem', 'Gem'], ['spike', 'Spike'], ['horn', 'Horn pair'], ['halo', 'Spinning halo'], ['orb', 'Orbiting orb'], ['fin', 'Glow fin']], '', function (v) { if (v) addPart(IE_PRESETS[v]); }));
       /* shape list (like the Map Editor's obstacle list) */
       mk('div', 'font-weight:700;margin:4px 0 2px;color:#ffd54f', 'Shapes in this item (' + parts.length + ')', body);
@@ -233,7 +254,7 @@ function openItemEditor() {
       parts.forEach(function (q, i) {
         var row = mk('div', 'display:flex;align-items:center;gap:4px;padding:3px 4px;border-bottom:1px solid #223;' + (i === IE.sel ? 'background:#1d3a6a' : ''), null, lst);
         var sw = mk('span', 'width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #fff6;background:' + ieHex(q.c), null, row);
-        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1] + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : ''), row);
+        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (q.s === 'img' ? '🖼 Picture' : (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1]) + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : ''), row);
         nmB.addEventListener('click', function () { IE.sel = i; iePreview(); render(); });
         function mini(l, f) { var b = mk('button', 'padding:4px 7px;border-radius:6px;border:1px solid #556;background:#222a44;color:#fff;font-size:12px', l, row); b.addEventListener('click', function (ev) { ev.stopPropagation(); f(); }); return b; }
         mini(q.v === 0 ? '🚫' : '👁', function () { if (q.v === 0) delete q.v; else q.v = 0; ieCommit(); render(); });
@@ -253,11 +274,15 @@ function openItemEditor() {
         [['◀', nudge('x', -1)], ['▶', nudge('x', 1)], ['▲', nudge('y', 1)], ['▼', nudge('y', -1)], ['⬆ front', nudge('z', 1)], ['⬇ back', nudge('z', -1)], ['⟲ 15°', rot(-1)], ['⟳ 15°', rot(1)], ['➖ size', grow(0.9)], ['➕ size', grow(1.1)]].forEach(function (a) { B(a[0], a[1], pad); });
         function ch(k) { return function (v) { q[k] = v; ieCommit(); }; }
         mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Shape details', body);
-        field('Shape', body, selIn(ITEM_PART_SHAPES, q.s || 'box', function (v) { q.s = v; ieCommit(); render(); }));
+        if (q.s === 'img') {
+          var ar0 = q.ar || (q.h && q.w ? q.h / q.w : 1);
+          slider(0.03, 2, 0.01, q.w || 0.3, function (v) { q.w = +v.toFixed(3); q.h = +(v * ar0).toFixed(3); ieCommit(); }, body, 'Picture size');
+          mk('div', 'color:#9ab;margin:2px 0', 'The picture keeps its transparent background and proportions. Use Width / Height below to stretch it, Left/right-Up/down to place it, Turn to face another way.', body);
+        } else field('Shape', body, selIn(ITEM_PART_SHAPES, q.s || 'box', function (v) { q.s = v; ieCommit(); render(); }));
         if (ieSlot() === 'pants') field('Follows', body, selIn([['', 'Auto (below knee = shin & foot)'], ['thigh', 'Thigh / hip only'], ['shin', 'Shin & foot (bends with knee)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (ieSlot() === 'armor') field('Follows', body, selIn([['', 'Auto (out at shoulder = arm)'], ['body', 'Body only'], ['arm', 'Arm (swings with shoulder)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
-        field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));
-        field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; ieCommit(); }));
+        if (q.s !== 'img') field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));
+        if (q.s !== 'img') field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; ieCommit(); }));
         if (sl !== 'gloves' && sl !== 'pants') field('Mirror (both sides)', body, chkIn(q.m, function (v) { q.m = v ? 1 : 0; ieCommit(); }));
         slider(0.1, 1, 0.05, q.a == null ? 1 : q.a, function (v) { if (v >= 1) delete q.a; else q.a = v; ieCommit(); }, body, 'Opacity');
         slider(-R[0], R[0], 0.01, q.x || 0, ch('x'), body, 'Left / right');
@@ -265,7 +290,7 @@ function openItemEditor() {
         slider(-R[3], R[3], 0.01, q.z || 0, ch('z'), body, 'Front / back');
         slider(0.01, 1.5, 0.01, q.w || 0.1, ch('w'), body, 'Width');
         slider(0.01, 2, 0.01, q.h || 0.1, ch('h'), body, 'Height');
-        slider(0.01, 1.5, 0.01, q.d || 0.1, ch('d'), body, 'Depth');
+        if (q.s !== 'img') slider(0.01, 1.5, 0.01, q.d || 0.1, ch('d'), body, 'Depth');
         slider(-3.14, 3.14, 0.02, q.rx || 0, ch('rx'), body, 'Tilt forward');
         slider(-3.14, 3.14, 0.02, q.ry || 0, ch('ry'), body, 'Turn');
         slider(-3.14, 3.14, 0.02, q.rz || 0, ch('rz'), body, 'Tilt sideways');

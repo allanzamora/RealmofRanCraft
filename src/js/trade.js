@@ -54,7 +54,7 @@ function trCommit() {
   TR.my.items.forEach(function (x) { if (x.k === 'g') trRemove(x.id); else P.inv[x.id] = Math.max(0, (P.inv[x.id] | 0) - x.n); });
   P.gold -= TR.my.gold;
   TR.their.items.forEach(function (x) { if (x.k === 'g') lootGive(x.d); else P.inv[x.id] = (P.inv[x.id] | 0) + x.n; });
-  P.gold += Math.min(1e12, Math.max(0, TR.their.gold | 0)); saveGame(); sfx('coin');
+  P.gold += Math.min(1e12, Math.max(0, TR.their.gold | 0)); saveGame(); cloudNow(); sfx('coin');
   log('✅ Trade complete with ' + TR.name + '!' + (TR.their.gold ? ' Received ' + TR.their.gold.toLocaleString('en-US') + ' G.' : ''), '#ffd54f');
   TR.last = { peer: TR.peer, until: performance.now() + 15000, mv: TR.my.v, tv: TR.their.v }; TR.on = false; if (ui.open === 'Trade') closePanel();
 }

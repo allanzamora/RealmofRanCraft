@@ -20,8 +20,9 @@
         </div>
 <br>
 
-<p class="w-small">
-    <a href="product.html" class="meurl" target="_blank">Products</a> |
+<p class="w-small">Learn more: 
+    <a href="free_redeem.html" class="meurl" target="_blank">Free Redeem Codes</a> | 
+    <a href="product.html" class="meurl" target="_blank">Products</a> | 
     <a href="rmt_support.html" class="meurl" target="_blank">RMT Supported</a> | 
     <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a>
     
