@@ -195,6 +195,7 @@ function adminMsg(m) {
 function pvpOnMsg(m) {
   if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
   if (typeof svOnMsg === 'function' && m.t && m.t.indexOf('sv') === 0 && svOnMsg(m)) return;
+  if (typeof creOnMsg === 'function' && m.t && m.t.indexOf('cr') === 0 && creOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
   if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;

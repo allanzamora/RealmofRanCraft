@@ -113,6 +113,7 @@ function gwHud() {
 }
 function gwUpdate(dt) {
   var e = document.getElementById('gw-hud');
+  if (curMap && curMap.cre) { creUpdate(dt); return; }
   if (curMap && curMap.sv) { svUpdate(dt); return; }
   if (!(curMap && curMap.gw)) { if (e) e.style.display = 'none'; return; }
   e = gwHud(); e.style.display = 'block';

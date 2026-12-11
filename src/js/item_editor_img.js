@@ -54,11 +54,12 @@ function ieiPickImage(onAdd) {
   inp.click();
 }
 /* drawing pad (transparent canvas) */
-function ieiDrawDialog(onAdd) {
-  var m = ieiModal('Draw a picture'), N = IEI_MAX, SZ = Math.min(300, Math.floor(window.innerWidth * 0.8));
+function ieiDrawDialog(onAdd, initUrl) {
+  var m = ieiModal(initUrl ? 'Edit the drawing' : 'Draw a picture'), N = IEI_MAX, SZ = Math.min(300, Math.floor(window.innerWidth * 0.8));
   var wrap = document.createElement('div'); wrap.style.cssText = 'width:' + SZ + 'px;height:' + SZ + 'px;margin:0 auto;border-radius:8px;touch-action:none;' + IEI_CHECK; m.b.appendChild(wrap);
   var cv = document.createElement('canvas'); cv.width = cv.height = N; cv.style.cssText = 'width:100%;height:100%;touch-action:none;image-rendering:pixelated;cursor:crosshair'; wrap.appendChild(cv);
   var ctx = cv.getContext('2d'), col = document.createElement('input'), sz = document.createElement('input'), er = false, hist = [], pen = null;
+  if (initUrl) { var im0 = new Image(); im0.onload = function () { var k0 = Math.min((N - 4) / im0.width, (N - 4) / im0.height), w0 = im0.width * k0, h0 = im0.height * k0; ctx.drawImage(im0, (N - w0) / 2, (N - h0) / 2, w0, h0); }; im0.src = initUrl; }
   col.type = 'color'; col.value = '#ff3a3a'; col.style.cssText = 'width:56px;height:30px'; ieiRow(m.b, 'Colour', col);
   sz.type = 'range'; sz.min = 1; sz.max = 14; sz.value = 4; sz.style.flex = '1'; ieiRow(m.b, 'Brush size', sz);
   var tools = document.createElement('div'); m.b.appendChild(tools);
@@ -75,7 +76,106 @@ function ieiDrawDialog(onAdd) {
   cv.addEventListener('pointermove', function (e) { if (!pen) return; e.preventDefault(); var p = pt(e); stroke(pen, p); pen = p; });
   function up() { pen = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   var row = document.createElement('div'); m.b.appendChild(row);
-  ieiBtn(row, 'Add to item', function () { var r = ieiFinish(cv); if (!r) { alert('Draw something first.'); return; } m.close(); onAdd(r); }, '#1f7a3a'); ieiBtn(row, 'Cancel', m.close);
+  ieiBtn(row, initUrl ? 'Save drawing' : 'Add to item', function () { var r = ieiFinish(cv); if (!r) { alert('Draw something first.'); return; } m.close(); onAdd(r); }, '#1f7a3a'); ieiBtn(row, 'Cancel', m.close);
+}
+
+/* ---------- OUTLINE DRAWING: draw a silhouette (freehand or point by point), optionally smoothed into curves; it becomes a solid 3D shape (p.s = 'ext') ---------- */
+function ieiDP(pts, eps) {            // Douglas-Peucker on an open polyline
+  if (pts.length < 3) return pts.slice();
+  var a = pts[0], b = pts[pts.length - 1], dm = 0, di = 0, i, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+  for (i = 1; i < pts.length - 1; i++) { var d = Math.abs((pts[i][0] - a[0]) * dy - (pts[i][1] - a[1]) * dx) / L; if (d > dm) { dm = d; di = i; } }
+  if (dm <= eps) return [a, b];
+  var l = ieiDP(pts.slice(0, di + 1), eps), r = ieiDP(pts.slice(di), eps); return l.slice(0, -1).concat(r);
+}
+function ieiChaikin(pts, n) {          // closed polygon -> rounded polygon
+  for (var it = 0; it < n; it++) { var o = []; for (var i = 0; i < pts.length; i++) { var a = pts[i], b = pts[(i + 1) % pts.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } pts = o; }
+  return pts;
+}
+/* raw canvas points -> {pt: flat array in -0.5..0.5 (y up), ar} or null */
+function ieiOutlinePack(raw, smooth) {
+  var pts = [], i; for (i = 0; i < raw.length; i++) { var l = pts[pts.length - 1]; if (!l || Math.abs(l[0] - raw[i][0]) + Math.abs(l[1] - raw[i][1]) > 1.5) pts.push(raw[i]); }
+  if (pts.length > 2) { var f = pts[0], e = pts[pts.length - 1]; if (Math.abs(f[0] - e[0]) + Math.abs(f[1] - e[1]) < 3) pts.pop(); }
+  if (pts.length < 3) return null;
+  if (smooth) { pts = ieiChaikin(pts, pts.length > 40 ? 1 : 2); }
+  var fi = 0, fd = -1; pts.forEach(function (q, k) { var d = Math.abs(q[0] - pts[0][0]) + Math.abs(q[1] - pts[0][1]); if (d > fd) { fd = d; fi = k; } });
+  var eps = 0.6, out = pts; while (true) { var A = ieiDP(pts.slice(0, fi + 1), eps), Z = ieiDP(pts.slice(fi).concat([pts[0]]), eps); out = A.slice(0, -1).concat(Z.slice(0, -1)); if (out.length <= 56 || eps > 40) break; eps *= 1.4; }
+  if (out.length < 3) return null;
+  var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; out.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+  var w = x1 - x0, h = y1 - y0; if (w < 3 || h < 3) return null;
+  var flat = []; out.forEach(function (q) { flat.push(+((q[0] - x0) / w - 0.5).toFixed(3), +(0.5 - (q[1] - y0) / h).toFixed(3)); });
+  return { pt: flat, ar: +(h / w).toFixed(3) };
+}
+function ieiOutlineDialog(onDone, init) {
+  var m = ieiModal(init ? 'Redraw the outline' : 'Draw a shape outline'), SZ = Math.min(300, Math.floor(window.innerWidth * 0.8)), mode = 'free', raw = [], hist = [], drawing = false, smooth = true;
+  var note = document.createElement('div'); note.style.cssText = 'color:#9ab'; note.textContent = 'Draw the outline of the shape (front view). It is closed automatically and becomes a solid you can thicken, colour and bend in the item.'; m.b.appendChild(note);
+  var wrap = document.createElement('div'); wrap.style.cssText = 'width:' + SZ + 'px;height:' + SZ + 'px;margin:0 auto;border-radius:8px;touch-action:none;' + IEI_CHECK; m.b.appendChild(wrap);
+  var cv = document.createElement('canvas'); cv.width = cv.height = SZ; cv.style.cssText = 'width:100%;height:100%;touch-action:none;cursor:crosshair'; wrap.appendChild(cv);
+  var ctx = cv.getContext('2d');
+  if (init && init.pt) { var ar = init.ar || 1, bw = ar > 1 ? SZ * 0.8 / ar : SZ * 0.8, bh = ar > 1 ? SZ * 0.8 : SZ * 0.8 * ar; for (var i = 0; i + 1 < init.pt.length; i += 2) raw.push([SZ / 2 + init.pt[i] * bw, SZ / 2 - init.pt[i + 1] * bh]); }
+  function pk() { return ieiOutlinePack(raw, smooth); }
+  function redraw() {
+    ctx.clearRect(0, 0, SZ, SZ); if (!raw.length) return;
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff55'; ctx.beginPath(); ctx.moveTo(SZ / 2, 0); ctx.lineTo(SZ / 2, SZ); ctx.moveTo(0, SZ / 2); ctx.lineTo(SZ, SZ / 2); ctx.stroke();
+    var r = pk(), poly = raw;
+    if (r) { var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; raw.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }); poly = []; for (var i = 0; i + 1 < r.pt.length; i += 2) poly.push([x0 + (r.pt[i] + 0.5) * (x1 - x0), y0 + (0.5 - r.pt[i + 1]) * (y1 - y0)]); }
+    ctx.beginPath(); poly.forEach(function (q, k) { if (!k) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); }); if (r) ctx.closePath();
+    ctx.fillStyle = '#ffb02e99'; if (r) ctx.fill(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+    if (mode === 'pts') { ctx.fillStyle = '#fff'; raw.forEach(function (q) { ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, 6.3); ctx.fill(); }); }
+  }
+  function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * SZ, (e.clientY - r.top) / r.height * SZ]; }
+  cv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} hist.push(raw.slice()); if (hist.length > 30) hist.shift();
+    if (mode === 'free') { raw = [pt(e)]; drawing = true; } else raw.push(pt(e)); redraw();
+  });
+  cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); raw.push(pt(e)); redraw(); });
+  function up() { drawing = false; redraw(); } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  var tools = document.createElement('div'); m.b.appendChild(tools);
+  var mb = ieiBtn(tools, '✋ Freehand', function () { mode = mode === 'free' ? 'pts' : 'free'; mb.textContent = mode === 'free' ? '✋ Freehand' : '📍 Point by point'; mb.style.background = mode === 'free' ? '#222a44' : '#7a5a1f'; raw = []; hist = []; redraw(); });
+  ieiBtn(tools, '↶ Undo', function () { var h = hist.pop(); if (h) { raw = h; redraw(); } });
+  ieiBtn(tools, '🗑 Clear', function () { hist.push(raw.slice()); raw = []; redraw(); });
+  var sm = document.createElement('input'); sm.type = 'checkbox'; sm.checked = true; sm.addEventListener('change', function () { smooth = sm.checked; redraw(); }); ieiRow(m.b, 'Smooth into curves', sm);
+  var hint = document.createElement('div'); hint.style.cssText = 'color:#9ab'; hint.textContent = 'Freehand: drag your finger (a new drag replaces the old outline). Point by point: tap each corner in order; turn "Smooth" off for sharp corners.'; m.b.appendChild(hint);
+  var row = document.createElement('div'); m.b.appendChild(row);
+  ieiBtn(row, init ? 'Save outline' : 'Add to item', function () { var r = pk(); if (!r) { alert('Draw a closed shape first (at least 3 points).'); return; } m.close(); onDone(r); }, '#1f7a3a'); ieiBtn(row, 'Cancel', m.close);
+  redraw();
+}
+/* ---------- EDIT PANEL for one shape (bottom sheet: the 3D preview stays visible above it) ---------- */
+function ieiSheet(title) {
+  var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:500;max-height:46vh;overflow-y:auto;background:#161b2eF2;border-top:2px solid #6b7fd6;border-radius:12px 12px 0 0;padding:8px 10px;color:#fff;font:12px sans-serif;pointer-events:auto';
+  var h = document.createElement('div'); h.style.cssText = 'font-weight:700;font-size:13px;margin-bottom:4px;color:#ffd54f'; h.textContent = title; d.appendChild(h); document.body.appendChild(d);
+  return { d: d, b: d, close: function () { if (d.parentNode) d.parentNode.removeChild(d); } };
+}
+function ieiSlide(parent, label, min, max, step, val, fn) {
+  var i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val; i.style.cssText = 'flex:1;min-width:0';
+  var v = document.createElement('span'); v.style.cssText = 'width:42px;text-align:right;color:#9ab;flex:none'; v.textContent = (+val).toFixed(2);
+  i.addEventListener('input', function () { v.textContent = (+i.value).toFixed(2); fn(+i.value); }); var r = ieiRow(parent, label, i); r.appendChild(v); return i;
+}
+var IEI_CURVES = [['rd', 'Rounded corners', 0, 0.5, 0.01, 'box'], ['bn', 'Bend left / right', -2, 2, 0.05], ['bf', 'Bend front / back', -2, 2, 0.05], ['tp', 'Taper (top ↔ bottom)', -1.8, 1.8, 0.05], ['tw', 'Twist', -6, 6, 0.1]];
+/* cb: { commit(), rerender(), preview() } supplied by the Item Editor */
+function ieShapeEdit(q, cb) {
+  var sh = ieiSheet('✏ Edit shape'), s0 = q.s || 'box';
+  function body() {
+    while (sh.d.children.length > 1) sh.d.removeChild(sh.d.lastChild);
+    var s = q.s || 'box', info = document.createElement('div'); info.style.cssText = 'color:#9ab;margin-bottom:4px';
+    if (s === 'img') {
+      info.textContent = 'This is a picture. Redraw it on the drawing pad, or swap it for another picture.'; sh.d.appendChild(info);
+      var r1 = document.createElement('div'); sh.d.appendChild(r1);
+      ieiBtn(r1, '✏ Edit the drawing', function () { ieiDrawDialog(function (r) { q.im = r.url; q.ar = +r.ar.toFixed(3); q.h = +((q.w || 0.3) * r.ar).toFixed(3); cb.commit(); body(); cb.rerender(); }, q.im); }, '#2a4a9a');
+      ieiBtn(r1, '🖼 Replace picture', function () { ieiPickImage(function (r) { q.im = r.url; q.ar = +r.ar.toFixed(3); q.h = +((q.w || 0.3) * r.ar).toFixed(3); cb.commit(); cb.rerender(); }); }, '#2a4a9a');
+    } else {
+      var curv = s === 'ext' ? false : !!ITEM_CURVABLE[s];
+      info.textContent = s === 'ext' ? 'Drawn shape. Redraw the outline, or change its thickness (Depth) in Shape details.' : (curv ? 'Curve this shape: round the corners, bend it, taper it or twist it. The 3D view updates as you drag.' : 'This shape type cannot be curved. Use "Convert to Block" to get a bendable block.'); sh.d.appendChild(info);
+      if (curv) IEI_CURVES.forEach(function (c) { if (c[5] && c[5] !== s) return; ieiSlide(sh.d, c[1], c[2], c[3], c[4], q[c[0]] || 0, function (v) { if (Math.abs(v) < 1e-3) delete q[c[0]]; else q[c[0]] = +v.toFixed(3); cb.commit(); }); });
+      var r2 = document.createElement('div'); sh.d.appendChild(r2);
+      if (curv) ieiBtn(r2, 'Reset curves', function () { ['rd', 'bn', 'bf', 'tp', 'tw'].forEach(function (k) { delete q[k]; }); cb.commit(); body(); cb.rerender(); });
+      if (!curv && s !== 'ext') ieiBtn(r2, 'Convert to Block', function () { q.s = 'box'; cb.commit(); body(); cb.rerender(); }, '#1f7a3a');
+      ieiBtn(r2, s === 'ext' ? '✏ Redraw outline' : '✏ Draw outline instead', function () {
+        ieiOutlineDialog(function (r) { q.s = 'ext'; q.pt = r.pt; ['rd', 'bn', 'bf', 'tp', 'tw'].forEach(function (k) { delete q[k]; }); if (s !== 'ext') { var wv = Math.max(q.w || 0.1, 0.1); q.w = +wv.toFixed(3); } q.h = +((q.w || 0.1) * r.ar).toFixed(3); if (!(q.d > 0.01)) q.d = 0.06; cb.commit(); body(); cb.rerender(); }, s === 'ext' ? { pt: q.pt, ar: (q.h || 0.1) / (q.w || 0.1) } : null);
+      }, '#2a4a9a');
+    }
+    var r3 = document.createElement('div'); r3.style.marginTop = '4px'; sh.d.appendChild(r3); ieiBtn(r3, 'Done', sh.close, '#1f7a3a');
+  }
+  body(); return sh;
 }
 /* new costume item: name, slot, price (Diamonds), starting stats */
 var IEI_SLOTS = [['weapon', 'Weapon'], ['helmet', 'Helmet'], ['armor', 'Armor'], ['pants', 'Pants'], ['gloves', 'Gloves'], ['wings', 'Wings']];

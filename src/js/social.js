@@ -1,5 +1,4 @@
-/* social.js - PARTY + GUILD. Both run through the online server (server/pvp_server.js v3+): parties are live (invite, shared EXP, chat),
-   guilds are saved on the server (create / search / join / members / chat). Menu > Party, Menu > Guild. */
+
 var PARTY = { lead: 0, m: [], inv: null, chat: [] };
 var GUILD = { g: null, list: null, q: '', tab: 'my', chat: [], err: '', pend: false };
 var GUILD_COST = 50000, GUILD_MIN_LVL = 10, PARTY_XP_SHARE = 0;
@@ -166,7 +165,7 @@ function renderGuild(body) {
     }, { cls: 'good' });
   }
 }
-/* ---------- side tabs under the player frame: Quest | Party | Kills (Kills only in the Online PvP Arena) ---------- */
+
 var SIDE = { t: 'q', wasOnline: false };
 function sideTab(t) {
   SIDE.t = t; document.body.classList.remove('side-q', 'side-p', 'side-k'); document.body.classList.add('side-' + t);
@@ -186,7 +185,7 @@ function sideRefresh() {
 })();
 tapBtn('m-guild', function () { closeNav(); openGuild(); });
 
-/* ====================== CHAT (button left of the Mana potion) ====================== */
+
 var CHAT = { msgs: [], tab: 'all', ch: 'world', to: '', unread: 0, feed: null };
 var CHAT_CH = { world: ['World', '#ffd27a'], map: ['Map', '#9fe3ff'], guild: ['Guild', '#9fffa8'], priv: ['Whisper', '#ff9aff'] };
 var CHAT_TABS = [['all', 'All Chats'], ['guild', 'Guild Chat'], ['priv', 'Private Chat'], ['map', 'Map Chat']];

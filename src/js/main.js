@@ -20,6 +20,7 @@ function loadMap(id, quiet) {
     if (d < 3) { tx = 0; tz = 1; d = 1; } tx /= d; tz /= d;
     P.pos.set(px + tx * 4.6, 0, pz + tz * 4.6); resolveObstacles(P.pos, 0.5); P.c.g.rotation.y = Math.atan2(tx, tz);
   })();
+  if (m.cre) creArrive();
   if (m.moba) { mobaStart(m); P.pos.set(MOBA_SPAWN.blue[0], 0, MOBA_SPAWN.blue[1]); P.c.g.rotation.y = -Math.PI * 0.25; }
   pvpMapEnter(m);
   camera.position.set(P.pos.x, 4, P.pos.z + 9);
@@ -36,6 +37,7 @@ function travelTo(id) {
   var m = mapById(id);
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
   if (m.gw && !(m.sv ? svGate() : gwGate())) return;
+  if (m.cre && !creGate()) return;
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
     if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }

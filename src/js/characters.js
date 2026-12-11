@@ -919,6 +919,7 @@ function animateChar(c, dt, spd) {
   if (c.croc) animCroc(c, dt, spd);
   if (c.box) animBox(c, dt, spd);
   if (c.dragon) animDragon(c, dt, spd);
+  if (c.creator) animCreator(c, dt, spd);
   if (c.beast) animBeast(c, dt, spd);
   var r = c.rig, t = performance.now() / 1000;
   if (c.demo) spd = c.demo.spd;      // Skill Animation Editor: preview walking / running in place

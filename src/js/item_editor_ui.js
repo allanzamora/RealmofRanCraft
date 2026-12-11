@@ -246,6 +246,7 @@ function openItemEditor() {
       function addImg(r) { var wv = { weapon: 0.35, helmet: 0.3, armor: 0.4, wings: 0.5, gloves: 0.18, pants: 0.25 }[sl] || 0.3; addPart({ s: 'img', im: r.url, ar: +r.ar.toFixed(3), w: +wv.toFixed(3), h: +(wv * r.ar).toFixed(3), d: 0.02, g: 0, m: 0 }); }
       B('🖼 Add picture', function () { ieiPickImage(addImg); }, br, '#2a4a9a');
       B('✏ Draw', function () { ieiDrawDialog(addImg); }, br, '#2a4a9a');
+      B('✏ Draw shape', function () { ieiOutlineDialog(function (r) { var wv = { weapon: 0.35, helmet: 0.3, armor: 0.4, wings: 0.5, gloves: 0.18, pants: 0.25 }[sl] || 0.3; addPart({ s: 'ext', pt: r.pt, w: +wv.toFixed(3), h: +(wv * r.ar).toFixed(3), d: 0.06 }); }); }, br, '#2a4a9a');
       br.appendChild(selIn([['', 'Quick add…'], ['gem', 'Gem'], ['spike', 'Spike'], ['horn', 'Horn pair'], ['halo', 'Spinning halo'], ['orb', 'Orbiting orb'], ['fin', 'Glow fin']], '', function (v) { if (v) addPart(IE_PRESETS[v]); }));
       /* shape list (like the Map Editor's obstacle list) */
       mk('div', 'font-weight:700;margin:4px 0 2px;color:#ffd54f', 'Shapes in this item (' + parts.length + ')', body);
@@ -254,10 +255,11 @@ function openItemEditor() {
       parts.forEach(function (q, i) {
         var row = mk('div', 'display:flex;align-items:center;gap:4px;padding:3px 4px;border-bottom:1px solid #223;' + (i === IE.sel ? 'background:#1d3a6a' : ''), null, lst);
         var sw = mk('span', 'width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #fff6;background:' + ieHex(q.c), null, row);
-        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (q.s === 'img' ? '🖼 Picture' : (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1]) + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : ''), row);
+        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (q.s === 'img' ? '🖼 Picture' : q.s === 'ext' ? '✏ Drawn shape' : (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1]) + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : '') + (itemCurved(q) ? ' ⌒' : ''), row);
         nmB.addEventListener('click', function () { IE.sel = i; iePreview(); render(); });
         function mini(l, f) { var b = mk('button', 'padding:4px 7px;border-radius:6px;border:1px solid #556;background:#222a44;color:#fff;font-size:12px', l, row); b.addEventListener('click', function (ev) { ev.stopPropagation(); f(); }); return b; }
         mini(q.v === 0 ? '🚫' : '👁', function () { if (q.v === 0) delete q.v; else q.v = 0; ieCommit(); render(); });
+        mini('✏', function () { IE.sel = i; ieShapeEdit(q, { commit: ieCommit, rerender: function () { iePreview(); render(); } }); }).title = 'Edit: draw / curve this shape';
         mini('⧉', function () { ed.parts.splice(i + 1, 0, Object.assign({}, q, { x: (q.x || 0) + 0.05 })); IE.sel = i + 1; ieCommit(); iePreview(); render(); });
         mini('🗑', function () { ed.parts.splice(i, 1); IE.sel = Math.max(0, Math.min(IE.sel, ed.parts.length - 1)); ieCommit(); iePreview(); render(); });
       });
@@ -278,7 +280,8 @@ function openItemEditor() {
           var ar0 = q.ar || (q.h && q.w ? q.h / q.w : 1);
           slider(0.03, 2, 0.01, q.w || 0.3, function (v) { q.w = +v.toFixed(3); q.h = +(v * ar0).toFixed(3); ieCommit(); }, body, 'Picture size');
           mk('div', 'color:#9ab;margin:2px 0', 'The picture keeps its transparent background and proportions. Use Width / Height below to stretch it, Left/right-Up/down to place it, Turn to face another way.', body);
-        } else field('Shape', body, selIn(ITEM_PART_SHAPES, q.s || 'box', function (v) { q.s = v; ieCommit(); render(); }));
+        } else field('Shape', body, selIn(ITEM_PART_SHAPES, q.s === 'ext' ? 'box' : (q.s || 'box'), function (v) { q.s = v; delete q.pt; ieCommit(); render(); }));
+        B('✏ Edit / curve this shape…', function () { ieShapeEdit(q, { commit: ieCommit, rerender: function () { iePreview(); render(); } }); }, body, '#2a4a9a');
         if (ieSlot() === 'pants') field('Follows', body, selIn([['', 'Auto (below knee = shin & foot)'], ['thigh', 'Thigh / hip only'], ['shin', 'Shin & foot (bends with knee)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (ieSlot() === 'armor') field('Follows', body, selIn([['', 'Auto (out at shoulder = arm)'], ['body', 'Body only'], ['arm', 'Arm (swings with shoulder)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (q.s !== 'img') field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));

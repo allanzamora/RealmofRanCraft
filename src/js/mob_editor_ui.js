@@ -6,7 +6,7 @@ function mbHex(n) { return '#' + ('000000' + ((n == null ? 0xffffff : n) >>> 0).
 function mbT() { return ENEMY_TYPES[MB.key]; }
 function mbSnap() { if (!MOB_SNAP[MB.key]) MOB_SNAP[MB.key] = mobClone(mbT()); return MOB_SNAP[MB.key]; }
 function mbEd(create) { var e = MOB_EDITS[MB.key]; if (!e && create) e = MOB_EDITS[MB.key] = {}; return e; }
-function mbSpecial(T) { return !!(T.croc || T.box || T.dragon); }
+function mbSpecial(T) { return !!(T.croc || T.box || T.dragon || T.creator); }
 function mbKeys() {
   var f = MB.filter.toLowerCase(), ks = Object.keys(ENEMY_TYPES).filter(function (k) { return !/_\d+$/.test(k) && (!f || (k + ' ' + ENEMY_TYPES[k].name).toLowerCase().indexOf(f) >= 0); });
   var g = [['New mobs', []], ['Bosses', []], ['Lv 1 - 25', []], ['Lv 26 - 50', []], ['Lv 51 - 75', []], ['Lv 76 +', []]];
