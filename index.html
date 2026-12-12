@@ -31,6 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
+
 <style>
 .meurl {color:#A8D9DB;font-weight:bold;}
 .leftt {width:100%;text-align:left;}
@@ -59,6 +60,8 @@
 #RealmOfRanCraft #RanOnline #Minecraft</p>
 <p class="w-small">© 2026 Realm of RanCraft | This a work of fiction, any name, items, maps etc. are fictional.</p>
 </div></div></div>
+
+
 <div id="boot" style="display:none;opacity:0"><div id="boot-bg"></div><div id="boot-bottom"><div id="boot-title">Realm of RanCraft - 3D MMORPG</div><div id="boot-note">This a work of fiction, Any name, items, maps etc. are fictional</div><div id="boot-bar"><div id="boot-fill"></div></div><div id="boot-pct">Loading... 0%</div></div></div>
 <canvas id="game"></canvas>
 <div id="vignette"></div>
@@ -80,7 +83,7 @@
   </div>
 </div>
 
-<div id="side-tabs" class="ui"><button data-t="q" class="act">Quest</button><button data-t="p">Party</button><button data-t="k" id="st-k" style="display:none">Kills</button></div>
+<div id="side-tabs" class="ui"><button data-t="q" class="act">Quest</button><button data-t="p">Party</button><button data-t="k" id="st-k" style="display:none">Kills</button><button data-t="w" id="st-w" style="display:none">World Boss</button></div>
 <div id="target-frame" class="ui box">
   <div class="tname" id="t-name">Enemy</div>
   <div class="bar hp"><div class="fill" id="t-hp"></div><span id="t-hp-t"></span></div>
@@ -94,6 +97,7 @@
 <div id="soc-pop" style="display:none"></div>
 <div id="pvp-hud" style="display:none"></div>
 <div id="arena-board" class="ui" style="display:none"></div>
+<div id="cre-hud" class="ui"></div>
 <div id="moba-hud" class="ui" style="display:none"></div>
 <div id="moba-banner" style="display:none"><h1 id="moba-banner-t"></h1><p id="moba-banner-s"></p><div><button id="moba-rematch">REMATCH</button><button id="moba-leave">LEAVE</button></div></div>
 <div id="tracker" class="ui box"></div>
@@ -175,72 +179,71 @@
 <div id="death"><h1>YOU DIED</h1><p id="death-msg">The wilds are not forgiving. You lose 5% of your gold.</p><button id="btn-respawn">RESPAWN AT CAMP</button></div>
 
 
-
-<script src="src/js/map_edits_snippet.js?id=7473"></script>
-<script src="src/js/core.js?id=7473"></script>
-<script src="src/js/world.js?id=7473"></script>
-<script src="src/js/items.js?id=7473"></script>
-<script src="src/js/skills.js?id=7473"></script>
-<script src="src/js/enemies.js?id=7473"></script>
-<script src="src/js/quests.js?id=7473"></script>
-<script src="src/js/player.js?id=7473"></script>
-<script src="src/js/anticheat.js?id=7473"></script>
-<script src="src/js/cloud.js?id=7473"></script>
-<script src="src/js/fx.js?id=7473"></script>
-<script src="src/js/characters.js?id=7473"></script>
-<script src="src/js/map_01.js?id=7473"></script>
-<script src="src/js/map_02.js?id=7473"></script>
-<script src="src/js/map_03.js?id=7473"></script>
-<script src="src/js/map_04.js?id=7473"></script>
-<script src="src/js/map_05.js?id=7473"></script>
-<script src="src/js/map_06.js?id=7473"></script>
-<script src="src/js/map_07.js?id=7473"></script>
-<script src="src/js/map_08.js?id=7473"></script>
-<script src="src/js/map_09.js?id=7473"></script>
-<script src="src/js/map_10.js?id=7473"></script>
-<script src="src/js/map_11.js?id=7473"></script>
-<script src="src/js/map_12.js?id=7473"></script>
-<script src="src/js/map_13.js?id=7473"></script>
-<script src="src/js/map_14.js?id=7473"></script>
-<script src="src/js/map_15.js?id=7473"></script>
-<script src="src/js/map_16.js?id=7473"></script>
-<script src="src/js/map_17.js?id=7473"></script>
-<script src="src/js/map_18.js?id=7473"></script>
-<script src="src/js/map_19.js?id=7473"></script>
-<script src="src/js/combat.js?id=7473"></script>
-<script src="src/js/enemy_ai.js?id=7473"></script>
-<script src="src/js/beasts.js?id=7473"></script>
-<script src="src/js/ai_players.js?id=7473"></script>
-<script src="src/js/pets.js?id=7473"></script>
-<script src="src/js/input.js?id=7473"></script>
-<script src="src/js/achievements.js?id=7473"></script>
-<script src="src/js/rank.js?id=7473"></script>
-<script src="src/js/emoji.js?id=7473"></script>
-<script src="src/js/ui.js?id=7473"></script>
-<script src="src/js/auto.js?id=7473"></script>
-<script src="src/js/pvp.js?id=7473"></script>
-<script src="src/js/loot.js?id=7473"></script>
-<script src="src/js/market.js?id=7473"></script>
-<script src="src/js/duel.js?id=7473"></script>
-<script src="src/js/trade.js?id=7473"></script>
-<script src="src/js/skills_big.js?id=7473"></script>
-<script src="src/js/skills_150.js?id=7473"></script>
-<script src="src/js/basic_anims.js?id=7473"></script>
-<script src="src/js/skill_anims.js?id=7473"></script>
-<script src="src/js/map_edits.js?id=7473"></script>
-<script src="src/js/mapedit_props.js?id=7473"></script>
-<script src="src/js/mapedit_anim.js?id=7473"></script>
-<script src="src/js/mapedit.js?id=7473"></script>
-<script src="src/js/terrain.js?id=7473"></script>
-<script src="src/js/mob_edits.js?id=7473"></script>
-<script src="src/js/custom_maps.js?id=7473"></script>
-<script src="src/js/social.js?id=7473"></script>
-<script src="src/js/guildwar.js?id=7473"></script>
-<script src="src/js/survival.js?id=7473"></script>
-<script src="src/js/creator.js?id=7473"></script>
-<script src="src/js/guard.js?id=7473"></script>
-<script src="src/js/moba.js?id=7473"></script>
-<script src="src/js/item_edits.js?id=7473"></script>
-<script src="src/js/main.js?id=7473"></script>
+<script src="src/js/map_edits_snippet.js?id=r531"></script>
+<script src="src/js/core.js?id=r531"></script>
+<script src="src/js/world.js?id=r531"></script>
+<script src="src/js/items.js?id=r531"></script>
+<script src="src/js/skills.js?id=r531"></script>
+<script src="src/js/enemies.js?id=r531"></script>
+<script src="src/js/quests.js?id=r531"></script>
+<script src="src/js/player.js?id=r531"></script>
+<script src="src/js/anticheat.js?id=r531"></script>
+<script src="src/js/cloud.js?id=r531"></script>
+<script src="src/js/fx.js?id=r531"></script>
+<script src="src/js/characters.js?id=r531"></script>
+<script src="src/js/map_01.js?id=r531"></script>
+<script src="src/js/map_02.js?id=r531"></script>
+<script src="src/js/map_03.js?id=r531"></script>
+<script src="src/js/map_04.js?id=r531"></script>
+<script src="src/js/map_05.js?id=r531"></script>
+<script src="src/js/map_06.js?id=r531"></script>
+<script src="src/js/map_07.js?id=r531"></script>
+<script src="src/js/map_08.js?id=r531"></script>
+<script src="src/js/map_09.js?id=r531"></script>
+<script src="src/js/map_10.js?id=r531"></script>
+<script src="src/js/map_11.js?id=r531"></script>
+<script src="src/js/map_12.js?id=r531"></script>
+<script src="src/js/map_13.js?id=r531"></script>
+<script src="src/js/map_14.js?id=r531"></script>
+<script src="src/js/map_15.js?id=r531"></script>
+<script src="src/js/map_16.js?id=r531"></script>
+<script src="src/js/map_17.js?id=r531"></script>
+<script src="src/js/map_18.js?id=r531"></script>
+<script src="src/js/map_19.js?id=r531"></script>
+<script src="src/js/combat.js?id=r531"></script>
+<script src="src/js/enemy_ai.js?id=r531"></script>
+<script src="src/js/beasts.js?id=r531"></script>
+<script src="src/js/ai_players.js?id=r531"></script>
+<script src="src/js/pets.js?id=r531"></script>
+<script src="src/js/input.js?id=r531"></script>
+<script src="src/js/achievements.js?id=r531"></script>
+<script src="src/js/rank.js?id=r531"></script>
+<script src="src/js/emoji.js?id=r531"></script>
+<script src="src/js/ui.js?id=r531"></script>
+<script src="src/js/auto.js?id=r531"></script>
+<script src="src/js/pvp.js?id=r531"></script>
+<script src="src/js/loot.js?id=r531"></script>
+<script src="src/js/market.js?id=r531"></script>
+<script src="src/js/duel.js?id=r531"></script>
+<script src="src/js/trade.js?id=r531"></script>
+<script src="src/js/skills_big.js?id=r531"></script>
+<script src="src/js/skills_150.js?id=r531"></script>
+<script src="src/js/basic_anims.js?id=r531"></script>
+<script src="src/js/skill_anims.js?id=r531"></script>
+<script src="src/js/map_edits.js?id=r531"></script>
+<script src="src/js/mapedit_props.js?id=r531"></script>
+<script src="src/js/mapedit_anim.js?id=r531"></script>
+<script src="src/js/mapedit.js?id=r531"></script>
+<script src="src/js/terrain.js?id=r531"></script>
+<script src="src/js/mob_edits.js?id=r531"></script>
+<script src="src/js/custom_maps.js?id=r531"></script>
+<script src="src/js/social.js?id=r531"></script>
+<script src="src/js/guildwar.js?id=r531"></script>
+<script src="src/js/survival.js?id=r531"></script>
+<script src="src/js/creator.js?id=r531"></script>
+<script src="src/js/guard.js?id=r531"></script>
+<script src="src/js/moba.js?id=r531"></script>
+<script src="src/js/item_edits.js?id=r531"></script>
+<script src="src/js/main.js?id=r531"></script>
 </body>
 </html>

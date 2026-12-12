@@ -348,6 +348,7 @@ function wbSpawn(m) {
 function worldBossOnMap(m) { if (WB.map === m.id && !(WB.e && WB.e.state !== 'dead')) wbSpawn(m); }
 function wbRemove() { if (WB.e) { var i = enemies.indexOf(WB.e); if (i >= 0) { disposeChar(WB.e.c); enemies.splice(i, 1); } WB.e = null; } }
 var WB_SLOTS = [13, 15, 17, 19, 22, 0, 2, 5], WB_LIFE = 1500, WB_ACC = 0, WB_LAST = '', PKF_LAST = null;   // Dark Swordman appears at these PH hours (1pm 3pm 5pm 7pm 10pm 12am 2am 5am), stays up to 25 min
+function PKF_LAST_KEY() { return String(new Date().getUTCHours()); }
 var PKF_SLOTS = [12, 15, 17, 20, 0];                                                                       // Free PK time (PH): 12pm 3pm 5pm 8pm 12am, 30 minutes each, no PK penalty
 function pkFree() { var n = phNow(); return PKF_SLOTS.some(function (h) { var d = (n.min - h * 60 + 1440) % 1440; return d < 30; }); }
 function wbSlot() {          // the Dark Swordman slot that is running right now: {key, el(sec since start)} or null
@@ -362,7 +363,7 @@ function updateWorldBoss(dt) {
   if (WB_ACC >= 1) {
     WB_ACC = 0; phSync();
     var f = pkFree();
-    if (PKF_LAST !== f) { if (PKF_LAST !== null || f) log(f ? '⚔ FREE PK TIME! No PK Penalty for the next 30 minutes.' : 'Free PK time is over. PK Penalty is back.', f ? '#ff9a4a' : '#9fd8ff'); PKF_LAST = f; }
+    if (PKF_LAST !== f) { if (f) sysChat('pkf' + PKF_LAST_KEY(), 'Free PK start.'); else if (PKF_LAST !== null) log('Free PK time is over. PK Penalty is back.', '#9fd8ff'); PKF_LAST = f; }
     if (!WB.map) {
       var sl = wbSlot();
       if (sl && sl.key !== WB_LAST) {

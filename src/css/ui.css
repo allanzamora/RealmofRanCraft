@@ -451,9 +451,9 @@ body.wm #party-hud{display:none!important}
 
 /* side tabs: Quest | Party | Kills under the player frame */
 #side-tabs{position:fixed;z-index:10;left:calc(8px + env(safe-area-inset-left));top:calc(70px + env(safe-area-inset-top));width:190px;display:flex;gap:3px;pointer-events:auto}
-#side-tabs button{flex:1;padding:3px 0;border-radius:7px 7px 0 0;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,30,.6);color:#cfd8ff;font:700 11px sans-serif}
+#side-tabs button{flex:1;padding:3px 0;white-space:nowrap;border-radius:7px 7px 0 0;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,30,.6);color:#cfd8ff;font:700 11px sans-serif}
 #side-tabs button.act{background:rgba(60,90,170,.85);color:#fff;border-color:#9fc4ff}
-#tracker,#party-hud,#arena-board{top:calc(94px + env(safe-area-inset-top))!important;left:calc(8px + env(safe-area-inset-left))!important;width:190px!important;max-width:190px!important;box-sizing:border-box}
+#tracker,#party-hud,#arena-board,#cre-hud{top:calc(94px + env(safe-area-inset-top))!important;left:calc(8px + env(safe-area-inset-left))!important;width:190px!important;max-width:190px!important;box-sizing:border-box}
 #party-hud{padding:4px 7px;border-radius:0 8px 8px 8px}
 #party-hud b i{font-weight:600;opacity:.7;font-size:9px}#party-hud .pe{font-weight:600;color:#cdd7ff;font-size:10px;padding:2px 0}
 #party-hud .pn{display:block}
@@ -461,6 +461,10 @@ body.wm #party-hud{display:none!important}
 body:not(.side-q) #tracker{display:none!important}
 body:not(.side-p) #party-hud{display:none!important}
 body:not(.side-k) #arena-board{display:none!important}
+body:not(.side-w) #cre-hud{display:none!important}
+#cre-hud{position:fixed;z-index:9;padding:5px 7px;border-radius:0 8px 8px 8px;background:rgba(10,14,30,.7);border:1px solid #35e0ff;color:#e8fbff;font:700 10px/1.45 sans-serif;pointer-events:none;text-shadow:1px 1px 2px #000}
+#cre-hud b{color:#ffd54f}#cre-hud .gw-cap{color:#8fe8ff;font-weight:700}
+body.wm #cre-hud{display:none!important}
 @media (max-width:600px){#target-frame{top:calc(222px + env(safe-area-inset-top))!important}#zoomcol{top:calc(275px + env(safe-area-inset-top))!important}}
 body.wm #side-tabs{display:none!important}
 
@@ -610,3 +614,10 @@ body.wm #side-tabs{display:none!important}
 /* welcome card border = login form border */
 #welcome-card{border:2px solid #6b7fd6!important;border-radius:16px!important;background:rgba(10,14,32,.94)!important;box-shadow:0 8px 30px rgba(0,0,0,.8)!important}
 .cur-row .cur.g button{margin-left:8px;padding:2px 10px!important;min-height:22px!important}
+
+/* ---- skill buttons: the skill icon art has its own rounded box + border, so no button border / background / number ---- */
+#b-k1,#b-k2,#b-k3,#b-k4,#b-k5,#b-k6,#b-k7,#b-k8{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:20%!important}
+#b-k1 img,#b-k2 img,#b-k3 img,#b-k4 img,#b-k5 img,#b-k6 img,#b-k7 img,#b-k8 img{width:100%!important;height:100%!important;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+#b-k1 .kn,#b-k2 .kn,#b-k3 .kn,#b-k4 .kn,#b-k5 .kn,#b-k6 .kn,#b-k7 .kn,#b-k8 .kn{display:none!important}
+#b-k1 .cd,#b-k2 .cd,#b-k3 .cd,#b-k4 .cd,#b-k5 .cd,#b-k6 .cd,#b-k7 .cd,#b-k8 .cd{border-radius:20%!important}
+#b-k1.empty,#b-k2.empty,#b-k3.empty,#b-k4.empty,#b-k5.empty,#b-k6.empty,#b-k7.empty,#b-k8.empty{background:rgba(0,0,0,.22)!important;border:1px dashed rgba(255,255,255,.3)!important}

@@ -28,7 +28,7 @@ function svOnMsg(m) {
     case 'svn': {
       var left = (m.left | 0) / 1000;
       if (m.k === '10' || m.k === '5') { gwPopup('SURVIVAL REALM', ['Survival Realm opens in ' + m.k + ' minutes!', 'Every day 8:30 PM - 9:00 PM (PH time).', 'Free-for-all PK. Kill 20 players: 2 White Angel Fragments. Leave early or fail: 1 White Angel Fragment.'], svJoin); log('☠ Survival Realm opens in ' + m.k + ' minutes.', '#ff9a7a'); }
-      else { SV.on = true; SV.blocked = false; SV.endAt = performance.now() + left * 1000; if (!(curMap && curMap.sv)) { gwPopup('SURVIVAL REALM HAS OPENED!', ['Kill 20 players in ' + gwFmt(left) + '.', 'Everyone is your enemy - no teams, no parties.'], svJoin, 'go'); log('☠ Survival Realm is open! Tap JOIN EVENT.', '#ff9a7a'); } }
+      else { sysChat('sv', 'Survival Realm is now Start.'); SV.on = true; SV.blocked = false; SV.endAt = performance.now() + left * 1000; if (!(curMap && curMap.sv)) { gwPopup('SURVIVAL REALM HAS OPENED!', ['Kill 20 players in ' + gwFmt(left) + '.', 'Everyone is your enemy - no teams, no parties.'], svJoin, 'go'); log('☠ Survival Realm is open! Tap JOIN EVENT.', '#ff9a7a'); } }
       return true;
     }
     case 'svs': SV.on = true; SV.endAt = performance.now() + (m.left | 0); SV.kills = m.kills | 0; SV.need = m.need | 20; SV.done = false; SV.leaveAt = 0; return true;

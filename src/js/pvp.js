@@ -170,6 +170,35 @@ function adminMsg(m) {
     var d = document.createElement('div'); d.style.cssText = 'max-width:320px;margin-bottom:18px'; d.textContent = String(m.msg || 'Please come back soon.'); o.appendChild(d);
     var b = document.createElement('button'); b.textContent = 'Reload'; b.style.cssText = 'padding:10px 26px;font-size:16px;border-radius:8px;border:0;background:#ffd24a;color:#222'; b.onclick = function () { location.reload(); }; o.appendChild(b);
     document.body.appendChild(o);
+  } else if (m.t === 'adj') {                  // admin adjustment: add / remove gold, diamonds, items (negative = remove)
+    var akey = 'adj_done', adone = []; try { adone = JSON.parse(localStorage.getItem(akey) || '[]'); } catch (e) {}
+    if (adone.indexOf(m.k) < 0) {
+      var rg = 0, rd = 0, rn = 0, gm = 0, dm = 0, g0 = m.g | 0, d0 = m.d | 0;
+      if (g0) { var nowG = P.gold, newG = Math.max(0, nowG + g0); rg = newG - nowG; if (g0 < 0) gm = Math.max(0, -g0 + rg); P.gold = newG; }
+      if (d0) { var nowD = P.diamonds, newD = Math.max(0, nowD + d0); rd = newD - nowD; if (d0 < 0) dm = Math.max(0, -d0 + rd); P.diamonds = newD; }
+      var aid = String(m.it || ''), an = m.n | 0, ait = ITEMS[aid];
+      if (aid && an > 0 && ait) { try { giveItem(aid, an); rn = an; } catch (e) {} }
+      else if (aid && an < 0 && ait) {
+        var left2 = -an, took2 = 0;
+        if (ait.type === 'potion' || ait.type === 'material') { var have2 = P.inv[aid] | 0, tk2 = Math.min(have2, left2); if (tk2 > 0) { P.inv[aid] = have2 - tk2; if (P.inv[aid] <= 0) delete P.inv[aid]; } took2 = tk2; }
+        else {
+          var inst2 = P.owned.filter(function (x) { return x === aid || (ITEMS[x] && ITEMS[x].base === aid); });
+          inst2.sort(function (a, b) { var ea = EQ_SLOTS.some(function (sl) { return P.equip[sl] === a; }) ? 1 : 0, eb = EQ_SLOTS.some(function (sl) { return P.equip[sl] === b; }) ? 1 : 0; return ea - eb; });
+          inst2.forEach(function (x) {
+            if (took2 >= left2) return;
+            EQ_SLOTS.forEach(function (sl) { if (P.equip[sl] === x) P.equip[sl] = (sl === 'weapon') ? 'weapon0' : null; });
+            if (typeof removeInstance === 'function' && ITEMS[x] && ITEMS[x].base) removeInstance(x); else { var i2 = P.owned.indexOf(x); if (i2 >= 0) P.owned.splice(i2, 1); }
+            took2++;
+          });
+          try { applyEquipVisuals(); } catch (e) {}
+        }
+        rn = -took2;
+      }
+      adone.push(m.k); try { localStorage.setItem(akey, JSON.stringify(adone.slice(-60))); } catch (e) {}
+      log('Admin correction: ' + [g0 ? (rg >= 0 ? '+' : '') + rg + ' gold' : '', d0 ? (rd >= 0 ? '+' : '') + rd + ' diamonds' : '', rn ? (rn > 0 ? '+' : '') + rn + ' x ' + (ait ? ait.name : aid) : ''].filter(Boolean).join(', '), '#ff9a9a');
+      try { updateHud(); saveGame(); if (typeof cloudPush === 'function' && typeof CLOUD !== 'undefined') { CLOUD.dirty = true; cloudPush(true); } } catch (e) {}
+      pvpSend({ t: 'adjok', k: m.k, g: rg, d: rd, n: rn, gm: gm, dm: dm });
+    } else pvpSend({ t: 'adjok', k: m.k, g: 0, d: 0, n: 0 });
   } else if (m.t === 'rv') {
     var key = 'rv_done', done = []; try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
     if (done.indexOf(m.k) < 0) {
@@ -202,7 +231,7 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
-  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'ban') { adminMsg(m); return; }
+  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'adj' || m.t === 'ban') { adminMsg(m); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();

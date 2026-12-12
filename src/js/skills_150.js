@@ -173,4 +173,4 @@ SKILL_EXEC.prism = function (sk) {
 };
 
 /* icons for skill 41 and up (Thunder Storm Special, then the 7 Lv 150 skills): src/skill41.png ... skill48.png, in SKILL_ORDER order. Without the png the drawn icon stays. */
-SKILL_ORDER.forEach(function (id, i) { if (i < 40) return; var p = 'src/skill' + (i + 1) + '.png'; if (typeof ICON_DATA !== 'undefined' && ICON_DATA[p]) SKILLS[id].icon = ICON_DATA[p]; });
+SKILL_ORDER.forEach(function (id, i) { if (i < 40) return; var p = 'src/skill' + (i + 1) + '.png'; if (typeof ICON_DATA === 'undefined') SKILLS[id].icon = p; else if (ICON_DATA[p]) SKILLS[id].icon = ICON_DATA[p]; });

@@ -92,7 +92,7 @@ function marketOnMsg(m) {
     case 'mxbk':
       if (!m.ok) { log(m.msg || 'Could not buy.', '#ff9a9a'); mkFetch(); return true; }
       if ((m.cur === 'd' ? P.diamonds : P.gold) < m.p) { mkSend({ t: 'mxs', slot: m.slot, it: m.it, p: m.p, cur: m.cur }); log('Not enough currency - item returned to the market.', '#ff9a9a'); return true; }
-      if (m.cur === 'd') P.diamonds -= m.p; else P.gold -= m.p;
+      if (m.cur === 'd') P.diamonds -= acSpend(m.p); else P.gold -= acSpend(m.p);
       lootGive(m.it); log('Bought for ' + mkPriceTxt(m.p, m.cur) + '.', '#ffd54f'); cloudNow(); mkFetch(); return true;
     case 'mxcx': if (m.ok) { lootGive(m.it); log('Listing cancelled - item returned.', '#ffd54f'); cloudNow(); } mkSend({ t: 'mxm' }); return true;
     case 'mxcl': if (m.g || m.d) { P.gold += m.g | 0; P.diamonds += m.d | 0; cloudNow(); sfx('coin'); log('Collected ' + (m.g ? mkPriceTxt(m.g, 'g') + ' ' : '') + (m.d ? mkPriceTxt(m.d, 'd') : ''), '#ffd54f'); } else log('Nothing to collect.', '#9fd8ff'); mkSend({ t: 'mxm' }); return true;

@@ -101,7 +101,7 @@ function creBig(n) { n = Math.max(0, n); return n >= 1e9 ? (n / 1e9).toFixed(2) 
 
 /* ---------- per frame: HUD, damage reports, HP of my boss copy ---------- */
 function creUpdate(dt) {
-  var e = gwHud(); e.style.display = 'block';
+  var e = $('cre-hud'), g0 = document.getElementById('gw-hud'); if (g0) g0.style.display = 'none';      // the status box lives in the left tab group (Quest | Party | World Boss) so it no longer covers the boss
   var pct = CRE.max > 0 ? Math.max(0, CRE.hp - CRE.pend) / CRE.max * 100 : 0;
   var txt = '🤖 THE CREATOR  ' + (CRE.over ? 'ENDED' : gwFmt(creLeft())) + '<br>HP <b>' + creBig(Math.max(0, CRE.hp - CRE.pend)) + ' / ' + creBig(CRE.max) + '</b> (' + pct.toFixed(1) + '%)<br>Map ' + (CRE.inst || '?') + ' · ' + CRE.n + ' players<br>My damage: <b>' + creBig(CRE.mine) + '</b>';
   if (CRE.top && CRE.top.length) txt += '<br><span class="gw-cap">' + CRE.top.map(function (t, i) { return (i + 1) + '. ' + t[0] + ' ' + creBig(t[1]); }).join('<br>') + '</span>';
@@ -127,7 +127,7 @@ function creOnMsg(m) {
     case 'crn': {
       var left = (m.left | 0) / 1000;
       if (m.k === '10' || m.k === '5') { gwPopup('WORLD BOSS', ['The Creator arrives in ' + m.k + ' minutes!', 'Every Sun, Wed, Thu, Fri 8:00 PM - 8:30 PM (PH time).', 'Defeat it together: 2 White Angel Fragments. Time runs out: 1 fragment (only if you hit it).'], creJoin); log('🤖 World Boss opens in ' + m.k + ' minutes.', '#7fe8ff'); }
-      else { CRE.on = true; CRE.blocked = false; CRE.endAt = performance.now() + left * 1000; if (!(curMap && curMap.cre)) { gwPopup('THE CREATOR HAS ARRIVED!', ['Defeat the World Boss in ' + gwFmt(left) + '.', 'Max 50 players per map - a new map opens when it is full.', 'One entry per player.'], creJoin, 'go'); log('🤖 World Boss is open! Tap JOIN EVENT.', '#7fe8ff'); } }
+      else { sysChat('cr', 'World Boss is now start click join or Map > Boss > The Creators Core Level 50+ can enter.'); CRE.on = true; CRE.blocked = false; CRE.endAt = performance.now() + left * 1000; if (!(curMap && curMap.cre)) { gwPopup('THE CREATOR HAS ARRIVED!', ['Defeat the World Boss in ' + gwFmt(left) + '.', 'Max 50 players per map - a new map opens when it is full.', 'One entry per player.'], creJoin, 'go'); log('🤖 World Boss is open! Tap JOIN EVENT.', '#7fe8ff'); } }
       return true;
     }
     case 'crs':

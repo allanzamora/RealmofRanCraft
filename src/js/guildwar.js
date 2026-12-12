@@ -139,7 +139,7 @@ function gwOnMsg(m) {
     case 'gwn': {
       var left = (m.left | 0) / 1000;
       if (m.k === '10' || m.k === '5') { gwPopup('GUILD WAR', ['Guild War starts in ' + m.k + ' minutes!', 'Sat, Mon & Tue 8:00 PM - 8:30 PM (PH time).', 'Hold the flag when time runs out: winner guild members get 8 White Angel Fragments, other guilds 3 White Angel Fragments.'], true); log('⚔ Guild War starts in ' + m.k + ' minutes!', '#ffd27a'); }
-      else { GW.on = true; GW.over = false; GW.endAt = performance.now() + left * 1000; gwPopup('GUILD WAR HAS STARTED!', ['The Guild War is on - ' + gwFmt(left) + ' left.', 'Enter the arena and capture the flag!'], true, 'go'); log('⚔ Guild War has started! Tap JOIN EVENT.', '#ffd27a'); }
+      else { GW.on = true; GW.over = false; GW.endAt = performance.now() + left * 1000; gwPopup('GUILD WAR HAS STARTED!', ['The Guild War is on - ' + gwFmt(left) + ' left.', 'Enter the arena and capture the flag!'], true, 'go'); sysChat('gw', 'Guild War is now Start. Tap JOIN EVENT.'); }
       return true;
     }
     case 'gwi': GW.on = !!m.on; GW.endAt = performance.now() + (m.left | 0); return true;

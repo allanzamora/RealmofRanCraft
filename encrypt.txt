@@ -18,7 +18,8 @@ loot.js
 item_edits.js
 skill_anims.js
 mob_edits.js
-
+guard.js
+trade.js
 
 
 (function enforceGameDomain() {

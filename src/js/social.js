@@ -169,7 +169,7 @@ function renderGuild(body) {
 /* ---------- side tabs under the player frame: Quest | Party | Kills (Kills only in the Online PvP Arena) ---------- */
 var SIDE = { t: 'q', wasOnline: false };
 function sideTab(t) {
-  SIDE.t = t; document.body.classList.remove('side-q', 'side-p', 'side-k'); document.body.classList.add('side-' + t);
+  SIDE.t = t; document.body.classList.remove('side-q', 'side-p', 'side-k', 'side-w'); document.body.classList.add('side-' + t);
   var bs = document.querySelectorAll('#side-tabs button'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('act', bs[i].getAttribute('data-t') === t);
   partyHud();
 }
@@ -178,6 +178,8 @@ function sideRefresh() {
   k.style.display = on ? '' : 'none';
   if (on && !SIDE.wasOnline) sideTab('k'); else if (!on && SIDE.t === 'k') sideTab('q');
   SIDE.wasOnline = on;
+  var w = $('st-w'), cr = !!(curMap && curMap.cre);      // World Boss tab: only inside The Creator's Core
+  if (w) { w.style.display = cr ? '' : 'none'; if (cr && !SIDE.wasCre) sideTab('w'); else if (!cr && SIDE.t === 'w') sideTab('q'); SIDE.wasCre = cr; }
 }
 (function () {
   var bs = document.querySelectorAll('#side-tabs button');
@@ -188,20 +190,23 @@ tapBtn('m-guild', function () { closeNav(); openGuild(); });
 
 /* ====================== CHAT (button left of the Mana potion) ====================== */
 var CHAT = { msgs: [], tab: 'all', ch: 'world', to: '', unread: 0, feed: null };
-var CHAT_CH = { world: ['World', '#ffd27a'], map: ['Map', '#9fe3ff'], guild: ['Guild', '#9fffa8'], priv: ['Whisper', '#ff9aff'] };
+var CHAT_CH = { sys: ['System', '#ffb347'], world: ['World', '#ffd27a'], map: ['Map', '#9fe3ff'], guild: ['Guild', '#9fffa8'], priv: ['Whisper', '#ff9aff'] };
 var CHAT_TABS = [['all', 'All Chats'], ['guild', 'Guild Chat'], ['priv', 'Private Chat'], ['map', 'Map Chat']];
 function chatOn() { return !!(PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 4); }
 function chatLine(m) {
   var d = document.createElement('div'); d.className = 'cm'; var c = CHAT_CH[m.c] || CHAT_CH.world; d.style.color = c[1];
   var tag = '[' + c[0] + '] ', who = m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n;
+  if (m.c === 'sys') { d.appendChild(document.createTextNode(tag + m.msg)); return d; }
   d.appendChild(document.createTextNode(tag)); var b = document.createElement('b'); b.textContent = who + ': ';
   if (m.c === 'priv' || m.n) b.addEventListener('pointerup', function () { var who2 = m.c === 'priv' && m.me ? m.to : m.n; if (who2 === P.name) return; CHAT.to = who2; CHAT.ch = 'priv'; CHAT.tab = 'priv'; if (ui.open === 'Chat') rerender(); else openChat(); });
   d.appendChild(b); d.appendChild(document.createTextNode(m.msg)); return d;
 }
+var SYS_SEEN = {};
+function sysChat(key, msg) { var t = Date.now(); if (SYS_SEEN[key] && t - SYS_SEEN[key] < 600000) return; SYS_SEEN[key] = t; chatIn({ c: 'sys', n: '', msg: msg }); }      // [System] line in the world chat (once per event)
 function chatShown(m) { return CHAT.tab === 'all' || CHAT.tab === m.c; }
 function chatIn(m) {
   CHAT.msgs.push(m); if (CHAT.msgs.length > 120) CHAT.msgs.shift();
-  log('[' + (CHAT_CH[m.c] || CHAT_CH.world)[0] + '] ' + (m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n) + ': ' + m.msg, (CHAT_CH[m.c] || CHAT_CH.world)[1]);
+  if (m.c === 'sys') log('[System] ' + m.msg, CHAT_CH.sys[1]); else log('[' + (CHAT_CH[m.c] || CHAT_CH.world)[0] + '] ' + (m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n) + ': ' + m.msg, (CHAT_CH[m.c] || CHAT_CH.world)[1]);
   if (ui.open === 'Chat' && CHAT.feed && document.body.contains(CHAT.feed)) { if (chatShown(m)) { CHAT.feed.appendChild(chatLine(m)); CHAT.feed.scrollTop = CHAT.feed.scrollHeight; } }
   else if (!m.me) { CHAT.unread++; chatDot(); }
 }
