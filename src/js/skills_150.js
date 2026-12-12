@@ -171,3 +171,6 @@ SKILL_EXEC.prism = function (sk) {
   });
   schedule(LIFE - 1.0, function () { if (P.dead) return; sfx('quake'); ringFx(a.x, a.z, R * 1.2, 0xffffff, 0.6); pillarFx(a.x, a.z, 0xffffff); burst({ x: a.x, y: 3, z: a.z }, 0xffffff, 16, 11, 11); hitCircle(a.x, a.z, R, sk.mult * 0.32, { stun: 1.2, color: 0xffffff }); });
 };
+
+/* icons for skill 41 and up (Thunder Storm Special, then the 7 Lv 150 skills): src/skill41.png ... skill48.png, in SKILL_ORDER order. Without the png the drawn icon stays. */
+SKILL_ORDER.forEach(function (id, i) { if (i < 40) return; var p = 'src/skill' + (i + 1) + '.png'; if (typeof ICON_DATA !== 'undefined' && ICON_DATA[p]) SKILLS[id].icon = ICON_DATA[p]; });

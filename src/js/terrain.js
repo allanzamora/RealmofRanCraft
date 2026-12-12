@@ -1,4 +1,6 @@
-
+/* terrain.js - Map Editor terrain: hills, mountains, lakes, ocean, sky presets.
+   MAP_EDITS[id].terr = { h: [[x, z, radius, height, kind]], sea: 0|1, sky: 'key', snow: 0|1 }   kind: 0 hill, 1 mountain, 2 lake (height = depth)
+   terrY(x, z) is the ground height. Walking, mobs, props and effects all follow it (it feeds floorHeightAt in mapedit.js). */
 var TERR = { on: false, h: [], sea: false, water: false, sky: null, snow: false, snowY: 99, sc: [0, 0], sr: 0, pt: [9.5, 9.5], R: 200, wl: -0.55, swim: -2.0 };      // swim = feet height when floating in deep water (neck at the surface)
 var SKYD = null, SKYT = { t: 0, aur: [], stars: null };
 function terrSS(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }

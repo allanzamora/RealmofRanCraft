@@ -3,6 +3,7 @@
    Every map has its own Creator (HP 10,000,000,000 - Def 3000 - Damage 90,000) shared by all players of that map: I send the damage I deal, the server keeps the HP and tells everybody.
    Phases: 90% 2 Bad Santa, 70% 5 Bad Santa, 50% 2 Dark Swordman, 30% 4 Dark Swordman, 10% 2 The Game Master (summons drop nothing, give no EXP).
    Kill it in 30 minutes: everybody who hit it gets 2 White Angel Fragments; time runs out: 1 fragment. One entry per player per event day. */
+var CRE_HIT_CAP = 10000000;      // max damage one hit can do to The Creator
 var CRE = { on: false, endAt: 0, hp: 1e10, max: 1e10, inst: 0, n: 0, top: [], pend: 0, mine: 0, sendT: 0, dead: false, over: false, blocked: false, leaveAt: 0, asked: false, prev: 'starter', boss: null, hpShown: -1 };
 var CRE_MIN_LVL = 50, CRE_SPAWN_Z = 46;
 E('creator', 'The Creator', 150, 'b', 1, W('staff', 0x35e0ff, true), { skin: 0xb8c2cc, shirt: 0x56606c, pants: 0x56606c, hair: null, bald: true, eye: 0x35e0ff, eyeGlow: true }, { boss: true });

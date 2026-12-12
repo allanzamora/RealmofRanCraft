@@ -8,18 +8,13 @@
 <h1>Realm of RanCraft - 3D MMORPG</h1>
 <p>Step into a free 3D fantasy world made for your phone. Fight monsters, defeat giant bosses, tame loyal pets and become a legend of the Realm - right in your browser, no download needed. Inspired by Ran Online & Minecraft</p>
 <button id="w-play">Play Now &raquo;</button>
-
 <br><br>
-
-
-
 <br>
 <div id="frame" style="width: 100%;margin: auto;position: relative; z-index: 99998;">
           <iframe data-aa='2462668' src='//acceptable.a-ads.com/2462668/?size=Adaptive'
                             style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
         </div>
 <br>
-
 <p class="w-small">Learn more: 
     <a href="free_redeem.html" class="meurl" target="_blank">Free Redeem Codes</a> | 
     <a href="product.html" class="meurl" target="_blank">Products</a> | 
@@ -29,7 +24,5 @@
     <br><br>
     Connect us: <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
 #RealmOfRanCraft #RanOnline #Minecraft</p>
-
-
 <p class="w-small">© 2026 Realm of RanCraft | This a work of fiction, any name, items, maps etc. are fictional.</p>
 </div></div></div>
