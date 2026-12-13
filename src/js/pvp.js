@@ -52,8 +52,9 @@ function pvpMe() { return { uid: socUid(), name: P.name, lvl: P.lvl, look: P.loo
 function pvpAuthTok() { try { if (typeof CLOUD !== 'undefined' && CLOUD.user && CLOUD.user.getIdToken) CLOUD.user.getIdToken().then(function (tok) { pvpSend({ t: 'auth', tok: tok }); }, function () {}); } catch (e) {} }
 function pvpEqKey() { try { return JSON.stringify([pvpEq(), pvpCw(), P.look, P.lvl]); } catch (e) { return ''; } }
 
-function pvpWanted(m) { return !!(m && !m.key && !m.moba); }          // every map except dungeons (and the scripted 5v5) shows other real players
+function pvpWanted(m) { return !!(m && !m.key && !m.moba && !m.solo); }          // every map except dungeons (and the scripted 5v5) shows other real players
 function pvpMapEnter(m) {                                       // called by loadMap() after the map is built
+  if (!P.named || /^hero$/i.test(P.name || '')) { PVP.on = false; return; }   // welcome / logged-out screen: no name yet -> never connect to the game server
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
   if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
   PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.id; PVP.top = []; PVP.n = 0;
@@ -156,6 +157,7 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
 }
 /* ----- admin messages from the server: reload everyone, maintenance, drop rollback ----- */
 function adminMsg(m) {
+  if (m.t === 'noname') { PVP.on = false; clearTimeout(PVP.retry); return; }
   if (m.t === 'ban') { banScreen(m.msg); return; }
   if (m.t === 'reload') {
     log('The game was updated - reloading...', '#ffd24a');
@@ -225,13 +227,14 @@ function pvpOnMsg(m) {
   if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
   if (typeof svOnMsg === 'function' && m.t && m.t.indexOf('sv') === 0 && svOnMsg(m)) return;
   if (typeof creOnMsg === 'function' && m.t && m.t.indexOf('cr') === 0 && creOnMsg(m)) return;
+  if (typeof dcOnMsg === 'function' && m.t && m.t.indexOf('dc') === 0 && dcOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
   if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
-  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'adj' || m.t === 'ban') { adminMsg(m); return; }
+  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'adj' || m.t === 'ban' || m.t === 'noname') { adminMsg(m); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();

@@ -91,6 +91,7 @@ function spawnEnemies0(m) {
     return;
   }
   if (m.noMobs) return;
+  if (m.dcap) return;                                      // Dungeon Capture spawns its own boss per floor
   if (m.cre) { creSpawnBoss(m); return; }                  // World Boss: just The Creator
   if (m.oneBoss) { var ob = makeEnemy(m.enemies[0], 20, 20, true); ob.c.g.rotation.y = 0; return; }      // Dragon Realm: just the one boss
   if (m.prison) {               // Prison: 4 cell rooms (one per quadrant), 7-8 mobs each, none near the central yard
@@ -195,7 +196,7 @@ function updateEnemies(dt) {
     if (e.state === 'dead') {
       e.deadT += dt;
       if (c.g.visible) { c.mv = 0; animateChar(c, dt * (T.animSpd || 1), 0); }
-      if ((e.world || e.cre) && e.deadT > 3.3) continue;   // world boss never respawns (removed by updateWorldBoss)
+      if ((e.world || e.cre || e.dcap) && e.deadT > 3.3) continue;   // world boss never respawns (removed by updateWorldBoss)
       if (e.deadT > 3.2 && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - 3.2) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
       if (!c.g.visible) {
         e.respawnT -= dt;

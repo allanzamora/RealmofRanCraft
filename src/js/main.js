@@ -21,6 +21,7 @@ function loadMap(id, quiet) {
     P.pos.set(px + tx * 4.6, 0, pz + tz * 4.6); resolveObstacles(P.pos, 0.5); P.c.g.rotation.y = Math.atan2(tx, tz);
   })();
   if (m.cre) creArrive();
+  if (m.dcap) dcArrive();
   if (m.moba) { mobaStart(m); P.pos.set(MOBA_SPAWN.blue[0], 0, MOBA_SPAWN.blue[1]); P.c.g.rotation.y = -Math.PI * 0.25; }
   pvpMapEnter(m);
   camera.position.set(P.pos.x, 4, P.pos.z + 9);
@@ -38,6 +39,8 @@ function travelTo(id) {
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
   if (m.gw && !(m.sv ? svGate() : gwGate())) return;
   if (m.cre && !creGate()) return;
+  if (m.dcap && !DC.go) { log('Open Dungeon Capture from the button under your quest list (left side).', '#ffd54f'); return; }
+  if (curMap && curMap.dcap && DC.on && !DC.leaving) { log('Use the Exit button at the top to leave Dungeon Capture.', '#ffd54f'); return; }
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
     if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }

@@ -13,6 +13,7 @@ function makeHumanoid(o) {
   function M(c, ex) {
     var p = { color: c, roughness: 0.85, metalness: 0.02 };
     if (ex) for (var k in ex) p[k] = ex[k];
+    if (p.emissiveIntensity != null) p.emissiveIntensity *= GLOW_K; else if (p.emissive) p.emissiveIntensity = GLOW_K * (GLOW_K);
     var m = new THREE.MeshStandardMaterial(p);
     m.userData.em = ex && ex.emissive ? ex.emissive : 0;
     m.userData.emi = ex && ex.emissiveIntensity ? ex.emissiveIntensity : 1;
@@ -144,7 +145,7 @@ function makeHumanoid(o) {
           var pv = new THREE.Group(); pv.position.set(q[0], 0.38, q[1]); pv.rotation.set(q[1] < 0 ? -(1.3 + q[3] * 0.2) : -0.15, 0, q[3] * 0.5); h1.add(pv); mk(pv, new THREE.ConeGeometry(0.09, q[2], 4), ic, 0, q[2] / 2, 0);
         });
         for (var i = 0; i < 5; i++) snow.push(mk(h1, new THREE.BoxGeometry(0.04, 0.04, 0.04), bm(0xffffff), 0, 0, 0));
-        h1.userData.anim = function (t) { snow.forEach(function (m, i) { var u = (t * 0.5 + i / 5) % 1; m.position.set(Math.sin(i * 2.9 + t) * 0.4, 0.4 + u * 0.7, Math.cos(i * 2.1 + t) * 0.4); m.scale.setScalar(1 - u); }); ic.emissiveIntensity = 0.7 + Math.sin(t * 3) * 0.25; };
+        h1.userData.anim = function (t) { snow.forEach(function (m, i) { var u = (t * 0.5 + i / 5) % 1; m.position.set(Math.sin(i * 2.9 + t) * 0.4, 0.4 + u * 0.7, Math.cos(i * 2.1 + t) * 0.4); m.scale.setScalar(1 - u); }); ic.emissiveIntensity = GLOW_K * (0.7 + Math.sin(t * 3) * 0.25); };
         // 2 Blazing Flame Hair
         var h2 = hg(), fm = [bm(0xff3a10, 0.9), bm(0xff8a1a, 0.92), bm(0xffd23a, 0.95)], fl = []; cap(h2, sm(0x5a1408, 0x300800, 0.5));
         [[-0.14, 0.12, 0.7], [0.0, 0.14, 0.95], [0.14, 0.1, 0.72], [-0.08, -0.08, 0.8], [0.08, -0.1, 0.85], [-0.17, -0.1, 0.55], [0.17, -0.1, 0.55], [0, 0.0, 0.6]].forEach(function (q, i) {
@@ -155,7 +156,7 @@ function makeHumanoid(o) {
         var h3 = hg(), nA = sm(0xff2ad0, 0xff2ad0, 1.0), nB = sm(0x2affea, 0x2affea, 1.0), nm = []; cap(h3, sm(0x1c1c28, 0x000000, 0.2), 0.12);
         for (var k = 0; k < 8; k++) { var hh = 0.35 + Math.sin(k / 7 * Math.PI) * 0.5; var fin = mk(h3, new THREE.BoxGeometry(0.1, hh, 0.12), k % 2 ? nB : nA, 0, 0.36 + hh / 2, 0.2 - k * 0.075, 0.1 * (k < 4 ? 1 : -1) * 0, 0, 0); fin.rotation.x = -0.15 - k * 0.05; nm.push(fin); }
         mk(h3, new THREE.BoxGeometry(0.42, 0.05, 0.05), nA, 0, 0.34, 0.2); mk(h3, new THREE.BoxGeometry(0.05, 0.14, 0.03), nB, -0.1, 0.24, 0.205); mk(h3, new THREE.BoxGeometry(0.05, 0.14, 0.03), nB, 0.1, 0.24, 0.205);
-        h3.userData.anim = function (t) { nA.emissiveIntensity = 0.7 + Math.sin(t * 6) * 0.4; nB.emissiveIntensity = 0.7 + Math.cos(t * 6) * 0.4; nm.forEach(function (f, i) { f.scale.y = 1 + Math.sin(t * 4 + i) * 0.06; }); };
+        h3.userData.anim = function (t) { nA.emissiveIntensity = GLOW_K * (0.7 + Math.sin(t * 6) * 0.4); nB.emissiveIntensity = GLOW_K * (0.7 + Math.cos(t * 6) * 0.4); nm.forEach(function (f, i) { f.scale.y = 1 + Math.sin(t * 4 + i) * 0.06; }); };
         // 4 Demon Horn Crown
         var h4 = hg(), dk = sm(0x14121c, 0x000000, 0.2), rd = sm(0xff2a2a, 0xff0000, 1.2), em = []; mk(h4, new THREE.BoxGeometry(0.43, 0.3, 0.43), dk, 0, 0.27, 0); mk(h4, new THREE.BoxGeometry(0.43, 0.14, 0.2), dk, 0, 0.1, -0.12); mk(h4, new THREE.BoxGeometry(0.1, 0.1, 0.03), rd, 0, 0.38, 0.22);
         [-1, 1].forEach(function (s) {
@@ -163,7 +164,7 @@ function makeHumanoid(o) {
           [[0.14, 0.34, 0.0], [0.11, 0.3, 0.55], [0.07, 0.26, 1.1]].reduce(function (acc, q, i) { var seg = new THREE.Group(); seg.position.set(acc.x, acc.y, 0); seg.rotation.z = s * q[2] * 0.0; hp.add(seg); var cn = mk(seg, new THREE.ConeGeometry(q[0], q[1] * 1.3, 5), i === 2 ? rd : dk, 0, q[1] * 0.5, 0, 0, 0, -s * q[2] * 0.35); return { x: acc.x + s * Math.sin(q[2] * 0.35) * 0.2, y: acc.y + q[1] * 0.8 }; }, { x: 0, y: 0 });
         });
         for (var e = 0; e < 4; e++) em.push(mk(h4, new THREE.BoxGeometry(0.05, 0.05, 0.05), bm(0xff5a1a), 0, 0, 0));
-        h4.userData.anim = function (t) { rd.emissiveIntensity = 0.9 + Math.sin(t * 5) * 0.4; em.forEach(function (m, i) { var u = (t * 0.7 + i / 4) % 1; m.position.set(Math.sin(i * 3 + t) * 0.3, 0.7 + u * 0.6, Math.cos(i * 2) * 0.2); m.scale.setScalar(1 - u); }); };
+        h4.userData.anim = function (t) { rd.emissiveIntensity = GLOW_K * (0.9 + Math.sin(t * 5) * 0.4); em.forEach(function (m, i) { var u = (t * 0.7 + i / 4) % 1; m.position.set(Math.sin(i * 3 + t) * 0.3, 0.7 + u * 0.6, Math.cos(i * 2) * 0.2); m.scale.setScalar(1 - u); }); };
         // 5 Sakura Topknot
         var h5 = hg(), pk = sm(0xff8ab8, 0xb04a78, 0.4), pt = bm(0xffc0dc), gd = sm(0xe0b040, 0x805800, 0.5), pet = []; cap(h5, pk);
         mk(h5, new THREE.BoxGeometry(0.26, 0.26, 0.26), pk, 0, 0.62, -0.02); mk(h5, new THREE.BoxGeometry(0.1, 0.1, 0.1), pk, 0, 0.5, -0.02); var pin = mk(h5, new THREE.BoxGeometry(0.03, 0.03, 0.55), gd, 0, 0.64, 0, 0, 0, 0); mk(h5, new THREE.BoxGeometry(0.08, 0.08, 0.08), gd, 0, 0.64, 0.28);
@@ -600,7 +601,7 @@ function setWeapon(c, kind, color, glow, wingGuard, dark) {
     if (o.geometry) o.geometry.dispose();
     if (o.material) o.material.dispose();
   }
-  var metal = new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.3, emissive: glow ? color : 0x000000, emissiveIntensity: glow ? 0.7 : 0 });
+  var metal = new THREE.MeshStandardMaterial({ color: color, metalness: 0.7, roughness: 0.3, emissive: glow ? color : 0x000000, emissiveIntensity: glow ? 0.7 * GLOW_K : 0 });
   c.wMat = metal;
   if (kind === 'none') return;                 // Item Editor: preview without any weapon
   var wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1c, roughness: 0.9 });
@@ -845,12 +846,12 @@ function ringFxUpdate(r, t) {      // dark-lightning rings (god / dark) and neon
   [r.ringL, r.ringR].forEach(function (R, k) {
     if (!R || !R.g.visible) return;
     if (R.style === 'gm') {        // neon ring: bright colour-cycling circle, no lightning
-      var hue = (t * 0.35 + k * 0.5) % 1; R.ringM.color.setHex(0x050510); R.ringM.emissive.setHSL(hue, 1, 0.55); R.ringM.emissiveIntensity = 1.8;
+      var hue = (t * 0.35 + k * 0.5) % 1; R.ringM.color.setHex(0x050510); R.ringM.emissive.setHSL(hue, 1, 0.55); R.ringM.emissiveIntensity = GLOW_K * (1.8);
       R.glow.color.setHSL(hue, 1, 0.55); R.glow.opacity = 0.5 + 0.2 * Math.sin(t * 5 + k); R.bolts.forEach(function (b) { b.visible = false; });
       return;
     }
     var S = RING_STYLE[R.style] || RING_STYLE.god;
-    R.ringM.color.setHex(S.ring); R.ringM.emissive.setHex(S.em); R.ringM.emissiveIntensity = 1.3; R.glow.color.setHex(S.glow); R.boltM.color.setHex(S.bolt);
+    R.ringM.color.setHex(S.ring); R.ringM.emissive.setHex(S.em); R.ringM.emissiveIntensity = GLOW_K * (1.3); R.glow.color.setHex(S.glow); R.boltM.color.setHex(S.bolt);
     R.glow.opacity = 0.28 + 0.14 * Math.sin(t * 6 + k * 2);
     R.bolts.forEach(function (b, i) {
       var st = Math.floor(t * 14 + i * 3 + k * 7), q = function (n) { var x = Math.sin(st * 12.9898 + i * 78.233 + n * 37.7 + k * 5.1) * 43758.5453; return x - Math.floor(x); };
@@ -923,7 +924,6 @@ function animateChar(c, dt, spd) {
   if (c.beast) animBeast(c, dt, spd);
   var r = c.rig, t = performance.now() / 1000;
   if (c.demo) spd = c.demo.spd;      // Skill Animation Editor: preview walking / running in place
-  if (r.ringL) ringFxUpdate(r, t);
   if (c.demo) c.mv = clamp(spd / 4.2, 0, 1.3);
   c.mv = lerp(c.mv, clamp(spd / 4.2, 0, 1.3), Math.min(1, dt * 12));
   c.phase += dt * spd * (c.carry ? 3.0 : 1.9) / Math.sqrt(c.scale);
@@ -1029,7 +1029,7 @@ function animateChar(c, dt, spd) {
     for (var i = 0; i < c.mats.length; i++) {
       var m = c.mats[i];
       m.emissive.setHex(fl ? 0xff2a1a : (m.userData.em || 0));
-      m.emissiveIntensity = fl ? 0.9 : (m.userData.emi || 1);
+      m.emissiveIntensity = GLOW_K * (fl ? 0.9 : (m.userData.emi || 1));
     }
   }
 }
@@ -1091,8 +1091,8 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   if (r.groundAura) { var ai = ITEMS[P.equip.aura]; r.groundAura.userData.want = !!(ai && ai.aura); r.groundAura.visible = r.groundAura.userData.want && !lowFx(); if (ai && ai.aura) { r.groundAura.userData.mats.forEach(function (m) { m.color.setHex(ai.color); }); auraSetStyle(r.groundAura, ai.astyle || ''); } }
   if (r.necklaceG) {   // jewelry visuals (items without a jw style, e.g. Starter jewelry, show nothing)
     var jn = ITEMS[P.equip.necklace], jl = ITEMS[P.equip.ringL], jr = ITEMS[P.equip.ringR], nu = r.necklaceG.userData, jwN = jn && jn.jw || '';
-    r.necklaceG.visible = !!jwN; nu.god.visible = jwN === 'god'; nu.dark.visible = jwN === 'dark'; nu.gm.visible = jwN === 'gm';
-    r.ringL.style = jl && jl.jw || ''; r.ringR.style = jr && jr.jw || ''; r.ringL.g.visible = !!r.ringL.style; r.ringR.g.visible = !!r.ringR.style;
+    r.necklaceG.visible = false; nu.god.visible = jwN === 'god'; nu.dark.visible = jwN === 'dark'; nu.gm.visible = jwN === 'gm';
+    r.ringL.style = jl && jl.jw || ''; r.ringR.style = jr && jr.jw || ''; r.ringL.g.visible = false; r.ringR.g.visible = false;
   }
   var gzA = !!(a && a.model === 'godzilla'), gzP = !!(p && p.model === 'godzilla'), gzG = !!(g && g.model === 'godzilla'), gzW = !!(wg && wg.model === 'godzilla');
   r.armor.visible = !!a; if (a) r.armorMat.color.setHex(gzA ? 0x141414 : a.color);
@@ -1136,7 +1136,7 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   if (wg && wg.rare) { if (gzW) { gzRare(wg.fx); rare.push({ m: r.wingsG3.userData.mem, fx: wg.fx }); } else if (wg.model === 'dragon' && r.wingsG4) rare.push({ m: r.wingsG4.userData.mem, fx: wg.fx }); else if (wg.model === 'angel' && r.wingsG5) rare.push({ m: r.wingsG5.userData.mem, fx: wg.fx }); else rare.push({ m: (wg.model === 'gear' ? r.wingMat2 : r.wingMat), fx: wg.fx }); }
   pc.rare = rare;
   var rareMats = rare.map(function (x) { return x.m; });
-  pc.mats.forEach(function (m) { if (m.emissive && rareMats.indexOf(m) < 0) { m.emissive.setHex(m.userData.em || 0); m.emissiveIntensity = m.userData.emi || 1; } });
+  pc.mats.forEach(function (m) { if (m.emissive && rareMats.indexOf(m) < 0) { m.emissive.setHex(m.userData.em || 0); m.emissiveIntensity = GLOW_K * (m.userData.emi || 1); } });
   // upgrade glow: every +1 makes the item glow stronger
   var up = [];
   function ug(m, id) { var l = id ? upgLvl(id) : 0; if (m && l > 0) up.push({ m: m, lvl: l, rare: rareMats.indexOf(m) >= 0 }); }
@@ -1171,7 +1171,7 @@ function updateUpg(c, dt, t) {
   for (var i = 0; i < c.upg.length; i++) {
     var u = c.upg[i], pulse = 0.85 + 0.15 * Math.sin(t * 3 + i); if (u.lvl > maxL) maxL = u.lvl;
     if (u.rare) { u.m.emissiveIntensity += 0.02 * u.lvl; continue; }
-    u.m.emissive.setHex(upgColor(u.lvl, t)); u.m.emissiveIntensity = (0.1 + 0.03 * Math.min(u.lvl, 55)) * pulse;
+    u.m.emissive.setHex(upgColor(u.lvl, t)); u.m.emissiveIntensity = GLOW_K * ((0.1 + 0.03 * Math.min(u.lvl, 55)) * pulse);
   }
   c.upT = (c.upT || 0) - dt;
   if (maxL >= 3 && c.upT <= 0) {
@@ -1193,9 +1193,9 @@ function updateRare(c, dt, t) {
   if (!c.rare || !c.rare.length || c.flash > 0) return;
   for (var i = 0; i < c.rare.length; i++) {
     var r = c.rare[i], hh = rareHue(r.fx, t, i * 0.11);
-    if (r.fx === 'angel') { var ak = 0.5 + 0.5 * Math.sin(t * 2 + i * 0.7); r.m.color.setRGB(1, 0.92 + 0.08 * ak, 0.78 + 0.22 * ak); r.m.emissive.setRGB(1, 0.8 + 0.12 * ak, 0.4 + 0.3 * ak); r.m.emissiveIntensity = 0.55 + 0.45 * Math.sin(t * 3 + i); continue; }
-    if (r.fx && r.fx.charAt(0) === '#') { var cc = parseInt(r.fx.slice(1), 16); r.m.color.setHex(cc); r.m.emissive.setHex(cc); r.m.emissiveIntensity = 0.7 + 0.3 * Math.sin(t * 4 + i); continue; }
-    r.m.color.setHSL(hh, 0.85, 0.55); r.m.emissive.setHSL(hh, 1, 0.5); r.m.emissiveIntensity = 0.85;
+    if (r.fx === 'angel') { var ak = 0.5 + 0.5 * Math.sin(t * 2 + i * 0.7); r.m.color.setRGB(1, 0.92 + 0.08 * ak, 0.78 + 0.22 * ak); r.m.emissive.setRGB(1, 0.8 + 0.12 * ak, 0.4 + 0.3 * ak); r.m.emissiveIntensity = GLOW_K * (0.55 + 0.45 * Math.sin(t * 3 + i)); continue; }
+    if (r.fx && r.fx.charAt(0) === '#') { var cc = parseInt(r.fx.slice(1), 16); r.m.color.setHex(cc); r.m.emissive.setHex(cc); r.m.emissiveIntensity = GLOW_K * (0.7 + 0.3 * Math.sin(t * 4 + i)); continue; }
+    r.m.color.setHSL(hh, 0.85, 0.55); r.m.emissive.setHSL(hh, 1, 0.5); r.m.emissiveIntensity = GLOW_K * (0.85);
   }
   c.spT = (c.spT || 0) - dt;
   if (c.spT <= 0) {
@@ -1349,12 +1349,12 @@ function auraSetStyle(ga, style) {
 }
 function updateCostumeFx(dt, pvc) {
   var cc = pvc || P.c, r = cc && cc.rig; if (!r) return;
-  var cw = (cc.cwEff || P.costumeWorn || {}).weapon; if (cw && cc.wMat) cc.wMat.emissiveIntensity = 0.8 + 0.5 * Math.sin(performance.now() / 150);
+  var cw = (cc.cwEff || P.costumeWorn || {}).weapon; if (cw && cc.wMat) cc.wMat.emissiveIntensity = GLOW_K * (0.8 + 0.5 * Math.sin(performance.now() / 150));
   if (r.ssjWings && r.ssjWings.visible) { var wt = performance.now() / 1000; r.ssjWings.userData.sides.forEach(function (sd) { sd.g.rotation.y = sd.s * (0.35 + Math.sin(wt * 2.2) * 0.12); sd.g.rotation.z = sd.s * Math.sin(wt * 2.2 + 1) * 0.04; }); }
-  var ft = performance.now() / 1000; if (r.ctMats) { var cpl = 0.75 + 0.4 * Math.sin(ft * 5); r.ctMats.forEach(function (q) { q.b.emissiveIntensity = cpl; }); }
+  var ft = performance.now() / 1000; if (r.ctMats) { var cpl = 0.75 + 0.4 * Math.sin(ft * 5); r.ctMats.forEach(function (q) { q.b.emissiveIntensity = GLOW_K * (cpl); }); }
   if (r.angelG && r.angelG.visible && r.angelG.userData.anim) r.angelG.userData.anim(ft);
   if (r.angelSm) r.angelSm.forEach(function (g, i) { if (g.visible) g.rotation.y = g.userData.base + g.userData.sx * 0.25 * Math.sin(ft * 6 + i); });      // small angel wings flutter
-  if (r.wingsG5 && r.wingsG5.visible) r.wingsG5.userData.glow.opacity = 0.16 + 0.12 * Math.sin(ft * 2.5);
+  if (r.wingsG5 && r.wingsG5.visible) r.wingsG5.userData.glow.opacity = (0.16 + 0.12 * Math.sin(ft * 2.5)) * 0.5;
   if (cc.wAnim) cc.wAnim(ft); if (r.hmodels) r.hmodels.forEach(function (g) { if (g.visible && g.userData.anim) g.userData.anim(ft); });
   if (r.cwings) { var ct = performance.now() / 1000; r.cwings.forEach(function (g) { if (g.visible && g.userData.anim) g.userData.anim(ct); }); }
   var ga = cc.groundAura || (cc.rig && cc.rig.groundAura);
@@ -1365,7 +1365,7 @@ function updateCostumeFx(dt, pvc) {
   if (!r.aura || !r.aura.visible) return;
   var sg = r.ssjG, tt = performance.now() / 1000;
   sg.userData.sway.forEach(function (s) { s.pv.rotation.x = s.rx + Math.sin(tt * 3 + s.ph) * 0.07; s.pv.rotation.z = s.rz + Math.cos(tt * 2.4 + s.ph) * 0.05; });
-  sg.userData.gold.emissiveIntensity = 0.9 + 0.5 * Math.sin(tt * 9);
+  sg.userData.gold.emissiveIntensity = GLOW_K * (0.9 + 0.5 * Math.sin(tt * 9));
   sg.userData.arcs.forEach(function (am) { am.visible = Math.random() < 0.5; if (am.visible) { am.position.set(rand(-0.7, 0.7), rand(-0.3, 1.2), rand(-0.7, 0.4)); am.rotation.set(rand(0, TAU), rand(0, TAU), rand(0, TAU)); am.scale.z = rand(0.4, 1.6); } });
   var t = performance.now() / 1000; r.aura.scale.set(1 + 0.08 * Math.sin(t * 9), 1 + 0.06 * Math.sin(t * 7), 1 + 0.08 * Math.sin(t * 9)); r.aura.material.opacity = 0.24 + 0.1 * Math.sin(t * 11); r.aura.rotation.y += dt * 2;
   if (pvc) return;

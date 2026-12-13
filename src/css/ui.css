@@ -621,3 +621,65 @@ body.wm #side-tabs{display:none!important}
 #b-k1 .kn,#b-k2 .kn,#b-k3 .kn,#b-k4 .kn,#b-k5 .kn,#b-k6 .kn,#b-k7 .kn,#b-k8 .kn{display:none!important}
 #b-k1 .cd,#b-k2 .cd,#b-k3 .cd,#b-k4 .cd,#b-k5 .cd,#b-k6 .cd,#b-k7 .cd,#b-k8 .cd{border-radius:20%!important}
 #b-k1.empty,#b-k2.empty,#b-k3.empty,#b-k4.empty,#b-k5.empty,#b-k6.empty,#b-k7.empty,#b-k8.empty{background:rgba(0,0,0,.22)!important;border:1px dashed rgba(255,255,255,.3)!important}
+
+/* ---- player bars: flat HP / MP / EXP bars with the numbers centred (cur/max) ---- */
+#player-frame{width:218px}
+#player-frame .bar{height:17px;border-radius:2px;border:0;margin-top:4px;background:rgba(0,0,0,.42)}
+#player-frame .bar.xp{height:17px}
+#player-frame .bar.hp .fill{background:#d24a4a}
+#player-frame .bar.mp .fill{background:#3a5bdc}
+#player-frame .bar.xp .fill{background:#cdc26a}
+#player-frame .bar span{top:0;font-size:11px;line-height:17px;font-weight:700;letter-spacing:.3px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+
+/* ---- Dungeon Capture ---- */
+#dc-open{margin-top:4px;padding:3px 6px;border-radius:6px;background:rgba(120,90,220,.55);border:1px solid #c9b8ff;color:#fff;font-weight:700;pointer-events:auto;cursor:pointer;text-align:center}
+#dc-hud{position:fixed;z-index:12;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;min-width:230px;max-width:86vw;padding:5px 10px;border-radius:8px;background:rgba(14,10,28,.75);border:1px solid #a890ff;color:#fff;font:600 12px/1.4 sans-serif;text-align:center;pointer-events:none}
+#dc-hud button{pointer-events:auto;margin-left:6px;padding:1px 8px;border-radius:5px;border:1px solid #ff9a9a;background:rgba(120,30,30,.7);color:#fff;font-size:11px}
+#dc-hud .dc-red{color:#ff6a6a}
+#dc-hud .dc-bar{height:7px;margin-top:3px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden}#dc-hud .dc-bar i{display:block;height:100%;background:#d24a4a}
+#dc-pop{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center}
+.dc-card{width:min(86vw,330px);padding:16px;border-radius:12px;background:linear-gradient(#1c1534,#120d24);border:2px solid #c9b8ff;color:#fff;font:600 14px/1.5 sans-serif;text-align:center}
+.dc-ti{font-size:16px;font-weight:800;color:#ffd54f;margin-bottom:4px}.dc-fl{margin-bottom:8px;color:#d9ccff}
+.dc-row{display:flex;justify-content:space-between;padding:3px 8px;margin:2px 0;background:rgba(255,255,255,.07);border-radius:5px}.dc-row b{color:#7fe8a0}
+.dc-claim{margin-top:12px;padding:9px 34px;border:0;border-radius:8px;background:#ffd24a;color:#2b1a00;font-weight:800;font-size:15px}
+
+/* ---- player frame v2: name + [R], HP / MP / EXP rows with labels, level text beside EXP (no round badge); compact so the Quest/Party tabs never cover it ---- */
+#player-frame{width:218px;padding:2px 7px 3px;top:calc(3px + env(safe-area-inset-top))}
+#player-frame .pf-head{display:flex;justify-content:space-between;align-items:baseline;line-height:14px}
+#player-frame .pname{font-size:12px;margin:0;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#player-frame .pf-rb{font-size:11px;font-weight:700;color:#ffe9a8;text-shadow:1px 1px 2px #000}
+#player-frame .pf-row{display:flex;align-items:center;margin-top:1px}
+#player-frame .pf-l{width:25px;flex:none;font-size:9px;font-weight:800;color:#fff;text-shadow:1px 1px 2px #000}
+#player-frame .pf-row .bar{flex:1;min-width:0;height:12px;margin-top:0}
+#player-frame .bar span{font-size:9px;line-height:12px;top:0}
+#player-frame .pf-lv{flex:none;margin-left:5px;min-width:38px;font-size:10px;font-weight:800;color:#ffe07a;text-shadow:1px 1px 2px #000;text-align:right}
+#player-frame .pf-row:last-child .bar{flex:1}
+#side-tabs{width:218px}
+#tracker{max-width:218px}
+#zoomcol{display:none!important}
+#dc-box{position:fixed;z-index:10;left:calc(8px + env(safe-area-inset-left));width:218px;box-sizing:border-box;padding:5px 8px;border-radius:8px;background:rgba(80,56,170,.72);border:1px solid #c9b8ff;color:#fff;font:700 12px/1.3 sans-serif;text-align:center;cursor:pointer;pointer-events:auto;display:none;text-shadow:1px 1px 2px #000}
+#dc-box:active{background:rgba(120,90,220,.9)}
+body.wm #dc-box{display:none!important}
+
+#player-frame,#side-tabs,#tracker,#dc-box{box-sizing:border-box;width:218px;max-width:218px}
+
+/* HUD button icons (g_*.png): the picture only - no background, border, shadow, padding or rounding */
+.gi{background:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;padding:0!important;overflow:visible!important}
+.gi .gimg{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block}
+.gi.abtn>.ic,.gi.abtn>.lb{display:none!important}
+.gi:not(.abtn)>span,.gi:not(.abtn)>b:not(#dia-plus){display:none!important}
+#m-nav.gi{font-size:0}
+#b-hp.gi img,#b-mp.gi img{width:100%;height:100%}
+.gi.autoon .gimg{filter:drop-shadow(0 0 4px #7dff7d)}
+
+/* r62: icon buttons = picture + 9px padding on a semi-transparent black plate, 1px border, 8px radius */
+.gi{background:rgba(0,0,0,.45)!important;border:1px solid rgba(255,255,255,.28)!important;border-radius:8px!important;padding:9px!important;box-sizing:border-box!important}
+.gi .gimg,#b-hp.gi img,#b-mp.gi img{width:100%;height:100%;object-fit:contain}
+#gold-row #m-nav.gi{font-size:0!important;color:transparent!important;line-height:0;width:34px;height:34px;padding:5px!important}
+#gold-row #m-nav.gi::before,#gold-row #m-nav.gi::after{content:none}
+.gi.autoon{border-color:#7dff7d!important}
+#gold-row #pet-btn.gi,#gold-row #emo-btn.gi,#gold-row #dance-btn.gi,#gold-row #m-nav.gi{width:40px;height:40px;padding:9px!important}
+/* r63: icon plate padding 5px (normal attack keeps 9px) */
+.gi{padding:5px!important}
+#b-attack.gi{padding:9px!important}
+#gold-row #pet-btn.gi,#gold-row #emo-btn.gi,#gold-row #dance-btn.gi,#gold-row #m-nav.gi{padding:5px!important}

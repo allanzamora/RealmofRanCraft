@@ -1,6 +1,4 @@
-/* guildwar.js - GUILD WAR: capture-the-flag map for guilds. Every Saturday, Monday & Tuesday 8:00-8:30 PM PH time (the server keeps the clock, server/pvp_server.js).
-   Only guild members can enter. One flag in the middle: stand near it and press CAPTURE THE FLAG (hold 10 s). Only one player may capture at a time;
-   the capturer must be killed before anyone can start again. The guild holding the flag at 8:30 PM wins: every member gets 1 Dragon Key. */
+
 var GW = { on: false, endAt: 0, own: '', cap: null, prev: 'starter', over: false, keysAsked: false }, GW_SAFE_DEF = [[0, -92, 15], [0, 92, 15]], GW_SAFE = GW_SAFE_DEF.map(function (z) { return z.slice(); }), GW_FLAG_R = 7, GWV = null;
 function gwSafeAt(x, z) { for (var i = 0; i < GW_SAFE.length; i++) if (Math.hypot(x - GW_SAFE[i][0], z - GW_SAFE[i][1]) < GW_SAFE[i][2]) return true; return false; }
 function gwLeft() { return GW.on ? Math.max(0, (GW.endAt - performance.now()) / 1000) : 0; }
@@ -14,7 +12,7 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
     var R = m.R, M = function (geo, mat, x, y, z) { var o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); g.add(o); return o; };
     var floor = M(new THREE.CircleGeometry(R - 1, 64), stdMat(0x4c4c58), 0, 0.03, 0); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
     var lane = M(new THREE.PlaneGeometry(16, R * 2 - 12), stdMat(0x6a6070), 0, 0.045, 0); lane.rotation.x = -Math.PI / 2;
-    [[0x8a2a2a, 0], [0x2a4aa0, 1]].forEach(function (zn) {                       // the two safe zones: red (top) / blue (bottom) - position + size come from GW_SAFE (Map Editor can change them)
+    [[0x8a2a2a, 0], [0x2a4aa0, 1]].forEach(function (zn) {                       
       var zz = GW_SAFE[zn[1]], zx = zz[0], cz = zz[1], rr = zz[2], dir = zn[1] === 0 ? -1 : 1, red = zn[0] === 0x8a2a2a;
       var disc = M(new THREE.CircleGeometry(rr, 40), stdMat(red ? 0x6a3a3a : 0x3a4a78), zx, 0.07, cz); disc.rotation.x = -Math.PI / 2;
       var rg = M(new THREE.RingGeometry(rr - 0.8, rr, 48), new THREE.MeshBasicMaterial({ color: red ? 0xff6a5a : 0x6aa0ff, side: THREE.DoubleSide }), zx, 0.09, cz); rg.rotation.x = -Math.PI / 2;
@@ -45,11 +43,10 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
         if (i % 2 === 0) M(new THREE.BoxGeometry(3.6, 0.5, 3.6), stdMat(0x8a8a98), px, hh + 0.2, pz);
       }
     });
-    for (var w = 0; w < 6; w++) {                                                  // barricade lines between the camps and the middle
+    for (var w = 0; w < 6; w++) {                                                  
       var bx = (w % 2 ? 1 : -1) * (24 + (w >> 1) * 9), bz = (w < 3 ? -1 : 1) * (40 + (w % 3) * 6);
       for (var q = -1; q <= 1; q++) { M(new THREE.BoxGeometry(2.6, 2.2, 2.6), stdMat(0x5a4636), bx + q * 2.6, 1.1, bz); addObstacle(bx + q * 2.6, bz, 1.7); }
     }
-    /* outer wall with torches */
     var wall = M(new THREE.CylinderGeometry(R + 1, R + 1, 11, 72, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a3440, side: THREE.DoubleSide, roughness: 1 }), 0, 5.5, 0);
     for (var i2 = 0; i2 < 40; i2++) { var a3 = i2 / 40 * TAU; M(new THREE.BoxGeometry(2.6, 13, 2.6), stdMat(0x5a5466), Math.cos(a3) * (R + 1), 6.5, Math.sin(a3) * (R + 1)); M(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a30 }), Math.cos(a3) * (R + 1), 13.6, Math.sin(a3) * (R + 1)); }
     GWV = m.sv ? null : { cloth: cloth, prog: prog, ring: ring, t: 0 };
@@ -63,7 +60,7 @@ MAPS.push({ id: 'guildwar', name: 'Guild War Arena', min: 10, R: 112, safeR: 0, 
     GWV.ring.material.color.setHex(GW.cap ? 0xff4a3a : 0xffd54f);
   } });
 
-/* minimap / big map: Guild War shows only the safe zones, the flag and your guild mates (enemies stay hidden) */
+
 function gwMapDraw(c, T, k, big) {
   GW_SAFE.forEach(function (z, i) { var p = T(z[0], z[1]); c.fillStyle = i === 0 ? 'rgba(220,90,80,.55)' : 'rgba(80,130,230,.55)'; c.beginPath(); c.arc(p.x, p.y, z[2] * k, 0, TAU); c.fill(); });
   if (curMap && curMap.sv) return;       // Survival Realm has no flag
@@ -113,6 +110,7 @@ function gwHud() {
 }
 function gwUpdate(dt) {
   var e = document.getElementById('gw-hud');
+  if (curMap && curMap.dcap) { dcUpdate(dt); return; }
   if (curMap && curMap.cre) { creUpdate(dt); return; }
   if (curMap && curMap.sv) { svUpdate(dt); return; }
   if (!(curMap && curMap.gw)) { if (e) e.style.display = 'none'; return; }
