@@ -97,7 +97,7 @@ P.c.name = P.name;
 applyEquipVisuals(); P.c.lvl = P.lvl; 
 P.hp = maxHp(); P.mp = maxMp(); refreshPlayerTag(true);
 layoutActions(); refreshSkillButtons();
-(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online && !m.gw ? m.id : 'starter', true); })();
+(function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online && !m.gw && !m.dcap ? m.id : 'starter', true); })();
 updateHud();
 log('Welcome to Realm of RanCraft! Talk to Elder Rowan (!) to begin.', '#ffe066');
 log('Joystick: bottom-left. Pinch or +/- to zoom. Portal ring = World Map.', '#cfd8ff');

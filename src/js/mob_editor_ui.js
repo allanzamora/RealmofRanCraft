@@ -79,6 +79,7 @@ function openMobEditor() {
   holdBtn('🔍＋', 0.96); holdBtn('🔍－', 1.04);
   B('➕ New mob', function () { newMobDialog(); }, top, '#7a3a9a');
   var delB = B('🗑 Delete', function () { delMob(); }, top);
+  B('🛡 Server stats', function () { var o = {}; for (var k in ENEMY_TYPES) { var T = ENEMY_TYPES[k]; if (T.edge || T.custom) continue; o[k] = { n: T.name, lvl: T.lvl, boss: !!T.boss, hp: T.hp | 0, atk: T.atk | 0, def: T.def | 0 }; } mbDialog('Server anti-cheat stats - copy ALL of this text into a file named mob_stats.json (upload it next to pvp_server.js)', JSON.stringify(o), true); }, top, '#7a5a1f');
   B('💾 Save code', function () { var c = mbCode(); mbDialog('Save code (' + c.n + ' entries) - paste over the block in mob_edits.js', c.text, true); }, top, '#1f7a3a');
   B('📥 Load code', function () { mbDialog('Paste a saved block here', '', false, function (t) { (0, eval)(t); mobEditApplyAll(); mbSaveWip(); fillSel(); mbRespawn(); mbRings(); render(); }); }, top);
   B('✖ Reset mob', function () { delete MOB_EDITS[MB.key]; mbCommit(); render(); }, top);

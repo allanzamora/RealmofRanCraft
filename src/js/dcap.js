@@ -1,5 +1,5 @@
 /* dcap.js - DUNGEON CAPTURE: a daily solo boss tower. One run per day (PH time), floors 1-600, one random boss per floor (no mobs), 10 minutes per floor.
-   Floor N boss = floor 1 stats x N: 3,900,000 HP, 33 Def, 300 Damage at floor 1. Fail (time up / death) or leave = the run ends, the server pays the cleared floors, a reward popup opens and you go back to the previous map.
+   Floor N boss = floor 1 stats x N: 90,000 HP, 33 Def, 300 Damage at floor 1. Fail (time up / death) or leave = the run ends, the server pays the cleared floors, a reward popup opens and you go back to the previous map.
    The server (pvp_server.js, "DUNGEON CAPTURE") keeps the one-run-per-day rule, the floor counter and rolls the rewards. */
 var DC_MAX = 600, DC_SECS = 600;
 var DC = { on: false, go: false, leaving: false, floor: 1, left: DC_SECS, phase: 'idle', t: 0, boss: null, prev: 'starter', lastKey: '', status: null, askedWs: null, askT: 0, hudT: 0, failT: 0, failN: 0, msg: '' };
@@ -114,11 +114,11 @@ function dcPopup(m) {
 
 /* ---- messages from the server ---- */
 function dcOnMsg(m) {
-  if (m.t === 'dci') { if (m.ok === 0) { DC.askedWs = null; DC.askT = 4; return true; } DC.status = { can: !!m.can, floors: m.floors | 0 }; if (ui.open === 'Dungeon Capture') rerender(); return true; }
+  if (m.t === 'dci') { if (m.ok === 0) { DC.askedWs = null; DC.askT = 4; DC.status = null; return true; } DC.status = { can: !!m.can, floors: m.floors | 0 }; if (ui.open === 'Dungeon Capture') rerender(); return true; }
   if (m.t === 'dcs') {
     if (!m.ok && /Sign in/.test(m.msg || '') && !DC.retried) { DC.retried = true; try { pvpAuthTok(); } catch (e) {} setTimeout(function () { pvpSend({ t: 'dcs' }); }, 1800); return true; }
     if (!m.ok) { DC.status = { can: false, floors: 0 }; log(m.msg || 'Dungeon Capture is not available.', '#ff9a9a'); showBanner('DUNGEON CAPTURE', m.msg || 'Not available'); if (ui.open === 'Dungeon Capture') rerender(); return true; }
-    DC.prev = curMap ? curMap.id : 'starter'; DC.go = true; closePanel(); travelTo('dcap'); return true;
+    DC.status = { can: false, floors: 0 }; DC.prev = curMap ? curMap.id : 'starter'; DC.go = true; closePanel(); travelTo('dcap'); return true;
   }
   if (m.t === 'dck') { if (m.ok === 0 && DC.on && DC.phase !== 'over') dcFail('The server did not accept that floor (out of sync).'); return true; }
   if (m.t === 'dcr') { dcPopup(m); return true; }
@@ -126,7 +126,9 @@ function dcOnMsg(m) {
   return false;
 }
 /* ask the server once per connection: is today's run still available, and is a reward waiting? (this also closes a run that was cut off by a lost connection) */
+var dcAskAt = 0;
 setInterval(function () {
+  if (Date.now() - dcAskAt > 300000 && !DC.on) { dcAskAt = Date.now(); DC.askedWs = null; }      // re-check every 5 min (new day = task shows again)
   if (DC.askT > 0) { DC.askT -= 1; return; }
   if (PVP.ws && PVP.ws.readyState === 1 && DC.askedWs !== PVP.ws && !(DC.on && DC.phase !== 'over')) { DC.askedWs = PVP.ws; pvpSend({ t: 'dcq', in: DC.on ? 1 : 0 }); }
 }, 1000);
@@ -158,7 +160,7 @@ function dcEnterNow() {                                 // tap = go straight in 
 }
 function dcPlaceBtn() {                                 // its own box right under the Quest box (a separate task, not part of the quest list)
   var b = document.getElementById('dc-box'), tr = $('tracker'); if (!b || !tr) return;
-  var vis = getComputedStyle(tr).display !== 'none' && !(curMap && curMap.dcap);
+  var vis = getComputedStyle(tr).display !== 'none' && !(curMap && curMap.dcap) && !!(DC.status && DC.status.can);      // only while today's run is still available
   if (!vis) { b.style.display = 'none'; return; }
   var r = tr.getBoundingClientRect(); b.style.top = Math.round(r.bottom + 6) + 'px'; b.style.display = 'block';
 }
