@@ -242,8 +242,8 @@ function updateMoba(dt) {
         u.deadT += dt;
         if (u.struct) { if (u.c.mobaCry) u.c.mobaCry.visible = false; continue; }
         if (c.g.visible) { c.mv = 0; animateChar(c, dt, 0); }
-        if (u.hero) { if (u.deadT > 3.2) c.g.visible = false; if (u.deadT >= u.resp && !MOBA.over) mobaRevive(u); }
-        else if (u.deadT > 3.2) { disposeChar(c); L.splice(i, 1); var ei = enemies.indexOf(u); if (ei >= 0) enemies.splice(ei, 1); }
+        if (u.hero) { if (u.deadT > BODY_T) c.g.visible = false; if (u.deadT >= u.resp && !MOBA.over) mobaRevive(u); }
+        else if (u.deadT > BODY_T) { disposeChar(c); L.splice(i, 1); var ei = enemies.indexOf(u); if (ei >= 0) enemies.splice(ei, 1); }
         continue;
       }
       if (MOBA.over) { if (!u.struct) animateChar(c, dt, 0); continue; }

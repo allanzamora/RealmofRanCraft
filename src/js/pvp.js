@@ -366,7 +366,7 @@ function updatePvp(dt) {
   var peers = pvpPeers();
   for (var i = 0; i < peers.length; i++) {
     var a = peers[i], c = a.c, pos = a.pos;
-    if (a.state === 'dead') { if (a.petObj) a.petObj.visible = false; if (a.mount) a.mount.g.visible = false; a.deadT += dt; c.mv = 0; animateChar(c, dt, 0); if (a.deadT > 3.2) c.g.visible = false; continue; }
+    if (a.state === 'dead') { if (a.petObj) a.petObj.visible = false; if (a.mount) a.mount.g.visible = false; a.deadT += dt; c.mv = 0; animateChar(c, dt, 0); if (a.deadT > BODY_T) c.g.visible = false; continue; }
     var ox = pos.x, oz = pos.z, k = 1 - Math.exp(-14 * dt);
     pos.x += (a.tx - pos.x) * k; pos.z += (a.tz - pos.z) * k; pos.y += ((a.ty || 0) - pos.y) * k;
     var dr = a.tr - c.g.rotation.y; while (dr > Math.PI) dr -= TAU; while (dr < -Math.PI) dr += TAU; c.g.rotation.y += dr * k;

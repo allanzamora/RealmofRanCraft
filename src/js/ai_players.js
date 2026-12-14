@@ -274,7 +274,7 @@ function updateAIs(dt) {
     c.g.visible = vis && a.state !== 'dead' || (a.state === 'dead' && c.g.visible);
     if (a.state === 'dead') {
       a.deadT += dt; if (vis) { c.mv = 0; animateChar(c, dt, 0); }
-      if (a.deadT > 3.2 && c.g.visible) { c.g.visible = false; a.resT = 8; }
+      if (a.deadT > BODY_T && c.g.visible) { c.g.visible = false; a.resT = 8; }
       if (!c.g.visible) {
         a.resT -= dt;
         if (a.resT <= 0) { var ang = rand(0, TAU), r = ARENA() ? rand(10, WORLD_R - 12) : rand(SAFE_R + 4, SAFE_R + 30); pos.set(Math.cos(ang) * r, 0, Math.sin(ang) * r); a.hp = a.maxHp; a.mp = a.maxMp; a.state = 'alive'; a.hostile = 0; c.anim = null; c.rig.body.rotation.x = 0; c.rig.body.position.y = 0; c.tag.spr.visible = true; c.tag.draw(1); c.g.visible = vis; a.mode = 'farm'; a.tgt = null; }

@@ -79,7 +79,7 @@ function mobSyncApply(sid, secs, late, m_c) {
     var e = enemies[i]; if (e.sid !== sid || e.state === 'dead') continue;
     if (!late && m_c && m_c.indexOf(PVP.id) >= 0 && e.myHitT && gameTime - e.myHitT < 25) mobContribReward(e);
     e.rOwn = 0; e.state = 'dead'; e.hp = 0; e.target = null; if (P.target === e) P.target = null;
-    if (late) { e.deadT = 3.3; e.c.g.visible = false; e.c.tag.spr.visible = false; e.respawnT = secs; }
+    if (late) { e.deadT = BODY_T + 0.1; e.c.g.visible = false; e.c.tag.spr.visible = false; e.respawnT = secs; }
     else { e.deadT = 0; e.fixedResp = secs; startDeath(e.c, e.pos); e.c.tag.spr.visible = false; }
     return;
   }
@@ -196,8 +196,8 @@ function updateEnemies(dt) {
     if (e.state === 'dead') {
       e.deadT += dt;
       if (c.g.visible) { c.mv = 0; animateChar(c, dt * (T.animSpd || 1), 0); }
-      if ((e.world || e.cre || e.dcap) && e.deadT > 3.3) continue;   // world boss never respawns (removed by updateWorldBoss)
-      if (e.deadT > 3.2 && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - 3.2) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
+      if ((e.world || e.cre || e.dcap) && e.deadT > BODY_T + 0.1) continue;   // world boss never respawns (removed by updateWorldBoss)
+      if (e.deadT > BODY_T && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - BODY_T) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
       if (!c.g.visible) {
         e.respawnT -= dt;
         if (e.respawnT <= 0 && (!e.edge || edgeOn) && (e.sid && PVP.on && !PVP.hidden || Math.hypot(P.pos.x - e.spawn.x, P.pos.z - e.spawn.z) > 14)) {
@@ -376,6 +376,6 @@ function updateWorldBoss(dt) {
   if (!WB.map) return;
   WB.life -= dt;
   if (WB.e && WB.e.state !== 'dead' && WB.e.T.regen) WB.e.hp = Math.min(WB.e.maxHp, WB.e.hp + WB.e.T.regen * dt);      // Lost Santa: +10,000 HP per second
-  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > 3.3) { wbRemove(); WB.map = null; return; }
+  if (WB.e && WB.e.state === 'dead' && WB.e.deadT > BODY_T + 0.1) { wbRemove(); WB.map = null; return; }
   if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; }
 }

@@ -804,19 +804,21 @@ function startAnim(c, type, dur) { if (c === P.c && P.dance && type !== 'death')
 /* death: drop (caller) -> kneel -> topple forward -> 1 s later a translucent ghost rises out of the body to heaven */
 function startDeath(c, pos) {
   startAnim(c, 'death', 1.3); c.deathKnee = 0;
+  if (typeof P !== 'undefined' && c === P.c) {        // your own body: removed when the cross rises, shown again as soon as you are alive
+    schedule(1.35, function () { if (P.dead) { c.g.visible = false; c.deathHid = true; } });
+    (function chk() { schedule(0.25, function () { if (P.dead) chk(); else if (c.deathHid) { c.g.visible = true; c.deathHid = false; } }); })();
+  }
   var s = c.scale || 1, gx = pos.x, gz = pos.z, ry = c.g.rotation.y;
   schedule(1.0, function () {
     var g = new THREE.Group(), mats = [];
     function gm(w, h2, d, x, y, z, rz, col, op) { var m = new THREE.MeshBasicMaterial({ color: col || 0xdff1ff, transparent: true, opacity: op || 0.55, depthWrite: false }); mats.push([m, op || 0.55]); var b = new THREE.Mesh(new THREE.BoxGeometry(w, h2, d), m); b.position.set(x, y, z); if (rz) b.rotation.z = rz; g.add(b); return b; }
-    gm(0.36, 0.36, 0.36, 0, 1.75, 0);                       // head
-    gm(0.52, 0.62, 0.3, 0, 1.25, 0);                        // torso
-    gm(0.16, 0.6, 0.16, 0.38, 1.38, 0, -0.7); gm(0.16, 0.6, 0.16, -0.38, 1.38, 0, 0.7);   // arms raised
-    gm(0.44, 0.26, 0.28, 0, 0.82, 0, 0, 0xdff1ff, 0.42); gm(0.3, 0.26, 0.24, 0, 0.58, 0, 0, 0xdff1ff, 0.3); gm(0.16, 0.26, 0.2, 0, 0.34, 0, 0, 0xdff1ff, 0.2);   // fading wisp instead of legs
-    gm(0.07, 0.07, 0.03, 0.09, 1.78, 0.19, 0, 0x203050, 0.8); gm(0.07, 0.07, 0.03, -0.09, 1.78, 0.19, 0, 0x203050, 0.8);   // eyes
+    gm(0.2, 1.5, 0.1, 0, 1.2, 0, 0, 0xfff1c2, 0.9);          // cross: upright beam
+    gm(0.85, 0.2, 0.1, 0, 1.55, 0, 0, 0xfff1c2, 0.9);          // cross: arm
+    gm(0.3, 1.7, 0.04, 0, 1.2, -0.02, 0, 0xffd77a, 0.35); gm(1.0, 0.34, 0.04, 0, 1.55, -0.02, 0, 0xffd77a, 0.35);   // soft golden edge
     g.scale.setScalar(s); g.rotation.y = ry; g.position.set(gx, 0.3, gz);
     var dur = 2.6;
     gfx(g, dur, function (k) {
-      g.position.y = 0.3 + k * 7 * s * 0.8 + k * k * 4; g.position.x = gx + Math.sin(k * 9) * 0.25 * s; g.rotation.y = ry + Math.sin(k * 5) * 0.25;
+      g.position.y = 0.3 + k * 5.5 * s * 0.8 + k * k * 3; g.position.x = gx + Math.sin(k * 6) * 0.15 * s; g.rotation.y = ry + Math.sin(k * 4) * 0.35;
       var f = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
       mats.forEach(function (m) { m[0].opacity = m[1] * f; });
     });

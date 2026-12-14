@@ -1,1 +1,64 @@
-var _0x130d9f=_0x4818;function _0x4818(_0x451d4f,_0x831730){_0x451d4f=_0x451d4f-0x1de;var _0x360ee5=_0x360e();var _0x481806=_0x360ee5[_0x451d4f];return _0x481806;}(function(_0x217864,_0x484793){var _0x5527d3=_0x4818,_0x38ae2c=_0x217864();while(!![]){try{var _0x147990=-parseInt(_0x5527d3(0x1fc))/0x1*(-parseInt(_0x5527d3(0x1ed))/0x2)+parseInt(_0x5527d3(0x1f5))/0x3*(-parseInt(_0x5527d3(0x1f2))/0x4)+-parseInt(_0x5527d3(0x1f3))/0x5+parseInt(_0x5527d3(0x1e1))/0x6+-parseInt(_0x5527d3(0x1fb))/0x7+-parseInt(_0x5527d3(0x1df))/0x8+parseInt(_0x5527d3(0x1e9))/0x9;if(_0x147990===_0x484793)break;else _0x38ae2c['push'](_0x38ae2c['shift']());}catch(_0x14797d){_0x38ae2c['push'](_0x38ae2c['shift']());}}}(_0x360e,0xd9248));var acStrikes=0x0,acTamper=![],acLastMsg=0x0,AC_SALT='rc#Q7vX9!mN2pL4zT';function acHash(_0x31e0e7){var _0x86ebd2=_0x4818,_0x37868e=0x811c9dc5,_0x486ab8=0x1505;for(var _0x3e3c46=0x0;_0x3e3c46<_0x31e0e7[_0x86ebd2(0x1eb)];_0x3e3c46++){var _0x24cbf7=_0x31e0e7['charCodeAt'](_0x3e3c46);_0x37868e^=_0x24cbf7,_0x37868e=Math[_0x86ebd2(0x202)](_0x37868e,0x1000193),_0x486ab8=Math[_0x86ebd2(0x202)](_0x486ab8,0x21)^_0x24cbf7|0x0;}return(_0x37868e>>>0x0)[_0x86ebd2(0x1f4)](0x24)+(_0x486ab8>>>0x0)['toString'](0x24);}function _0x360e(){var _0x846ff=['AC1.','createElement','slice','style','div',').\x20Value\x20restored.\x20Strike\x20','floor','19704564IphssU','gold','length','NaN','82mkMrfB','memory','CHEAT\x20DETECTED\x20(','read','body','27044tiYDZf','327745PtqvoL','toString','627hEEjZO','textContent','getElementById','lvl','\x20strikes):\x20Gold\x20and\x20Diamonds\x20reset.\x20Play\x20fair!','ac-banner','1660169rJMMWt','10258ILLaQK','max','defineProperty','forEach','/3\x20-\x20Gold\x20&\x20Diamonds\x20are\x20wiped\x20at\x203.','diamonds','imul','abs','3451432almUIZ','now','2559816RUQWnh'];_0x360e=function(){return _0x846ff;};return _0x360e();}function acSeal(_0x33f7f5){var _0x299cd7=_0x4818;return _0x299cd7(0x1e2)+acHash(AC_SALT+_0x33f7f5)+'.'+_0x33f7f5;}function acOpen(_0x2c3a88){var _0x5e61d8=_0x4818;if(!_0x2c3a88)return _0x2c3a88;if(_0x2c3a88[_0x5e61d8(0x1e4)](0x0,0x4)!==_0x5e61d8(0x1e2))return _0x2c3a88;var _0x26ec0f=_0x2c3a88['indexOf']('.',0x4),_0x5bd2bb=_0x2c3a88[_0x5e61d8(0x1e4)](0x4,_0x26ec0f),_0x558ab9=_0x2c3a88[_0x5e61d8(0x1e4)](_0x26ec0f+0x1);if(acHash(AC_SALT+_0x558ab9)!==_0x5bd2bb)acTamper=!![];return _0x558ab9;}function acBanner(_0x7e12e5){var _0x138f59=_0x4818,_0x49012a=Date[_0x138f59(0x1e0)]();if(_0x49012a-acLastMsg<0xfa0)return;acLastMsg=_0x49012a;try{log(_0x7e12e5,'#ff5a5a');var _0x2287a8=document[_0x138f59(0x1f7)](_0x138f59(0x1fa));!_0x2287a8&&(_0x2287a8=document[_0x138f59(0x1e3)](_0x138f59(0x1e6)),_0x2287a8['id']=_0x138f59(0x1fa),document[_0x138f59(0x1f1)]['appendChild'](_0x2287a8)),_0x2287a8[_0x138f59(0x1f6)]=_0x7e12e5,_0x2287a8['style']['opacity']='1',clearTimeout(_0x2287a8['_t']),_0x2287a8['_t']=setTimeout(function(){var _0xccc06a=_0x138f59;_0x2287a8[_0xccc06a(0x1e5)]['opacity']='0';},0x1194);}catch(_0x2411e2){}}function acStrike(_0x42ddf2){var _0x50466a=_0x4818;acStrikes++;if(acStrikes>=0x3&&_0x42ddf2!=='speed')P[_0x50466a(0x1ea)]=0x0,P[_0x50466a(0x201)]=0x0,acBanner(_0x50466a(0x1ef)+acStrikes+_0x50466a(0x1f9));else acBanner('Cheat\x20detected\x20('+_0x42ddf2+_0x50466a(0x1e7)+acStrikes+_0x50466a(0x200));try{saveGame();}catch(_0x3cc2e1){}}var acDecoys={},acGuards={};function acGuard(_0x138fbb){var _0x261b90=_0x4818,_0x2e6308=+P[_0x138fbb]||0x0,_0x53889b=0x0,_0x3c9daf=0x0,_0x18334c=0x0,_0x4c9616=_0x2e6308;function _0x5dd7f6(_0x1b20ae,_0x363e5b){var _0x1d7fa7=_0x4818;return(Math[_0x1d7fa7(0x1de)](Math[_0x1d7fa7(0x1e8)](_0x1b20ae))%0xf4243*0x1eef+_0x363e5b%0x18697*0x19919)%0x7fffffed;}function _0x14013b(_0x50e28b){var _0x2362c4=_0x4818;if(!isFinite(_0x50e28b))_0x50e28b=_0x4c9616;_0x3c9daf=Math[_0x2362c4(0x1e8)](Math['random']()*0x3b9aca00)+0x1,_0x53889b=_0x50e28b+_0x3c9daf,_0x18334c=_0x5dd7f6(_0x50e28b,_0x3c9daf),_0x4c9616=_0x50e28b,acDecoys[_0x138fbb]=_0x50e28b;}function _0x5ab193(){var _0x10ccc1=_0x4818,_0x5a1c4d=_0x53889b-_0x3c9daf;return(_0x5dd7f6(_0x5a1c4d,_0x3c9daf)!==_0x18334c||!isFinite(_0x5a1c4d))&&(_0x5a1c4d=_0x4c9616,_0x14013b(_0x5a1c4d),acStrike(_0x10ccc1(0x1ee))),_0x5a1c4d;}_0x14013b(_0x2e6308),Object[_0x261b90(0x1fe)](P,_0x138fbb,{'enumerable':!![],'configurable':![],'get':_0x5ab193,'set':_0x14013b}),acGuards[_0x138fbb]={'read':_0x5ab193,'decoy':function(){return acDecoys[_0x138fbb];}};}[_0x130d9f(0x1ea),_0x130d9f(0x201),_0x130d9f(0x1f8),'xp','sp','reb'][_0x130d9f(0x1ff)](acGuard);var acWatch=0x0,acT0=performance[_0x130d9f(0x1e0)](),acD0=Date[_0x130d9f(0x1e0)](),acSpeedBad=0x0;function updateAntiCheat(_0x12be53){var _0xdcbcd0=_0x130d9f;acWatch+=_0x12be53;if(acWatch<0x1)return;acWatch=0x0;for(var _0x283d9f in acGuards){var _0x536540=acGuards[_0x283d9f][_0xdcbcd0(0x1f0)]();acDecoys[_0x283d9f]!==_0x536540&&(acDecoys[_0x283d9f]=_0x536540,acStrike(_0xdcbcd0(0x1ee)));}if(!isFinite(P['hp']))P['hp']=maxHp();if(!isFinite(P['mp']))P['mp']=maxMp();P['hp']>maxHp()*1.001+0x1&&(P['hp']=maxHp());P['mp']>maxMp()*1.001+0x1&&(P['mp']=maxMp());var _0x140c8b=performance[_0xdcbcd0(0x1e0)]()-acT0,_0x5700ee=Date[_0xdcbcd0(0x1e0)]()-acD0;if(_0x140c8b>0x1388){var _0x4acea0=_0x140c8b/Math[_0xdcbcd0(0x1fd)](0x1,_0x5700ee);if(_0x4acea0>1.3||_0x4acea0<0.7)++acSpeedBad>=0x2&&(acSpeedBad=0x0,acStrike('speed'));else acSpeedBad=0x0;acT0=performance[_0xdcbcd0(0x1e0)](),acD0=Date[_0xdcbcd0(0x1e0)]();}}function acSpend(_0x371635,_0x58fdac){var _0x3c6c78=_0x130d9f,_0x4557c1=+_0x371635;if(!isFinite(_0x4557c1)||_0x4557c1<0x0||_0x4557c1===0x0&&!_0x58fdac)return acStrike('purchase\x20value\x20'+(isFinite(_0x4557c1)?_0x4557c1:_0x3c6c78(0x1ec))),Math[_0x3c6c78(0x1fd)](0x1,Math['abs'](isFinite(_0x4557c1)?_0x4557c1:0x1));return _0x4557c1;}
+
+var acStrikes = 0, acTamper = false, acLastMsg = 0;
+var AC_SALT = 'rc#Q7vX9!mN2pL4zT';
+function acHash(str) { var h1 = 0x811c9dc5, h2 = 5381; for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
+function acSeal(json) { return 'AC1.' + acHash(AC_SALT + json) + '.' + json; }
+function acOpen(raw) {          // returns the JSON text; flags acTamper when the signature does not match
+  if (!raw) return raw;
+  if (raw.slice(0, 4) !== 'AC1.') return raw;        // older unsigned save: accepted once, signed on next save
+  var d = raw.indexOf('.', 4), sig = raw.slice(4, d), json = raw.slice(d + 1);
+  if (acHash(AC_SALT + json) !== sig) acTamper = true;
+  return json;
+}
+function acBanner(msg) {
+  var now = Date.now(); if (now - acLastMsg < 4000) return; acLastMsg = now;
+  try { log(msg, '#ff5a5a'); var b = document.getElementById('ac-banner');
+    if (!b) { b = document.createElement('div'); b.id = 'ac-banner'; document.body.appendChild(b); }
+    b.textContent = msg; b.style.opacity = '1'; clearTimeout(b._t); b._t = setTimeout(function () { b.style.opacity = '0'; }, 4500); } catch (e) {}
+}
+function acStrike(kind) {
+  acStrikes++;
+  if (acStrikes >= 3 && kind !== 'speed') { P.gold = 0; P.diamonds = 0; acBanner('CHEAT DETECTED (' + acStrikes + ' strikes): Gold and Diamonds reset. Play fair!'); }
+  else acBanner('Cheat detected (' + kind + '). Value restored. Strike ' + acStrikes + '/3 - Gold & Diamonds are wiped at 3.');
+  try { saveGame(); } catch (e) {}
+}
+var acDecoys = {}, acGuards = {};
+function acGuard(name) {
+  var v0 = +P[name] || 0, a = 0, k = 0, c = 0, last = v0;
+  function chk(v, kk) { return ((Math.abs(Math.floor(v)) % 1000003) * 7919 + (kk % 99991) * 104729) % 2147483629; }
+  function put(v) { if (!isFinite(v)) v = last; k = Math.floor(Math.random() * 1e9) + 1; a = v + k; c = chk(v, k); last = v; acDecoys[name] = v; }
+  function read() {
+    var v = a - k;
+    if (chk(v, k) !== c || !isFinite(v)) { v = last; put(v); acStrike('memory'); }
+    return v;
+  }
+  put(v0);
+  Object.defineProperty(P, name, { enumerable: true, configurable: false, get: read, set: put });
+  acGuards[name] = { read: read, decoy: function () { return acDecoys[name]; } };
+}
+['gold', 'diamonds', 'lvl', 'xp', 'sp', 'reb'].forEach(acGuard);
+/* acDecoys holds a plain, always-current copy of each value. A memory scanner finds THAT number first;
+   the real value is stored encrypted. If the decoy ever differs from the real value, it was edited = caught. */
+var acWatch = 0, acT0 = performance.now(), acD0 = Date.now(), acSpeedBad = 0;
+function updateAntiCheat(dt) {
+  acWatch += dt; if (acWatch < 1) return; acWatch = 0;
+  for (var n in acGuards) {
+    var real = acGuards[n].read();
+    if (acDecoys[n] !== real) { acDecoys[n] = real; acStrike('memory'); }
+  }
+  // HP / MP sanity
+  if (!isFinite(P.hp)) P.hp = maxHp(); if (!isFinite(P.mp)) P.mp = maxMp();
+  if (P.hp > maxHp() * 1.001 + 1) { P.hp = maxHp(); }
+  if (P.mp > maxMp() * 1.001 + 1) { P.mp = maxMp(); }
+  // speed hack: game clock vs. real clock
+  var dp = performance.now() - acT0, dd = Date.now() - acD0;
+  if (dp > 5000) { var ratio = dp / Math.max(1, dd); if (ratio > 1.3 || ratio < 0.7) { if (++acSpeedBad >= 2) { acSpeedBad = 0; acStrike('speed'); } } else acSpeedBad = 0; acT0 = performance.now(); acD0 = Date.now(); }
+}
+
+/* PURCHASE GUARD: every price / cost that is taken from gold or diamonds must be a real number above zero.
+   A negative or zero price (edited item data, forged market answer...) is a cheat: strike, and the player is charged the absolute value (at least 1). */
+function acSpend(v, allowZero) {
+  var n = +v;
+  if (!isFinite(n) || n < 0 || (n === 0 && !allowZero)) { acStrike('purchase value ' + (isFinite(n) ? n : 'NaN')); return Math.max(1, Math.abs(isFinite(n) ? n : 1)); }
+  return n;
+}
