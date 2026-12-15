@@ -28,7 +28,7 @@
   <meta name="twitter:image" content="https://realmofrancraft.vercel.app/rancraft.png">
 
   <style>
-  * {
+    * {
       box-sizing: border-box;
     }
     body {
@@ -44,16 +44,6 @@
       width: 100%;
       margin: 0 auto;
       text-align: center;
-    }
-    #w-logo {
-      display: block;
-      max-width: 240px;
-      height: auto;
-      margin: 0 auto 14px auto;
-    }
-    .meurl {
-      color: #A8D9DB;
-      font-weight: bold;
     }
     a {
       text-decoration: none;
@@ -100,6 +90,14 @@
     .prd.featured {
       border-color: rgba(250, 204, 21, 0.55);
     }
+    .pro_img {
+      display: block;
+      width: 160px;
+      height: auto;
+      margin: 0 auto 14px auto;
+      border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+    }
     .prd h3 {
       margin: 0 0 10px 0;
       font-size: 1.15rem;
@@ -107,6 +105,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .badge-promo {
       background: #facc15;
@@ -116,6 +115,7 @@
       padding: 2px 8px;
       border-radius: 999px;
       text-transform: uppercase;
+      flex-shrink: 0;
     }
     .prd ul {
       list-style: none;
@@ -153,41 +153,93 @@
     .select-btn:active {
       transform: scale(0.98);
     }
-    .qr-box {
+
+    /* Popup Modal */
+    .modal-backdrop {
       display: none;
-      margin-top: 14px;
-      padding: 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 10px;
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.82);
+      backdrop-filter: blur(4px);
+      z-index: 100000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+    .modal-box {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      background: #0f172a;
+      border: 1px solid rgba(168, 217, 219, 0.35);
+      border-radius: 16px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
       text-align: center;
-      animation: fadeIn 0.25s ease;
     }
-    .qr-box.show {
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-size: 1.25rem;
+      line-height: 1;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .modal-close:hover {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #ffffff;
+    }
+    .modal-title {
+      margin: 0 32px 12px 0;
+      font-size: 1.2rem;
+      color: #BBE9F8;
+      text-align: left;
+    }
+    .modal-img {
       display: block;
-    }
-    .qr-box img {
       width: 100%;
       max-width: 210px;
       height: auto;
-      border-radius: 8px;
+      border-radius: 16px;
       background: #ffffff;
       padding: 6px;
-      display: block;
-      margin: 0 auto 8px auto;
+      margin: 0 auto 12px auto;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
     }
-    .qr-caption {
-      font-size: 0.82rem;
+    .modal-caption {
+      font-size: 0.9rem;
       color: #e2e8f0;
-      margin: 4px 0 8px 0;
+      margin: 6px 0 14px 0;
+      line-height: 1.45;
     }
     .qr-download {
       display: inline-block;
-      font-size: 0.8rem;
-      padding: 5px 10px;
-      border-radius: 6px;
-      background: rgba(187, 233, 248, 0.15);
+      font-size: 0.85rem;
+      padding: 7px 14px;
+      border-radius: 8px;
+      background: rgba(187, 233, 248, 0.16);
       color: #BBE9F8;
     }
+    .qr-download:hover {
+      background: rgba(187, 233, 248, 0.26);
+    }
+
     .how-to-box {
       background: rgba(15, 23, 42, 0.65);
       border: 1px solid rgba(168, 217, 219, 0.2);
@@ -218,170 +270,180 @@
 
 <body>
   <div class="welcc">
-      <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft Logo" onerror="this.style.display='none'">
-      <h1>Products - Realm of RanCraft Official</h1>
-      <p>Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.</p>
+    <h1>Products - Realm of RanCraft Official</h1>
+    <p>Official store of Realm of RanCraft, a free browser-based 3D MMORPG inspired by RAN Online and Minecraft—no download required.</p>
 
-      <div class="store-container">
-        <h2 class="section-title">Available In-Game Packages</h2>
+    <div class="store-container">
+      <h2 class="section-title">Available In-Game Packages</h2>
 
-        <div class="pkg-grid">
-          <!-- Package #1 -->
-          <div class="prd" id="pkg-card-1">
-            <div>
-              <h3 id="package1">Package #1 (Bronze Loot Crate)</h3>
-              <ul>
-                <li>Gold: <strong>5,000,000</strong></li>
-                <li>Diamonds: <strong>150</strong></li>
-                <li>Freebies: <strong>5 White Angel Fragments</strong></li>
-                <li>Price: <strong class="price-tag">$1 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #1 ($1 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
+      <div class="pkg-grid">
+        <!-- Package #1 -->
+        <div class="prd" id="pkg-card-1">
+          <img alt="Bronze Loot Crate: Package #1" src="src/package_01.webp" class="pro_img" id="package1" />
+          <div>
+            <h3>Package #1 (Bronze Loot Crate)</h3>
+            <ul>
+              <li>Gold: <strong>5,000,000</strong></li>
+              <li>Diamonds: <strong>150</strong></li>
+              <li>Freebies: <strong>5 White Angel Fragments</strong></li>
+              <li>Price: <strong class="price-tag">$1 USD</strong></li>
+            </ul>
           </div>
-
-          <!-- Package #2 -->
-          <div class="prd" id="pkg-card-2">
-            <div>
-              <h3 id="package2">Package #2 (Iron Loot Crate)</h3>
-              <ul>
-                <li>Gold: <strong>17,000,000</strong></li>
-                <li>Diamonds: <strong>600</strong></li>
-                <li>Freebies: <strong>10 White Angel Fragments</strong></li>
-                <li>Price: <strong class="price-tag">$3 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #2 ($3 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
-          </div>
-
-          <!-- Package #3 -->
-          <div class="prd" id="pkg-card-3">
-            <div>
-              <h3 id="package3">Package #3 (Silver Loot Chest)</h3>
-              <ul>
-                <li>Gold: <strong>30,000,000</strong></li>
-                <li>Diamonds: <strong>600</strong></li>
-                <li>Freebies: <strong>25 White Angel Fragments</strong></li>
-                <li>Price: <strong class="price-tag">$5 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #3 ($5 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
-          </div>
-
-          <!-- Package #4 -->
-          <div class="prd" id="pkg-card-4">
-            <div>
-              <h3 id="package4">Package #4 (Golden Loot Vault)</h3>
-              <ul>
-                <li>Gold: <strong>80,000,000</strong></li>
-                <li>Diamonds: <strong>2,500</strong></li>
-                <li>Freebies: <strong>60 White Angel Fragments</strong></li>
-                <li>Price: <strong class="price-tag">$10 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #4 ($10 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
-          </div>
-
-          <!-- Package #5 -->
-          <div class="prd" id="pkg-card-5">
-            <div>
-              <h3 id="package5">Package #5 (Mystic Rune Cache)</h3>
-              <ul>
-                <li>Gold: <strong>300,000,000</strong></li>
-                <li>Diamonds: <strong>5,500</strong></li>
-                <li>Freebies: <strong>150 White Angel Fragments</strong></li>
-                <li>Price: <strong class="price-tag">$20 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #5 ($20 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
-          </div>
-
-          <!-- Package #6 -->
-          <div class="prd featured" id="pkg-card-6">
-            <div>
-              <h3 id="package6">
-                <span>Package #6 (Legendary Dragon Coffer)</span>
-                <span class="badge-promo">Best Value</span>
-              </h3>
-              <ul>
-                <li>Gold: <strong>1,000,000,000</strong></li>
-                <li>Diamonds: <strong>16,000</strong></li>
-                <li>Freebies: <strong>500 White Angel Fragments + Limited GM Necklace, GM Ring (Left), and GM Ring (Right) (1 pc each, available until Dec 31, 2026)</strong></li>
-                <li>Price: <strong class="price-tag">$50 USD</strong></li>
-              </ul>
-            </div>
-            <div>
-              <button type="button" class="select-btn" onclick="toggleQR(this, 'Package #6 ($50 USD)')">Select</button>
-              <div class="qr-box"></div>
-            </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #1 (Bronze Loot Crate)', '$1 USD')">Select</button>
           </div>
         </div>
 
-        <div class="how-to-box">
-          <h2>How to Purchase &amp; Redeem</h2>
-          <ol>
-            <li>Choose your preferred package from the list above and click <strong>Select</strong>.</li>
-            <li>Scan or download the GCash QR code displayed below the package details.</li>
-            <li>Once you complete the payment transfer, take a clear screenshot of your receipt as proof of payment.</li>
-            <li>Email your proof of payment along with your in-game username to <a href="mailto:koruruz90@gmail.com">koruruz90@gmail.com</a>.</li>
-            <li>Please allow a few hours for an admin to verify your payment. Once confirmed, we will reply with your one-time redeem code.</li>
-          </ol>
+        <!-- Package #2 -->
+        <div class="prd" id="pkg-card-2">
+          <img alt="Iron Loot Crate: Package #2" src="src/package_02.webp" class="pro_img" id="package2" />
+          <div>
+            <h3>Package #2 (Iron Loot Crate)</h3>
+            <ul>
+              <li>Gold: <strong>17,000,000</strong></li>
+              <li>Diamonds: <strong>600</strong></li>
+              <li>Freebies: <strong>10 White Angel Fragments</strong></li>
+              <li>Price: <strong class="price-tag">$3 USD</strong></li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #2 (Iron Loot Crate)', '$3 USD')">Select</button>
+          </div>
+        </div>
+
+        <!-- Package #3 -->
+        <div class="prd" id="pkg-card-3">
+          <img alt="Silver Loot Chest: Package #3" src="src/package_03.webp" class="pro_img" id="package3" />
+          <div>
+            <h3>Package #3 (Silver Loot Chest)</h3>
+            <ul>
+              <li>Gold: <strong>30,000,000</strong></li>
+              <li>Diamonds: <strong>600</strong></li>
+              <li>Freebies: <strong>25 White Angel Fragments</strong></li>
+              <li>Price: <strong class="price-tag">$5 USD</strong></li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #3 (Silver Loot Chest)', '$5 USD')">Select</button>
+          </div>
+        </div>
+
+        <!-- Package #4 -->
+        <div class="prd" id="pkg-card-4">
+          <img alt="Golden Loot Vault: Package #4" src="src/package_04.webp" class="pro_img" id="package4" />
+          <div>
+            <h3>Package #4 (Golden Loot Vault)</h3>
+            <ul>
+              <li>Gold: <strong>80,000,000</strong></li>
+              <li>Diamonds: <strong>2,500</strong></li>
+              <li>Freebies: <strong>60 White Angel Fragments</strong></li>
+              <li>Price: <strong class="price-tag">$10 USD</strong></li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #4 (Golden Loot Vault)', '$10 USD')">Select</button>
+          </div>
+        </div>
+
+        <!-- Package #5 -->
+        <div class="prd" id="pkg-card-5">
+          <img alt="Mystic Rune Cache: Package #5" src="src/package_05.webp" class="pro_img" id="package5" />
+          <div>
+            <h3>Package #5 (Mystic Rune Cache)</h3>
+            <ul>
+              <li>Gold: <strong>300,000,000</strong></li>
+              <li>Diamonds: <strong>5,500</strong></li>
+              <li>Freebies: <strong>150 White Angel Fragments</strong></li>
+              <li>Price: <strong class="price-tag">$20 USD</strong></li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #5 (Mystic Rune Cache)', '$20 USD')">Select</button>
+          </div>
+        </div>
+
+        <!-- Package #6 -->
+        <div class="prd featured" id="pkg-card-6">
+          <img alt="Legendary Dragon Coffer: Package #6" src="src/package_06.webp" class="pro_img" id="package6" />
+          <div>
+            <h3>
+              <span>Package #6 (Legendary Dragon Coffer)</span>
+              <span class="badge-promo">Best Value</span>
+            </h3>
+            <ul>
+              <li>Gold: <strong>1,000,000,000</strong></li>
+              <li>Diamonds: <strong>16,000</strong></li>
+              <li>Freebies: <strong>500 White Angel Fragments + Limited GM Necklace, GM Ring (Left), and GM Ring (Right) (1 pc each, available until Dec 31, 2026)</strong></li>
+              <li>Price: <strong class="price-tag">$50 USD</strong></li>
+            </ul>
+          </div>
+          <div>
+            <button type="button" class="select-btn" onclick="openProductModal(this, 'Package #6 (Legendary Dragon Coffer)', '$50 USD')">Select</button>
+          </div>
         </div>
       </div>
 
-      <br>
-      <div id="frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;">
-        <iframe data-aa="2462668" src="//acceptable.a-ads.com/2462668/?size=Adaptive"
-          style="border:0; padding:0; width:70%; height:auto; overflow:hidden; display:block; margin:auto;"></iframe>
+      <div class="how-to-box">
+        <h2>How to Purchase &amp; Redeem</h2>
+        <ol>
+          <li>Choose your preferred package from the list above and click <strong>Select</strong>.</li>
+          <li>Scan or download the GCash QR code displayed in the popup modal.</li>
+          <li>Once you complete the payment transfer, take a clear screenshot of your receipt as proof of payment.</li>
+          <li>Email your proof of payment along with your in-game username to <a href="mailto:koruruz90@gmail.com">koruruz90@gmail.com</a>.</li>
+          <li>Please allow a few hours for an admin to verify your payment. Once confirmed, we will reply with your one-time redeem code.</li>
+        </ol>
       </div>
-      <br>
+    </div>
 
-      <a href="/" id="w-play">Back to the Game &raquo;</a>
-      
+    <br>
+    <div id="frame" style="width: 100%; margin: auto; position: relative; z-index: 99998;">
+      <iframe data-aa="2462668" src="//acceptable.a-ads.com/2462668/?size=Adaptive"
+        style="border:0; padding:0; width:70%; height:auto; overflow:hidden; display:block; margin:auto;"></iframe>
+    </div>
+    <br>
+
+    <a href="/" id="w-play">Back to the Game &raquo;</a>
+  </div>
+
+  <!-- Product Popup Modal (closes only when X button is clicked) -->
+  <div id="productModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalProductTitle">
+    <div class="modal-box">
+      <button type="button" id="modalCloseBtn" class="modal-close" aria-label="Close popup">&times;</button>
+      <h3 id="modalProductTitle" class="modal-title"></h3>
+      <img id="modalQrImg" src="" alt="" class="modal-img">
+      <p id="modalCaption" class="modal-caption"></p>
+      <a id="modalDownloadLink" href="" target="_blank" rel="noopener" download="GCash_QR_Code.png" class="qr-download">Open / Download QR</a>
+    </div>
   </div>
 
   <script>
     const QR_IMAGE_URL = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgzsQpH4IJNOiMZp1c-T8ZytpxsBFlFB-e3l-wm_gmG3cQAz6RRwVAI6qa6OMe9TeVnHWhAMj9bNWAl0UkmlCcsm8s8bVXoXmQbBTMmp22Rau3Mw4LunXBd0DDHOI-dMJFl_ZumjlkiYUw4lV5K3EWMuWGh1pvmg8HXhBAJRiHiGcHYnUZfs7Tfl9P_45vl/s1339/GCash_QR_Code%20%281%29.png";
 
-    function toggleQR(buttonEl, packageLabel) {
+    const modalBackdrop = document.getElementById("productModal");
+    const modalCloseBtn = document.getElementById("modalCloseBtn");
+    const modalProductTitle = document.getElementById("modalProductTitle");
+    const modalQrImg = document.getElementById("modalQrImg");
+    const modalCaption = document.getElementById("modalCaption");
+    const modalDownloadLink = document.getElementById("modalDownloadLink");
+
+    function openProductModal(buttonEl, productTitle, priceLabel) {
+      document.querySelectorAll(".prd").forEach(card => card.classList.remove("active"));
       const currentCard = buttonEl.closest(".prd");
-      const currentQrBox = currentCard.querySelector(".qr-box");
-      const isAlreadyOpen = currentQrBox.classList.contains("show");
+      if (currentCard) currentCard.classList.add("active");
 
-      document.querySelectorAll(".prd").forEach(card => {
-        card.classList.remove("active");
-        const box = card.querySelector(".qr-box");
-        const btn = card.querySelector(".select-btn");
-        box.classList.remove("show");
-        btn.textContent = "Select";
-      });
+      modalProductTitle.textContent = productTitle;
+      modalQrImg.src = QR_IMAGE_URL;
+      modalQrImg.alt = "GCash Payment QR Code for " + productTitle + " (" + priceLabel + ")";
+      modalCaption.innerHTML = "Scan to pay for <strong>" + productTitle + "</strong> — <strong>" + priceLabel + "</strong>";
+      modalDownloadLink.href = QR_IMAGE_URL;
 
-      if (!isAlreadyOpen) {
-        currentCard.classList.add("active");
-        buttonEl.textContent = "Hide QR Code";
-        currentQrBox.innerHTML = `
-          <img src="${QR_IMAGE_URL}" alt="GCash Payment QR Code for ${packageLabel}">
-          <p class="qr-caption">Scan to pay for <strong>${packageLabel}</strong></p>
-          <a href="${QR_IMAGE_URL}" target="_blank" rel="noopener" download="GCash_QR_Code.png" class="qr-download">Open / Download QR</a>
-        `;
-        currentQrBox.classList.add("show");
-      }
+      modalBackdrop.classList.add("show");
     }
+
+    // Only close when the X button is explicitly clicked
+    modalCloseBtn.addEventListener("click", function () {
+      modalBackdrop.classList.remove("show");
+    });
   </script>
 </body>
 </html>
