@@ -631,7 +631,7 @@ body.wm #side-tabs{display:none!important}
 #player-frame .bar.xp .fill{background:#cdc26a}
 #player-frame .bar span{top:0;font-size:11px;line-height:17px;font-weight:700;letter-spacing:.3px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
 
-/* ---- Dungeon Capture ---- */
+/* ---- Dungeon Raid ---- */
 #dc-open{margin-top:4px;padding:3px 6px;border-radius:6px;background:rgba(120,90,220,.55);border:1px solid #c9b8ff;color:#fff;font-weight:700;pointer-events:auto;cursor:pointer;text-align:center}
 #dc-hud{position:fixed;z-index:12;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;min-width:230px;max-width:86vw;padding:5px 10px;border-radius:8px;background:rgba(14,10,28,.75);border:1px solid #a890ff;color:#fff;font:600 12px/1.4 sans-serif;text-align:center;pointer-events:none}
 #dc-hud button{pointer-events:auto;margin-left:6px;padding:1px 8px;border-radius:5px;border:1px solid #ff9a9a;background:rgba(120,30,30,.7);color:#fff;font-size:11px}

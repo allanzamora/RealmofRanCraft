@@ -27,6 +27,15 @@
   mob('av_reaper', 'Shadow Reaper', 139, 'b', 1.5, W('greatsword', 0x5a2a9a, true), { skin: 0x3a2a5a, shirt: 0x120a24, pants: 0x0a0618, hair: null, bald: true, helmet: true, armor: 0x1a1232, pads: true, padColor: 0x7a3aff, bulk: 1.4, cape: 0x2a1060, eye: 0xff4aff, eyeGlow: true }, 1);
   mob('av_eater', 'Star Eater', 140, 'm', 1.3, W('staff', 0x4affea, true), { skin: 0x4a3a7a, shirt: 0x24106a, pants: 0x140a3a, hair: 0x4affea, cape: 0x1a2a8a, eye: 0x4affea, eyeGlow: true }, 1);
 
+  /* ---- Lv 145: non-humanoid Archive mobs. 8% chance to drop exactly one certificate (T.certDrop) ---- */
+  function bmob(key, name, beast, scale) {
+    E(key, name, 145, 'b', scale, W('dagger', 0x888888), {}, { hpMul: 3 });
+    var T = ENEMY_TYPES[key]; T.xp = 15600; T.fixedXp = true; T.goldOnly = true; T.gold = [5000, 10000]; T.aggro = 14; T.certDrop = 0.08; T.beast = beast;
+  }
+  bmob('ar_wolf', 'Archive Wolf', { k: 'wolf', c1: 0x3a4a7a, c2: 0xcfd8ff, eye: 0x66ccff, glow: 1 }, 1.5);
+  bmob('ar_golem', 'Tome Golem', { k: 'golem', c1: 0x6a5a3a, c2: 0xffd54f, eye: 0xffd54f, glow: 1 }, 1.7);
+  bmob('ar_spider', 'Ink Spider', { k: 'spider', c1: 0x1a1a2a, c2: 0x8a4aff, eye: 0xb06aff, glow: 1 }, 1.5);
+
   function bigMap(id, name, min, enemies, weather, theme, props, rockCol) {
     MAPS.push({ id: id, name: name, min: min, R: 340, safeR: 16, tier: 9, hub: false, weather: weather, noBoss: true, noEdge: true, enemies: enemies, theme: theme,
       build: function (g, m) {
@@ -83,4 +92,12 @@
       sc(g, m, clear, [{ geo: geoUp(new THREE.ConeGeometry(0.6, 3.4, 5), 1.7), mat: crystalB }], 50, { obs: 0.5 });
       sc(g, m, clear, [{ geo: geoUp(new THREE.CylinderGeometry(0.2, 0.5, 5, 5), 2.5), mat: bark }, { geo: geoUp(new THREE.ConeGeometry(1.8, 2.4, 5), 5.6), mat: bark }], 60, { sMin: 0.8, sMax: 1.6, obs: 0.7 });
     }, 0x2a1a48);
+  bigMap('archive', 'Archive Wastes', 140, ['ar_wolf', 'ar_golem', 'ar_spider'], 'spore',
+    { sky: 0x1a1830, fog: [30, 150], hemi: [0xd8c8ff, 0x1a1030, 0.65], sun: 0xc8b0ff, ground: '#2a2440', speck: ['#362e52', '#1e1830', '#463a6a'], mount: 0x1c1630, cloud: 0x3a2f5a },
+    function (g, m, clear) {
+      var page = stdMat(0xf4ead0, { flatShading: true }), ink = stdMat(0x22183a, { flatShading: true }), glowM = stdMat(0xffd54f, { emissive: 0xffb020, emissiveIntensity: 0.9 });
+      sc(g, m, clear, [{ geo: geoUp(new THREE.BoxGeometry(1.8, 6, 0.5), 3), mat: page }], 50, { sMin: 0.8, sMax: 1.6, obs: 0.9 });
+      sc(g, m, clear, [{ geo: geoUp(new THREE.BoxGeometry(2.6, 1.6, 1.6), 0.8), mat: ink }], 40, { obs: 1.0 });
+      sc(g, m, clear, [{ geo: geoUp(new THREE.OctahedronGeometry(0.6), 1.2), mat: glowM }], 40, { obs: 0.4 });
+    }, 0x2a2240);
 })();

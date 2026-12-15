@@ -91,7 +91,7 @@ function spawnEnemies0(m) {
     return;
   }
   if (m.noMobs) return;
-  if (m.dcap) return;                                      // Dungeon Capture spawns its own boss per floor
+  if (m.dcap) return;                                      // Dungeon Raid spawns its own boss per floor
   if (m.cre) { creSpawnBoss(m); return; }                  // World Boss: just The Creator
   if (m.oneBoss) { var ob = makeEnemy(m.enemies[0], 20, 20, true); ob.c.g.rotation.y = 0; return; }      // Dragon Realm: just the one boss
   if (m.prison) {               // Prison: 4 cell rooms (one per quadrant), 7-8 mobs each, none near the central yard

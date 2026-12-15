@@ -4,7 +4,7 @@ var MK = { tab: 'buy', slot: 'weapon', cur: 'g', sort: 'hi', list: [], n: 0, loa
 var MK_SLOT_LIST = [['weapon', 'Weapon'], ['helmet', 'Helmet'], ['armor', 'Armor'], ['pants', 'Pants'], ['gloves', 'Gloves'], ['wings', 'Wings'], ['necklace', 'Necklace'], ['ringL', 'Ring Left'], ['ringR', 'Ring Right']];
 function mkOnline() { return !!(PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 6); }
 function mkSend(o) { if (!mkOnline()) { log('The Market needs the online server (v6). Check Settings > Game server and update server.js.', '#ff9a9a'); return false; } pvpSend(o); return true; }
-function itemData(id) { var it = ITEMS[id]; return { b: it.base, r: ((P.rolls[id] && P.rolls[id].r) || []).map(function (r) { return [r[0], r[1]]; }), u: upgLvl(id), s: starsOf(id), m: (P.rolls[id] && P.rolls[id].bm) || 1 }; }
+function itemData(id) { var it = ITEMS[id]; return { b: it.base, r: ((P.rolls[id] && P.rolls[id].r) || []).map(function (r) { return [r[0], r[1]]; }), u: upgLvl(id), s: starsOf(id), m: (P.rolls[id] && P.rolls[id].bm) || 1, c: (P.rolls[id] && P.rolls[id].cu) || null }; }
 function removeInstance(id) { var i = P.owned.indexOf(id); if (i >= 0) P.owned.splice(i, 1); delete P.rolls[id]; delete P.upg[id]; if (P.stars) delete P.stars[id]; delete ITEMS[id]; }
 function mkDesc(d) {
   var b = ITEMS[d.b]; if (!b) return '';

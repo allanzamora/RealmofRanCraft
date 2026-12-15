@@ -39,8 +39,8 @@ function travelTo(id) {
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
   if (m.gw && !(m.sv ? svGate() : gwGate())) return;
   if (m.cre && !creGate()) return;
-  if (m.dcap && !DC.go) { log('Open Dungeon Capture from the button under your quest list (left side).', '#ffd54f'); return; }
-  if (curMap && curMap.dcap && DC.on && !DC.leaving) { log('Use the Exit button at the top to leave Dungeon Capture.', '#ffd54f'); return; }
+  if (m.dcap && !DC.go) { log('Open Dungeon Raid from the button under your quest list (left side).', '#ffd54f'); return; }
+  if (curMap && curMap.dcap && DC.on && !DC.leaving) { log('Use the Exit button at the top to leave Dungeon Raid.', '#ffd54f'); return; }
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
     if ((P.inv[kid] | 0) <= 0) { log('You need a ' + kn + ' to enter ' + m.name + '. ' + (m.keyHint || 'Dark Swordman drops them (10%).'), '#ff9a9a'); return; }
@@ -99,7 +99,7 @@ P.hp = maxHp(); P.mp = maxMp(); refreshPlayerTag(true);
 layoutActions(); refreshSkillButtons();
 (function () { var m = mapById(P.map); loadMap(mapLevelOk(m) && (!m.key || hasMapPass(m)) && !m.online && !m.gw && !m.dcap ? m.id : 'starter', true); })();
 updateHud();
-log('Welcome to Realm of RanCraft! Talk to Elder Rowan (!) to begin.', '#ffe066');
+log('Welcome to Realm of RanCraft! Talk to the Quest Board (!) to begin.', '#ffe066');
 log('Joystick: bottom-left. Pinch or +/- to zoom. Portal ring = World Map.', '#cfd8ff');
 function runBoot() {     // loading bar finishes, then the splash fades out
   var boot = $('boot'), fill = $('boot-fill'), pct = $('boot-pct'), t0 = performance.now(), DUR = 1600;

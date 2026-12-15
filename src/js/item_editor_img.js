@@ -185,6 +185,12 @@ function ieiNewItemDialog(onCreate) {
   nm.type = 'text'; nm.placeholder = 'Item name'; nm.style.cssText = 'flex:1;min-width:0;padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px'; ieiRow(m.b, 'Name', nm);
   sl.style.cssText = 'padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px'; IEI_SLOTS.forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; sl.appendChild(o); }); ieiRow(m.b, 'Slot', sl);
   pr.type = 'number'; pr.value = 100; pr.style.cssText = 'width:110px;padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px'; ieiRow(m.b, 'Price (💎 Diamonds)', pr);
+  var src = document.createElement('select'); src.style.cssText = sl.style.cssText; [['shop', 'Costume Shop (Diamonds)'], ['mira', 'NPC Item Merchant (Gold)'], ['craft', 'Crafting NPC (Fragments + Gold)']].forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; src.appendChild(o); }); ieiRow(m.b, 'How players get it', src);
+  var gi = document.createElement('input'), fi = document.createElement('input'), fk = document.createElement('select');
+  gi.type = 'number'; gi.value = 500000; fi.type = 'number'; fi.value = 100; gi.style.cssText = fi.style.cssText = pr.style.cssText; fk.style.cssText = sl.style.cssText;
+  [['godzilla_fragment', 'Godzilla Fragments'], ['white_angel_fragment', 'White Angel Fragments']].forEach(function (s) { var o = document.createElement('option'); o.value = s[0]; o.textContent = s[1]; fk.appendChild(o); });
+  var rg = ieiRow(m.b, 'Gold price', gi), rf = ieiRow(m.b, 'Fragment type', fk), rq = ieiRow(m.b, 'Fragments needed', fi);
+  function srcVis() { var v = src.value; [rg, rf, rq].forEach(function (r, i) { if (r && r.style) r.style.display = (i === 0 ? v !== 'shop' : v === 'craft') ? '' : 'none'; }); } src.addEventListener('change', srcVis); srcVis();
   var ins = {}; IEI_STATS.forEach(function (s) { var i = document.createElement('input'); i.type = 'number'; i.value = 0; i.style.cssText = 'width:110px;padding:6px;background:#0b0d14;color:#fff;border:1px solid #556;border-radius:6px'; ins[s[0]] = i; ieiRow(m.b, s[1], i); });
   var note = document.createElement('div'); note.style.cssText = 'color:#9ab'; note.textContent = 'It appears in the Costume Shop (paid in Diamonds). Everything here can be changed later in the Stats tab; then build its look in the Design and Shapes tabs.'; m.b.appendChild(note);
   var row = document.createElement('div'); m.b.appendChild(row);
@@ -192,6 +198,6 @@ function ieiNewItemDialog(onCreate) {
     var name = nm.value.trim(); if (!name) { alert('Type a name first.'); return; }
     var id = 'cos_ed_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 20) + '_' + Math.floor(Math.random() * 9000 + 1000), st = {};
     IEI_STATS.forEach(function (s) { var v = +ins[s[0]].value || 0; if (v) st[s[0]] = v; });
-    m.close(); onCreate({ id: id, slot: sl.value, name: name.slice(0, 28), price: Math.max(0, +pr.value | 0), st: st });
+    m.close(); onCreate({ id: id, slot: sl.value, name: name.slice(0, 28), price: Math.max(0, +pr.value | 0), st: st, src: src.value, cg: Math.max(0, +gi.value || 0), cf: Math.max(1, +fi.value | 0), cfk: fk.value });
   }, '#1f7a3a'); ieiBtn(row, 'Cancel', m.close);
 }

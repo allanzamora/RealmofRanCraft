@@ -67,7 +67,8 @@ function makeHumanoid(o) {
   var torso = new THREE.Group(); torso.position.y = 0.16; hips.add(torso);
   var shirtMats = [], shirtM = M(o.shirt); shirtMats.push(shirtM);
   add(box(0.5 * bk, 0.62, 0.27), shirtM, torso, 0, 0.31, 0);
-  var skirt = null;
+  var skirt = null, under = null;
+  if (o.hairStyles) { under = add(box(0.52 * bk, 0.2, 0.3), M(0x2a3a6a), hips, 0, -0.03, 0); }
   if (o.hairStyles) { skirt = add(box(0.58, 0.26, 0.34), shirtM, hips, 0, -0.02, 0); skirt.visible = false; }
   var armorMat = M(o.armor !== undefined ? o.armor : 0x8a97a6, { metalness: 0.5, roughness: 0.45 });
   var armor = add(box(0.54 * bk, 0.5, 0.31), armorMat, torso, 0, 0.34, 0); armor.visible = o.armor !== undefined;
@@ -586,7 +587,7 @@ function makeHumanoid(o) {
   })();
   root.scale.setScalar(o.scale);
   return { root: root, mats: mats, groundAura: gAura, rig: { groundAura: gAura, body: body, hips: hips, torso: torso, head: head, armL: armL, armR: armR, legL: legL, legR: legR, cape: cape, wpn: wpn, armor: armor, armorMat: armorMat,
-    pantsMat: pantsMat, padMat: padMat, padMeshes: padMeshes, glovesMat: glovesMat, gloveMeshes: gloveMeshes, helmMat: helmMat, helmMeshes: helmMeshes,
+    under: under, pantsMat: pantsMat, padMat: padMat, padMeshes: padMeshes, glovesMat: glovesMat, gloveMeshes: gloveMeshes, helmMat: helmMat, helmMeshes: helmMeshes,
     hairMeshes: hairMeshes, hairStyles: hairStyles, faceSets: faceSets, cwings: cwings, ctArmor: ctArmor, ctGlove: ctGlove, ctPants: ctPants, ctMats: CT, hmodels: hmodels, santaG: santaG, dragonG: dragonG, wingsG4: wingsG4, wingsG5: wingsG5, wingsG6: wingsG6, angelG: angelG, angelGl: angelGl, angelPn: angelPn, angelSm: angelSm, angelMat: angelMat, dragonFlame: dragonFlame, snArmorMeshes: snArmorMeshes, snGloveMeshes: snGloveMeshes, snPantsMeshes: snPantsMeshes, necklaceG: necklaceG, ringL: armL.ring, ringR: armR.ring, crownG: crownG, maskG: maskG, ssjWings: ssjWings, ssjG: ssjG, aura: aura, skirt: skirt, hairMat: hm, shirtMats: shirtMats, wingMat: wingMat, wingsG: wingsG, wingsG2: wingsG2, wingsG3: wingsG3, wingMat2: wingMat2, gzTrim: gzTrim, radArmorMeshes: radArmorMeshes, radGloveMeshes: radGloveMeshes, radPantsMeshes: radPantsMeshes, gzArmorMeshes: gzArmorMeshes, gzGloveMeshes: gzGloveMeshes, gzPantsMeshes: gzPantsMeshes, wings: wings, godG: godG, godMat: godMat, flameMat: flameMat } };
 }
 
@@ -1020,10 +1021,12 @@ function animateChar(c, dt, spd) {
   }
   if (r.cape) r.cape.rotation.x = 0.08 + mv * 0.5 + Math.sin(t * 3 + c.phase) * 0.05;
   if (r.wings && r.wings.length && (r.wingsG.visible || r.wingsG2.visible || r.wingsG3.visible || (r.wingsG4 && r.wingsG4.visible) || (r.wingsG5 && r.wingsG5.visible) || (r.wingsG6 && r.wingsG6.visible))) {
-    var flap = Math.sin(t * (4 + mv * 5)) * (0.1 + mv * 0.14);
+    var wa0 = c.wingAnim || { spd: 1, amp: 1 }, flap = Math.sin(t * (4 + mv * 5) * wa0.spd) * (0.1 + mv * 0.14) * wa0.amp;
     for (var wi = 0; wi < r.wings.length; wi++) { var w = r.wings[wi]; w.g.rotation.y = w.sx * (0.7 - flap); w.g.rotation.z = flap * 0.5 * w.sx * -1; }
   }
 
+  if (c.itemWings && c.itemWings.length) { var wa = c.wingAnim || { spd: 1, amp: 1 }, fp = Math.sin(t * (4 + mv * 5) * wa.spd) * (0.1 + mv * 0.14) * wa.amp * 3; c.itemWings.forEach(function (w) { w.o.rotation.z = w.sx * fp; w.o.rotation.y = -w.sx * fp * 0.5; }); }
+  if (c.itemWingG && c.itemWingG.length && c.wingAnim && c.wingAnim.bob) { var wb = 0.42 + Math.sin(t * 2.2) * c.wingAnim.bob; c.itemWingG.forEach(function (g) { g.position.y = wb; }); }
   var fl = c.flash > 0;
   if (fl) c.flash -= dt;
   if (fl !== c._fl) {
@@ -1062,10 +1065,11 @@ function applyLook(rig, lo) {   // apply P.look (sex, hair style, colors) to a m
   var r = rig || P.c.rig, L = lo ? Object.assign({}, P.look, lo) : P.look;
   if (r.faceSets) { var fi = clamp(L.face | 0, 0, r.faceSets.length - 1); r.faceSets.forEach(function (arr, i) { arr.forEach(function (m) { m.visible = i === fi; }); }); }
   if (r.hairMat) r.hairMat.color.setHex(L.hair);
-  r.pantsMat.color.setHex(L.pants);
-  if (r.skirt) r.skirt.visible = L.sex === 'f';
-  r.shirtMats.forEach(function (m) { m.color.setHex(L.shirt); });
-  r.torso.scale.x = L.sex === 'f' ? 0.84 : 1; r.hips.scale.x = L.sex === 'f' ? 1.1 : 1;
+  var skn = L.skin || 0xf0c8a0;      // everyone is male and starts in underwear: bare skin, no dress / pants colour, no skirt
+  r.pantsMat.color.setHex(skn);
+  if (r.skirt) r.skirt.visible = false;
+  r.shirtMats.forEach(function (m) { m.color.setHex(skn); });
+  r.torso.scale.x = 1; r.hips.scale.x = 1;
   if (r.hairStyles) {
     var st = clamp(L.style | 0, 0, r.hairStyles.length - 1);
     r.hairStyles.forEach(function (arr) { arr.forEach(function (m) { m.visible = false; }); });
@@ -1099,8 +1103,9 @@ function applyEquipVisuals(tc, ov) {   // tc: optional preview character; ov: co
   var gzA = !!(a && a.model === 'godzilla'), gzP = !!(p && p.model === 'godzilla'), gzG = !!(g && g.model === 'godzilla'), gzW = !!(wg && wg.model === 'godzilla');
   r.armor.visible = !!a; if (a) r.armorMat.color.setHex(gzA ? 0x141414 : a.color);
   r.gzArmorMeshes.forEach(function (m) { m.visible = gzA; }); r.gzGloveMeshes.forEach(function (m) { m.visible = gzG; }); r.gzPantsMeshes.forEach(function (m) { m.visible = gzP; });
-  if (p) { r.pantsMat.color.setHex(gzP ? 0x141414 : p.color); r.pantsMat.metalness = 0.5; } else { r.pantsMat.color.setHex(P.look.pants); r.pantsMat.metalness = 0.05; }
-  r.padMeshes.forEach(function (m) { m.visible = !!a; });
+  if (p) { r.pantsMat.color.setHex(gzP ? 0x141414 : p.color); r.pantsMat.metalness = 0.5; } else { r.pantsMat.color.setHex(P.look.skin || 0xf0c8a0); r.pantsMat.metalness = 0.05; }
+  if (r.under) r.under.visible = !p;
+  r.padMeshes.forEach(function (m) { m.visible = !!a && a.edPads === 1; });      // no shoulder pads by default (Item Editor can switch them on)
   if (a) r.padMat.color.setHex(gzA ? 0x141414 : (a.padColor || a.color));
   var radA = !!(a && a.model === 'radiant'), radG = !!(g && g.model === 'radiant'), radP = !!(p && p.model === 'radiant');
   r.radArmorMeshes.forEach(function (m) { m.visible = radA; }); r.radGloveMeshes.forEach(function (m) { m.visible = radG; }); r.radPantsMeshes.forEach(function (m) { m.visible = radP; });
@@ -1235,11 +1240,11 @@ function populateTown(m) {
   var hub = m.hub, RR = Math.max(10, m.safeR - 4);
   function rp(i) { var an = i / 11 * TAU + 0.5; return [Math.cos(an) * RR, Math.sin(an) * RR]; }   // NPCs stand on the edge of the safe zone
   var q0 = rp(0), q1 = rp(1), q2 = rp(2), q3 = rp(3), q4 = rp(4), q5 = rp(5), q6 = rp(6), q7 = rp(7), q8 = rp(8), q9 = rp(9), q10 = rp(10);
-  npcQuest = makeNpc('Elder Rowan', 'quest', q0[0], q0[1], { scale: 1, skin: 0xe0b896, shirt: 0x6a3d8a, pants: 0x3a2a4a, hair: 0xdddddd, sleeve: 0x6a3d8a, cape: 0x4a2a6a, boots: 0x2a1a10 });
-  var shop = makeNpc('Merchant Mira', 'shop', q1[0], q1[1], { scale: 0.96, skin: 0xf0c0a0, shirt: 0xc0392b, pants: 0x5a3a2a, hair: 0x8a3a1a, boots: 0x3a2412 });
-  var smith = makeNpc('Smith Brannock', 'upgrade', q2[0], q2[1], { scale: 1.08, bulk: 1.25, skin: 0xd0a07c, shirt: 0x5a4636, pants: 0x2a2a2a, hair: 0x3a2a1a, armor: 0x6a5a4a, pads: true, padColor: 0x6a5a4a, boots: 0x2a1a10 });
+  npcQuest = makeNpc('Quest Board', 'quest', q0[0], q0[1], { scale: 1, skin: 0xe0b896, shirt: 0x6a3d8a, pants: 0x3a2a4a, hair: 0xdddddd, sleeve: 0x6a3d8a, cape: 0x4a2a6a, boots: 0x2a1a10 });
+  var shop = makeNpc('Item Merchant', 'shop', q1[0], q1[1], { scale: 0.96, skin: 0xf0c0a0, shirt: 0xc0392b, pants: 0x5a3a2a, hair: 0x8a3a1a, boots: 0x3a2412 });
+  var smith = makeNpc('Item Upgrade Shop', 'upgrade', q2[0], q2[1], { scale: 1.08, bulk: 1.25, skin: 0xd0a07c, shirt: 0x5a4636, pants: 0x2a2a2a, hair: 0x3a2a1a, armor: 0x6a5a4a, pads: true, padColor: 0x6a5a4a, boots: 0x2a1a10 });
   var reb = makeNpc('Rebirth Master Aeon', 'rebirth', q3[0], q3[1], { scale: 1.06, skin: 0xe6c8a8, shirt: 0xe8d8a0, pants: 0xe8d8a0, hair: 0xffffff, cape: 0xffd54f, armor: 0xf4e8b0, pads: true, padColor: 0xffd54f, boots: 0xc8a850 });
-  var tist = makeNpc('They I See Tea (TIST)', 'tist', q4[0], q4[1], { scale: 1.02, skin: 0xe8c4a0, shirt: 0x15202e, pants: 0x1a1a24, hair: 0x1adcff, sleeve: 0x15202e, cape: 0x0b6f8a, boots: 0x101018 });
+  var tist = makeNpc('Roulette', 'tist', q4[0], q4[1], { scale: 1.02, skin: 0xe8c4a0, shirt: 0x15202e, pants: 0x1a1a24, hair: 0x1adcff, sleeve: 0x15202e, cape: 0x0b6f8a, boots: 0x101018 });
   var gmN = makeNpc('The Game Master', 'gm', 0, 0, { scale: 2, skin: 0xe8c4a0, shirt: 0x1c1c28, pants: 0x14141c, hair: 0x1a1a1a, bald: true, sleeve: 0x1c1c28, cape: 0x7a1f1f, armor: 0x2a2a3a, pads: true, padColor: 0xffd54f, boots: 0x101018 });
   gmN.sit = true; gmN.my = 4.9; gmN.c.g.rotation.y = 0; addObstacle(gmN.pos.x, gmN.pos.z, 1.5);   // sits on a chair in the middle of the safe zone
   (function () {   // golden crown
@@ -1285,15 +1290,15 @@ function populateTown(m) {
     xt.c.g.add(g); xt.tree = { lights: lights, star: star, glow: glow };
   })();
   var craft = makeNpc('Item Craft Master Vulcan', 'craft', q6[0], q6[1], { scale: 1.08, skin: 0xd9a77c, shirt: 0xb85a1e, pants: 0x3a2a22, hair: 0x2a1a10, sleeve: 0xb85a1e, cape: 0x5a3a22, boots: 0x2a1a10, armor: 0x6a4a30 });
-  var gcr = (function () { var an = 10.5 / 11 * TAU + 0.5; return makeNpc('Gold Item Craftman', 'goldcraft', Math.cos(an) * RR, Math.sin(an) * RR, { scale: 1.06, skin: 0xe0b894, shirt: 0xd4a017, pants: 0x4a3a1a, hair: 0x3a2a10, sleeve: 0xd4a017, cape: 0xffd54f, boots: 0x3a2a10, armor: 0xb8860b }); })();
+  var gcr = (function () { var an = 10.5 / 11 * TAU + 0.5; return makeNpc('Gold Craftman', 'goldcraft', Math.cos(an) * RR, Math.sin(an) * RR, { scale: 1.06, skin: 0xe0b894, shirt: 0xd4a017, pants: 0x4a3a1a, hair: 0x3a2a10, sleeve: 0xd4a017, cape: 0xffd54f, boots: 0x3a2a10, armor: 0xb8860b }); })();
+  var certn = makeNpc('Certificate Master', 'cert', rp(6.5)[0], rp(6.5)[1], { scale: 1.04, skin: 0xe0b894, shirt: 0xf4ead0, pants: 0x3a2a1a, hair: 0x2a2a3a, sleeve: 0xf4ead0, cape: 0x8a2a2a, boots: 0x2a1a10 });
   var dshop = makeNpc('Diamond Merchant Jewel', 'diamond', q7[0], q7[1], { scale: 1.05, skin: 0xe0b894, shirt: 0x1aa8c8, pants: 0x1a3a5a, hair: 0xf0f0ff, sleeve: 0x1aa8c8, cape: 0x7fe8ff, boots: 0x1a2a3a });
-  var petn = makeNpc('PetMaloo', 'pet', q8[0], q8[1], { scale: 1.0, skin: 0xf0c8a0, shirt: 0xff8ab0, pants: 0x6a4a9a, hair: 0xffb050, sleeve: 0xff8ab0, cape: 0xffd54f, boots: 0x5a3a22 });
-  var pfood = makeNpc('Kibble Kay (Pet Food)', 'petfood', q9[0], q9[1], { scale: 1.0, skin: 0xe0b894, shirt: 0x4aa05a, pants: 0x3a3a22, hair: 0x6a3a1a, sleeve: 0x4aa05a, cape: 0xc89850, boots: 0x3a2a1a });
+  var pfood = makeNpc('Pet Shop', 'petfood', q9[0], q9[1], { scale: 1.0, skin: 0xe0b894, shirt: 0x4aa05a, pants: 0x3a3a22, hair: 0x6a3a1a, sleeve: 0x4aa05a, cape: 0xc89850, boots: 0x3a2a1a });
   var cshop = makeNpc('Costume Shop', 'costume', q10[0], q10[1], { scale: 1.0, skin: 0xf0c8a0, shirt: 0x8a2ad0, pants: 0x1a1a3a, hair: 0xe8e8e8, sleeve: 0x8a2ad0, cape: 0xffd54f, boots: 0x1a1a1a });
-  var stable = makeNpc('Stable Master Garrick', 'mount', q5[0], q5[1], { scale: 1.02, skin: 0xc89870, shirt: 0x3f6a3a, pants: 0x4a3a22, hair: 0x2a1a10, sleeve: 0x3f6a3a, cape: 0x2a4a22, boots: 0x2a1a10 });
-  var mg = makeNpc('Item Star Upgrade', 'merge', RR * 0.5 * Math.cos(0.6), RR * 0.5 * Math.sin(0.6), { scale: 1.04, skin: 0xe0b894, shirt: 0x6a2ad0, pants: 0x2a1a4a, hair: 0x2a2a3a, sleeve: 0x6a2ad0, cape: 0xd9a8ff, boots: 0x1a1a24 });
-  var mkn = makeNpc('Market Place', 'market', RR * 0.5 * Math.cos(2.1), RR * 0.5 * Math.sin(2.1), { scale: 1.04, skin: 0xd9a77c, shirt: 0x1f8a4a, pants: 0x3a2a1a, hair: 0x4a2a10, sleeve: 0x1f8a4a, cape: 0xffd54f, boots: 0x2a1a10 });
-  var pol = makeNpc('Police Station', 'police', RR * 0.5 * Math.cos(3.7), RR * 0.5 * Math.sin(3.7), { scale: 1.04, skin: 0xd9a77c, shirt: 0x1a3a7a, pants: 0x14203a, hair: 0x1a1a1a, sleeve: 0x1a3a7a, cape: 0x14203a, armor: 0x2a4a9a, pads: true, padColor: 0xd9c050, boots: 0x101018 });
+  var stable = makeNpc('Mount Shop', 'mount', q5[0], q5[1], { scale: 1.02, skin: 0xc89870, shirt: 0x3f6a3a, pants: 0x4a3a22, hair: 0x2a1a10, sleeve: 0x3f6a3a, cape: 0x2a4a22, boots: 0x2a1a10 });
+  var mg = makeNpc('Item Star Upgrade', 'merge', rp(8)[0], rp(8)[1], { scale: 1.04, skin: 0xe0b894, shirt: 0x6a2ad0, pants: 0x2a1a4a, hair: 0x2a2a3a, sleeve: 0x6a2ad0, cape: 0xd9a8ff, boots: 0x1a1a24 });
+  var mkn = makeNpc('Market Place', 'market', rp(5.5)[0], rp(5.5)[1], { scale: 1.04, skin: 0xd9a77c, shirt: 0x1f8a4a, pants: 0x3a2a1a, hair: 0x4a2a10, sleeve: 0x1f8a4a, cape: 0xffd54f, boots: 0x2a1a10 });
+  var pol = makeNpc('Police Station', 'police', rp(2.5)[0], rp(2.5)[1], { scale: 1.04, skin: 0xd9a77c, shirt: 0x1a3a7a, pants: 0x14203a, hair: 0x1a1a1a, sleeve: 0x1a3a7a, cape: 0x14203a, armor: 0x2a4a9a, pads: true, padColor: 0xd9c050, boots: 0x101018 });
   npcs.forEach(function (n) { if (!n.sit) n.c.g.rotation.y = Math.atan2(-n.pos.x, -n.pos.z); });   // face the middle of the safe zone
 }
 function clearPopulation() {

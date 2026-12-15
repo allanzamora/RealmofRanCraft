@@ -129,6 +129,16 @@ function ieDialog(title, text, ro, onOk) {
   btn('Close', function () { document.body.removeChild(d); });
   d.appendChild(b); document.body.appendChild(d); return d;
 }
+function iePlayStart() {      // live character like the Map editor: walk around with the joystick / tap to move, the item stays equipped
+  if (IE.play) return; var root = document.getElementById('itemed'); if (!root) return;
+  IE.play = true; root.style.display = 'none'; IE.prevView = IE.view; IE.view = 'body'; iePreview(); ui.open = null; IE.prevDist = cam.dist;
+  try { cam.dist = 8; cam.pitch = 0.4; P.c.forceSheath = false; P.dest = null; } catch (x) {}
+  var bar = document.createElement('div'); bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:300;display:flex;gap:6px;align-items:center;font:12px sans-serif;color:#fff';
+  var note = document.createElement('span'); note.textContent = 'Walk with the joystick or tap the ground. Nothing is saved.'; note.style.cssText = 'background:#000a;padding:4px 8px;border-radius:6px';
+  var bk = document.createElement('button'); bk.textContent = '← Back to editor'; bk.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid #889;background:#1f7a3a;color:#fff;font-weight:800;font-size:13px';
+  bar.appendChild(bk); bar.appendChild(note); document.body.appendChild(bar);
+  bk.addEventListener('click', function () { IE.play = false; IE.view = IE.prevView || 'item'; bar.remove(); root.style.display = 'flex'; ui.open = 'itemed'; try { P.dest = null; P.pos.set(0, 0, 0); P.c.g.rotation.y = Math.PI; cam.dist = IE.prevDist || 4; } catch (x) {} iePreview(); });
+}
 function openItemEditor() {
   if (IE.on) return; IE.on = true; ieLoadWip(); ui.open = 'itemed';
   var root = document.createElement('div'); root.id = 'itemed'; root.style.cssText = 'position:fixed;inset:0;z-index:200;pointer-events:none;font:12px sans-serif;color:#fff;display:flex;flex-direction:column;justify-content:space-between';
@@ -145,7 +155,8 @@ function openItemEditor() {
   function ieSnapId() { itemSnap(IE.id); }
   var mb = B('⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'), function () { ITEM_MERGE = !ITEM_MERGE; mb.textContent = '⚡ Merge shapes: ' + (ITEM_MERGE ? 'on' : 'off'); iePreview(); render(); }, top, '#1f5a7a');
   var vb = B('🧍 View: Item only', function () { IE.view = IE.view === 'item' ? 'body' : 'item'; vb.textContent = IE.view === 'item' ? '🧍 View: Item only' : '🧍 View: On character'; iePreview(); }, top, '#2a4a9a');
-  B('👁 View', function () { IE.yaw = (IE.yaw + 1) % 4; cam.yaw = [0, 1.57, 3.14, -1.57][IE.yaw]; }, top);
+  B('🎮 View (walk)', function () { iePlayStart(); }, top, '#1f7a3a');
+  B('🔃 Turn', function () { IE.yaw = (IE.yaw + 1) % 4; cam.yaw = [0, 1.57, 3.14, -1.57][IE.yaw]; }, top);
   var sp = B('🔄 Spin: off', function () { IE.spin = !IE.spin; sp.textContent = '🔄 Spin: ' + (IE.spin ? 'on' : 'off'); }, top);
   function zoom(f) { cam.dist = Math.max(1.2, Math.min(40, cam.dist * f)); }
   function holdBtn(l, f) { var b = B(l, function () {}, top, '#3a3a6a'), iv = null; b.style.fontSize = '15px'; function st() { zoom(f); clearInterval(iv); iv = setInterval(function () { zoom(f); }, 70); } function en() { clearInterval(iv); } b.addEventListener('pointerdown', st); b.addEventListener('pointerup', en); b.addEventListener('pointerleave', en); b.addEventListener('pointercancel', en); }
@@ -154,7 +165,7 @@ function openItemEditor() {
   B('📥 Load code', function () { ieDialog('Paste a saved block here', '', false, function (t) { (0, eval)(t); itemEditApplyAll(); iePreview(); render(); }); }, top);
   B('➕ New item', function () {
     ieiNewItemDialog(function (n) {
-      ITEM_EDITS[n.id] = { nw: 1, slot: n.slot, name: n.name, price: n.price, st: n.st }; itemEditApplyAll(); itemSnap(n.id);
+      ITEM_EDITS[n.id] = { nw: 1, slot: n.slot, name: n.name, price: n.price, st: n.st, src: n.src, cg: n.cg, cf: n.cf, cfk: n.cfk }; itemEditApplyAll(); itemSnap(n.id);
       IE.id = n.id; IE.sel = 0; IE.tab = 'stats'; IE.msg = 'Created "' + n.name + '". Set its look in Design / Shapes, then 💾 Save code.'; ieCommit(); ieFill(); iePreview(); cam.dist = IE_SLOT_DIST[ieSlot()] || 4; render();
     });
   }, top, '#7a4a1f');
@@ -194,7 +205,13 @@ function openItemEditor() {
         BASE_KEYS.concat(IE_EXTRA).forEach(function (k) { field(k[1] + (k[2] ? ' (%)' : ''), body, numIn(d[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); render(); })); });
         mk('div', 'color:#9ab;margin:4px 0', 'Each stat is the item\'s base value. Items dropped before the change keep their bonus rolls; the base stats update on next load.', body);
       } else {
-        field('Price (💎 Diamonds)', body, numIn(d.diamonds || 0, function (v) { var ed = ieE(true); ed.price = Math.max(0, v | 0); ieCommit(); }));
+        field('How players get it', body, selIn([['shop', 'Costume Shop (Diamonds)'], ['mira', 'NPC Item Merchant (Gold)'], ['craft', 'Crafting NPC (Fragments + Gold)']], d.src || 'shop', function (v) { ieE(true).src = v; ieCommit(); render(); }));
+        if ((d.src || 'shop') === 'shop') field('Price (💎 Diamonds)', body, numIn(d.diamonds || 0, function (v) { var ed = ieE(true); ed.price = Math.max(0, v | 0); ieCommit(); }));
+        else field('Gold price', body, numIn(d.cgold || 0, function (v) { ieE(true).cg = Math.max(0, +v || 0); ieCommit(); }));
+        if (d.src === 'craft') {
+          field('Fragment type', body, selIn([['godzilla_fragment', 'Godzilla Fragments'], ['white_angel_fragment', 'White Angel Fragments']], d.cfk || 'godzilla_fragment', function (v) { ieE(true).cfk = v; ieCommit(); }));
+          field('Fragments needed', body, numIn(d.cfrag || 100, function (v) { ieE(true).cf = Math.max(1, v | 0); ieCommit(); }));
+        }
         var dsc = mk('input', icss + ';flex:1', null, null); dsc.type = 'text'; dsc.value = d.desc || ''; dsc.addEventListener('change', function () { var ed = ieE(true); ed.desc = dsc.value.trim(); ieCommit(); }); field('Description', body, dsc);
         mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Costume bonus stats - type a number, 0 = none', body);
         IEI_STATS.forEach(function (k) { field(k[1], body, numIn((d.stats || {})[k[0]] || 0, function (v) { var ed = ieE(true); ed.st = ed.st || {}; ed.st[k[0]] = v; ieCommit(); })); });
@@ -203,7 +220,8 @@ function openItemEditor() {
     } else if (IE.tab === 'fx') {
       if (cost) { mk('div', 'color:#9ab;margin:4px 0', 'Costumes have fixed effects - use the Design and Parts tabs to add glowing parts and sparkles.', body); }
       field('Item colour', body, colIn(d.color, function (v) { ieE(true).color = v; ieCommit(); }));
-      if (sl === 'armor') field('Shoulder pad colour', body, colIn(d.padColor != null ? d.padColor : d.color, function (v) { ieE(true).pad = v; ieCommit(); }));
+      if (sl === 'armor') field('Shoulder pads', body, chkIn(d.edPads === 1, function (v) { ieE(true).pads = v ? 1 : 0; ieCommit(); render(); }));
+      if (sl === 'armor' && d.edPads === 1) field('Shoulder pad colour', body, colIn(d.padColor != null ? d.padColor : d.color, function (v) { ieE(true).pad = v; ieCommit(); }));
       field('Glow (metal shine)', body, chkIn(d.glow, function (v) { ieE(true).glow = v; ieCommit(); }));
       field('Animated colour FX', body, chkIn(d.rare, function (v) { ieE(true).rare = v; if (v && !d.fx) ieE(true).fx = 'fire'; ieCommit(); render(); }));
       if (d.rare) {
@@ -224,6 +242,13 @@ function openItemEditor() {
       if (sl === 'weapon') field('Weapon design', body, selIn(IE_KINDS, d.kind || 'sword', function (v) { ieE(true).kind = v; ieCommit(); }));
       else field('Design', body, selIn(IE_MODELS[sl], d.model || '', function (v) { ieE(true).model = v; ieCommit(); }));
       slider(0.3, 3, 0.05, d.edSize || 1, function (v) { var ed = ieE(true); if (Math.abs(v - 1) < 0.001) delete ed.size; else ed.size = v; ieCommit(); }, body, 'Size');
+      if (sl === 'wings') {
+        mk('div', 'font-weight:700;margin:8px 0 2px;color:#ffd54f', 'Wing animation', body);
+        slider(0, 3, 0.05, d.edWSpd != null ? d.edWSpd : 1, function (v) { ieE(true).wspd = v; ieCommit(); }, body, 'Flap speed');
+        slider(0, 3, 0.05, d.edWAmp != null ? d.edWAmp : 1, function (v) { ieE(true).wamp = v; ieCommit(); }, body, 'Flap amount');
+        slider(0, 0.3, 0.01, d.edWBob != null ? d.edWBob : 0, function (v) { ieE(true).wbob = v; ieCommit(); }, body, 'Hover up/down');
+        mk('div', 'color:#9ab;margin:2px 0', 'Shapes set to "Flaps with wing" in the Shapes tab flap left/right with these. Set speed or amount to 0 for still wings.', body);
+      }
       var hint = { weapon: 'Size scales the whole weapon (also on your back).', helmet: 'Size scales the helmet/hair model and any extra parts.', wings: 'Size scales the wings and any extra parts.', armor: 'Size scales your extra parts (the base armor keeps its fit).', pants: 'Size scales your extra parts (the base pants keep their fit).', gloves: 'Size scales your extra parts (the base gloves keep their fit).' }[sl];
       mk('div', 'color:#9ab;margin:4px 0', hint + ' Design swaps the 3D model; "Plain" uses the item colour instead.', body);
       mk('div', 'font-weight:700;margin:8px 0 2px;color:#ffd54f', 'Edit inside the design (handle, blade, guard...)', body);
@@ -283,6 +308,7 @@ function openItemEditor() {
         } else field('Shape', body, selIn(ITEM_PART_SHAPES, q.s === 'ext' ? 'box' : (q.s || 'box'), function (v) { q.s = v; delete q.pt; ieCommit(); render(); }));
         B('✏ Edit / curve this shape…', function () { ieShapeEdit(q, { commit: ieCommit, rerender: function () { iePreview(); render(); } }); }, body, '#2a4a9a');
         if (ieSlot() === 'pants') field('Follows', body, selIn([['', 'Auto (below knee = shin & foot)'], ['thigh', 'Thigh / hip only'], ['shin', 'Shin & foot (bends with knee)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
+        if (ieSlot() === 'wings') field('Follows', body, selIn([['', 'Body (still)'], ['wing', 'Flaps with wing']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (ieSlot() === 'armor') field('Follows', body, selIn([['', 'Auto (out at shoulder = arm)'], ['body', 'Body only'], ['arm', 'Arm (swings with shoulder)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (q.s !== 'img') field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));
         if (q.s !== 'img') field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; ieCommit(); }));
@@ -313,11 +339,11 @@ function openItemEditor() {
     camera.position.x = lerp(camera.position.x, px, k); camera.position.y = lerp(camera.position.y, py, k); camera.position.z = lerp(camera.position.z, pz, k);
     camera.lookAt(tx, ty - cam.dist * 0.2, tz); sun.position.set(tx + 30, 50, tz + 20); sun.target.position.set(tx, 0, tz);
   };
-  document.addEventListener('wheel', function (e) { if (!IE.on || e.target.closest('#itemed > div')) return; zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: true });
+  document.addEventListener('wheel', function (e) { if (!IE.on || IE.play || e.target.closest('#itemed > div')) return; zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: true });
   (function () {            // drag on the 3D view to orbit around the hero (the game's own drag is off while a popup is open)
     var cv = document.getElementById('game'), dr = null;
     if (!cv) return;
-    cv.addEventListener('pointerdown', function (e) { if (!IE.on) return; dr = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
+    cv.addEventListener('pointerdown', function (e) { if (!IE.on || IE.play) return; dr = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) {} });
     window.addEventListener('pointermove', function (e) { if (!IE.on || !dr || e.pointerId !== dr.id) return; cam.yaw -= (e.clientX - dr.x) * 0.012; cam.pitch = Math.max(-0.5, Math.min(1.45, cam.pitch + (e.clientY - dr.y) * 0.008)); dr.x = e.clientX; dr.y = e.clientY; });
     window.addEventListener('pointerup', function (e) { if (dr && e.pointerId === dr.id) dr = null; });
     window.addEventListener('pointercancel', function () { dr = null; });
@@ -327,7 +353,7 @@ function openItemEditor() {
   try { welcomeOn = false; ieLabMap(); loadMap('itemlab', true); SAFE_R = 0; P.named = true; P.mounted = false; } catch (x) {}
   setTimeout(function () { try { P.pos.set(0, 0, 0); P.c.g.rotation.y = Math.PI; iePreview(); } catch (x) {} }, 300);
   setInterval(function () {
-    if (!IE.on) return; try { P.hp = maxHp(); P.mp = maxMp(); P.dead = false; P.c.drawT = 5; P.c.forceSheath = false; P.dest = null; if (IE.spin) cam.yaw += 0.05; } catch (x) {}
+    if (!IE.on) return; try { P.hp = maxHp(); P.mp = maxMp(); P.dead = false; if (IE.play) return; P.c.drawT = 5; P.c.forceSheath = false; P.dest = null; if (IE.spin) cam.yaw += 0.05; } catch (x) {}
     ieTick();
   }, 50);
 }
