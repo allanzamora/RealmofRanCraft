@@ -5,9 +5,11 @@ var PVP_DMG_MUL = 0.5;            // PvP damage scale (tune: lower = longer figh
 var PEERS = [];   // other real players in this map (in `ais` too, but only in the Online PvP Arena where they can be fought)
 var PVP = { ws: null, on: false, fight: false, chk: 0, room: '', ws2: 0, id: 0, status: 'off', ping: 0, n: 0, top: [], tries: 0, sendT: 0, eqKey: '', pingT: 0, eqT: 0, hudT: 0, lastX: 0, lastZ: 0, spd: 0, retry: null };
 var SERVERS = [
-  { id: 'asia', name: 'Render Asia (default)', url: 'wss://test-asia.onrender.com' },
-  { id: 'cf', name: 'Cloudflare', url: 'wss://realmofrancraft-cf.f1ng3r.workers.dev' },
-  { id: 'us', name: 'Render US', url: 'wss://testgg-jh7k.onrender.com' }
+  { id: 'asia', name: 'Singapore (Southeast Asia)', url: 'wss://test-asia.onrender.com' },
+  { id: 'us', name: 'Oregon (US West)', url: 'wss://testgg-jh7k.onrender.com' },
+  { id: 'eu', name: 'Frankfurt (EU Central)', url: 'wss://test-v3-bif4.onrender.com' },
+  { id: 'oh', name: 'Ohio (US East)', url: 'wss://testg-v4.onrender.com' },
+  { id: 'va', name: 'Virginia (US East)', url: 'wss://testg-v5.onrender.com' }
 ];
 function pvpSrv() {
   var s = S.srv; if (s === 'render') s = 'us';
@@ -266,6 +268,7 @@ function pvpOnMsg(m) {
     if (m.victim === PVP.id) pvpPeers().forEach(function (q) { if (q.hostile < 1e8) q.hostile = 0; });
     PVP.top = m.top || PVP.top;
   } else if (m.t === 'ms' || m.t === 'mr' || m.t === 'md' || m.t === 'mh') { mobSyncIn(m);
+  } else if (m.t === 'sl' || m.t === 'slx') { slayerNet(m);
   } else if (m.t === 'mk') { mobSyncApply(m.s, m.rt, false, m.c);
   } else if (m.t === 'top') { PVP.top = m.top || []; PVP.n = m.n || PVP.n; }
   else if (m.t === 'p') { PVP.ping = Math.round(performance.now() - m.ts); PVP.n = m.n || PVP.n; }
@@ -402,11 +405,11 @@ function pvpHud() {
 }
 /* ----- server address popup / settings ----- */
 function renderPvpServer(body) {
-  h('div', 'ds', 'Choose which game server to play on. Players on different servers cannot see each other, and party / guild / market are per server. Render Asia is the default.', body);
+  h('div', 'ds', 'Choose which game server to play on. Players on different servers cannot see each other, and party / guild / market are per server. Singapore is the default.', body);
   SERVERS.forEach(function (s) {
     var r = h('div', 'item', null, body), nm = h('div', 'nm', null, r), on = pvpSrv() === s.id;
-    h('div', null, s.name + (on ? '  ✔ selected' : ''), nm); var ds = h('div', 'ds', s.url.replace('wss://', ''), nm);
-    btn(r, 'Ping', function () { ds.textContent = 'testing...'; pvpPing(s.url, function (ms) { ds.textContent = s.url.replace('wss://', '') + '  -  ' + (ms < 0 ? 'no answer (asleep / offline)' : ms + ' ms'); }); });
+    h('div', null, s.name + (on ? '  ✔ selected' : ''), nm); var ds = h('div', 'ds', on ? 'Connected server' : 'Tap Ping to test', nm);
+    btn(r, 'Ping', function () { ds.textContent = 'testing...'; pvpPing(s.url, function (ms) { ds.textContent = (ms < 0 ? 'no answer (asleep / offline)' : ms + ' ms'); }); });
     btn(r, on ? 'Reconnect' : 'Use', function () { S.srv = s.id; saveSettings(); pvpReconnect(); closePanel(); log('Server: ' + pvpSrvName(), '#9fe3ff'); }, { cls: 'good' });
   });
   h('div', 'sec', 'Custom server address', body);

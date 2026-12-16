@@ -19,7 +19,7 @@ function mobSyncTick(dt) {
   if (!mobNet()) return;
   var a = [], i, e;
   for (i = 0; i < enemies.length; i++) {
-    e = enemies[i]; if (!e.sid || e.edge || e.world || e.moba || e.rOwn) continue;
+    e = enemies[i]; if (!e.sid || e.edge || (e.world && !e.slayer) || e.moba || e.rOwn) continue;
     if (e.state === 'chase' || e.state === 'attack') { if (a.length < 50) a.push([e.sid, +e.pos.x.toFixed(2), +e.pos.z.toFixed(2), +e.c.g.rotation.y.toFixed(2), Math.round(e.hp), e.state === 'attack' ? 2 : 1, +e.pos.y.toFixed(2)]); e.snt = true; }
     else if (e.snt) { e.snt = false; if (e.state !== 'dead') pvpSend({ t: 'mr', s: e.sid, x: +e.pos.x.toFixed(2), z: +e.pos.z.toFixed(2) }); }
   }
@@ -71,6 +71,7 @@ function mobGhost(e, dt, d) {         // a mob owned by another player: copy the
   return true;
 }
 function mobSyncKill(e) {
+  if (e.slayer && e.slN) { if (PVP.on && PVP.ws && PVP.ws.readyState === 1 && curMap) pvpSend({ t: 'slk', map: curMap.id, n: e.slN, c: mobContribList(e) }); return; }
   if (!e.sid || e.edge || e.world || e.moba || !PVP.on || PVP.hidden || !PVP.ws || PVP.ws.readyState !== 1 || !(PVP.ver >= 3)) return;
   var rt = Math.round((RESPAWN_TIME[0] + RESPAWN_TIME[1]) / 2 * (e.T.boss ? 6 : 1)); e.fixedResp = rt; pvpSend({ t: 'mk', s: e.sid, rt: rt, c: mobContribList(e) });
 }
@@ -161,6 +162,7 @@ function makeEnemy0(key, rLo, rHi, boss) {
   if (T.dragon) attachDragon(c);
   if (T.creator) attachCreator(c);
   if (T.beast) attachBeast(c, T.beast);
+  if (T.eq) { pvpDress(Object.assign({ scale: T.scale }, T.look), T.eq, T.cw, function () { applyEquipVisuals(c); c.shOn = null; }); c.sheath = false; }      // slayers wear real player gear
   var a = boss ? Math.PI * 1.5 : Math.random() * TAU, r = rLo + Math.random() * (rHi - rLo);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;
   c.g.position.set(x, 0, z); c.g.rotation.y = rand(0, TAU);
@@ -224,7 +226,7 @@ function updateEnemies(dt) {
       case 'idle':
         if (e.aiT > 0 && e.aiBy) { e.aiT -= dt; faceTo(c, e.aiBy.pos.x, e.aiBy.pos.z, dt, 10); break; }
         e.wanderT -= dt;
-        if (e.wanderT <= 0) { var a = Math.random() * TAU, r = rand(1, 5); e.wx = e.spawn.x + Math.cos(a) * r; e.wz = e.spawn.z + Math.sin(a) * r; e.wanderT = rand(2.5, 6); }
+        if (e.wanderT <= 0 && !e.slayer) { var a = Math.random() * TAU, r = rand(1, 5); e.wx = e.spawn.x + Math.cos(a) * r; e.wz = e.spawn.z + Math.sin(a) * r; e.wanderT = rand(2.5, 6); }
         var wd = Math.hypot(e.wx - pos.x, e.wz - pos.z);
         if (wd > 0.5) { var k = T.speed * 0.35 * dt / wd; pos.x += (e.wx - pos.x) * k; pos.z += (e.wz - pos.z) * k; faceTo(c, e.wx, e.wz, dt, 6); spd = T.speed * 0.35; }
         if (!tsafe && !tdead && d < T.aggro && tfl) e.state = 'chase';
@@ -378,4 +380,55 @@ function updateWorldBoss(dt) {
   if (WB.e && WB.e.state !== 'dead' && WB.e.T.regen) WB.e.hp = Math.min(WB.e.maxHp, WB.e.hp + WB.e.T.regen * dt);      // Lost Santa: +10,000 HP per second
   if (WB.e && WB.e.state === 'dead' && WB.e.deadT > BODY_T + 0.1) { wbRemove(); WB.map = null; return; }
   if (WB.life <= 0 && !(WB.e && WB.e.state !== 'dead' && WB.e.state !== 'idle')) { wbRemove(); WB.map = null; }
+}
+
+/* ---------- Slayers: one player-like Lv 150 mob per normal map (random type per map).
+   Online: the GAME SERVER decides where it stands and when it comes back (1 hour after a kill), so every player sees the same slayer at the same spot at the same time.
+   Offline / no server: local fallback (random spot, 1 hour timer saved in the account). ---------- */
+var SLAYERS = ['sl_dragon', 'sl_dark', 'sl_white'], SLAYER_WAIT = 3600000, slE = null, slT = 0, SL = { got: false, t: 0 };
+function slayerMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key && !m.dcap && !m.moba && !m.solo && !m.online && m.R > 40; }); }
+function slayerKey(m) { var h = 0, s = String(m.id) + 'slayer'; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return SLAYERS[h % SLAYERS.length]; }
+function slayerRange(m) { var s = m.safeR || 0; return [s + 20, Math.max(s + 30, m.R - 25)]; }
+function slLocal() { try { return !pvpUrl(); } catch (x) { return true; } }
+function slayerSpawn(m, n, x, z) {
+  var k = slayerKey(m), rg = slayerRange(m), e = makeEnemy(k, rg[0], rg[1]); e.world = true; e.slayer = k; slE = e;
+  if (n != null) {          // server decided: exact spot + shared id (so the normal shared-mob sync keeps HP / position equal for everyone)
+    var y = (typeof TERR !== 'undefined' && TERR.on && typeof terrY === 'function') ? terrY(x, z) : 0;
+    e.pos.set(x, y, z); e.spawn.set(x, y, z); e.wx = x; e.wz = z; e.sid = 'sly#' + n; e.slN = n;
+  }
+  ringFx(e.pos.x, e.pos.z, 6, 0xffd54f, 1.0);
+}
+function slayerRemove() { if (slE) { var i = enemies.indexOf(slE); if (i >= 0) { disposeChar(slE.c); enemies.splice(i, 1); } slE = null; } }
+function slayerAsk() { if (!curMap || slayerMaps().indexOf(curMap) < 0 || !PVP.on || PVP.hidden || !PVP.ws || PVP.ws.readyState !== 1) return; var rg = slayerRange(curMap); pvpSend({ t: 'slq', map: curMap.id, r0: rg[0], r1: rg[1] }); }
+function slayerOnMap(m) {
+  slE = null; SL.got = false; SL.t = 0; SL.age = 0;
+  if (!m || slayerMaps().indexOf(m) < 0) return;
+  if (slLocal()) { if (!P.slk) P.slk = {}; var t = P.slk[m.id]; if (t && Date.now() - t < SLAYER_WAIT && Date.now() >= t) return; slayerSpawn(m); }
+}
+function slayerNet(m) {       // 'sl' = current state from the server, 'slx' = somebody killed it
+  if (!curMap || m.map !== curMap.id) return;
+  SL.got = true;
+  if (m.t === 'sl') {
+    if (m.a === 1) {
+      if (!slE || slE.slN !== m.n) { slayerRemove(); slayerSpawn(curMap, m.n, +m.x || 0, +m.z || 0); }
+      if (m.h != null && slE && !slE.rOwn && slE.state !== 'dead' && m.h < slE.hp) { slE.hp = Math.max(1, Math.min(slE.maxHp, m.h)); slE.c.tag.draw(slE.hp / slE.maxHp); if (m.lx != null) { slE.pos.x = m.lx; slE.pos.z = m.lz; } }      // a fight is running: show its real HP / spot at once
+    }
+    else if (slE && slE.slN === m.n && slE.state !== 'dead') mobSyncApply(slE.sid, 0, true, null);
+  } else if (m.t === 'slx') { if (slE && slE.slN === m.n) mobSyncApply(slE.sid, 0, false, m.c); }
+}
+function slayerKilled(e) {
+  if (e.slN) { return; }          // online: reported to the server by mobSyncKill
+  if (!P.slk) P.slk = {}; if (curMap) P.slk[curMap.id] = Date.now(); log(e.T.name + ' was slain! It returns in 1 hour.', '#ffd54f'); saveGame();
+}
+function slayerTick(dt) {
+  slT += dt; if (slT < 2) return; slT = 0;
+  if (!curMap || slayerMaps().indexOf(curMap) < 0) return;
+  if (slE && enemies.indexOf(slE) < 0) slE = null;
+  if (slE && slE.state === 'dead' && slE.deadT > BODY_T + 0.2) slayerRemove();
+  if (slLocal()) { if (!slE) { var t = P.slk && P.slk[curMap.id]; if (!t || Date.now() - t >= SLAYER_WAIT) slayerSpawn(curMap); } return; }
+  SL.t += 2; SL.age = (SL.age || 0) + 2;
+  if (!SL.got && SL.t >= 2) { SL.t = 0; slayerAsk(); }
+  if (!SL.got && SL.age >= 10 && !slE) {      // the server did not answer (old server version / offline): local fallback, replaced as soon as the server speaks
+    if (!P.slk) P.slk = {}; var t2 = P.slk[curMap.id]; if (!t2 || Date.now() - t2 >= SLAYER_WAIT) slayerSpawn(curMap);
+  }
 }

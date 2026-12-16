@@ -160,8 +160,22 @@ E('lostsanta', 'Lost Santa', 150, 'b', 5.0, W('cane', 0xffd23a), { skin: 0xe0b09
 
 /* ---------- World boss: Dark Swordman (appears at random times in a random normal map) ---------- */
 E('darksword', 'Dark Swordman', 100, 'b', 4.4, W('greatsword', 0x1a0a22, true), { skin: 0x2a2030, shirt: 0x0e0a14, pants: 0x0a0810, hair: null, bald: true, helmet: true, eye: 0xff2222, eyeGlow: true, bulk: 1.3, pads: true, padColor: 0x14101c, armor: 0x16101e, cape: 0x3a0a18 }, { boss: true });
-(function (T) { T.jewelDrops = [['dark_necklace', 0.08], ['dark_ring_l', 0.08], ['dark_ring_r', 0.08], ['golden_key', 0.07], ['dragon_key', 0.04]]; T.hp = 15000000; T.atk = 21500; T.crit = 0.20; T.cdmg = 110; T.cd = 2.2; T.speed = 3.2; T.aggro = 26; T.world = true; T.skills = ['leap', 'leap', 'slam']; T.skillNames = { leap: 'JUMPING STRIKE!', slam: 'Dark Slam!' }; T.fragDrop = [10, 15]; })(ENEMY_TYPES.darksword);
+(function (T) { T.jewelDrops = [['dark_necklace', 0.08], ['dark_ring_l', 0.08], ['dark_ring_r', 0.08], ['golden_key', 0.07], ['dragon_key', 0.04]]; T.hp = 15000000; T.atk = 21500; T.crit = 0.20; T.cdmg = 110; T.cd = 2.2; T.speed = 3.2; T.aggro = 26; T.world = true; T.skills = ['leap', 'leap', 'slam']; T.skillNames = { leap: 'JUMPING STRIKE!', slam: 'Dark Slam!' }; T.fragDrop = [4, 5]; })(ENEMY_TYPES.darksword);
 
 /* ---------- Boss Room: The Game Master (dev-station boss, looks like the safe-zone NPC) ---------- */
 E('gamemaster', 'The Game Master', 150, 'b', 4.0, W('greatsword', 0x00e5ff, true), { skin: 0xe8c4a0, shirt: 0x1c1c28, pants: 0x14141c, hair: null, bald: true, cape: 0x7a1f1f, armor: 0x2a2a3a, pads: true, padColor: 0xffd54f, boots: 0x101018, eye: 0x33ffcc, eyeGlow: true, bulk: 1.25 }, { boss: true });
 (function (T) { T.jewelDrops = [['gm_necklace', 0.01], ['gm_ring_l', 0.01], ['gm_ring_r', 0.01]]; T.hp = 70000000; T.atk = 90000; T.crit = 0.25; T.cdmg = 155; T.cd = 2.2; T.speed = 3.3; T.aggro = 28; T.skills = ['leap', 'slam', 'nova']; T.skillNames = { leap: 'BAN HAMMER!', slam: 'Server Crash!', nova: 'Lag Spike!' }; })(ENEMY_TYPES.gamemaster);
+
+/* ---------- Slayers (Lv 150): player-like mobs wearing a full player set. One per normal map, back 1 hour after a kill at a random spot. Always drop 1 Special Stone + 500k gold ---------- */
+(function () {
+  var LK = { hairStyles: true, gear: true, pads: true, skin: 0xf0c8a0, hair: 0x1a1a1a, boots: 0x3a2a1a };
+  var D = [
+    ['sl_dragon', 'Dark Dragon Slayer', { weapon: 'dragon_sword', helmet: 'dragon_helmet', armor: 'dragon_armor', gloves: 'dragon_gloves', pants: 'dragon_pants', wings: 'dragon_wings' }, {}, 0xff5522],
+    ['sl_dark', 'Dark Angel Slayer', { weapon: 'weapon0' }, { weapon: 'cos_dka_sw', helmet: 'cos_dka_helm', armor: 'cos_dka_armor', gloves: 'cos_dka_gloves', pants: 'cos_dka_pants', wings: 'cos_dka_wings' }, 0x8a2aff],
+    ['sl_white', 'White Angel Slayer', { weapon: 'white_angel_sword', helmet: 'white_angel_helmet', armor: 'white_angel_armor', gloves: 'white_angel_gloves', pants: 'white_angel_pants', wings: 'white_angel_wings', aura: 'white_angel_aura' }, {}, 0xffffff]];
+  D.forEach(function (d) {
+    var T = E(d[0], d[1], 150, 'b', 1.2, W('greatsword', 0xcccccc), Object.assign({}, LK));
+    T.hp = 1000000; T.atk = 10000; T.def = 1500; T.crit = 0.15; T.cdmg = 300; T.cd = 1.6; T.speed = 3.2; T.aggro = 16; T.range = 2.4;
+    T.gold = [500000, 500000]; T.certDrop = 1; T.slayer = true; T.eq = d[2]; T.cw = d[3];
+  });
+})();

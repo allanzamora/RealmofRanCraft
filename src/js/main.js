@@ -14,7 +14,7 @@ function loadMap(id, quiet) {
   clearWorld(); buildEnvironment(m);
   if (!(CUR_EDIT && CUR_EDIT.noPortal)) makePortal(worldGroup, m.portalAt ? m.portalAt[0] : (m.arena ? 0 : 9.5), m.portalAt ? m.portalAt[1] : (m.arena ? 0 : 9.5));   // Blood Arena: only the portal, in the centre
   P.dest = null; mapEditBuild(m);
-  if (!m.arena) populateTown(m); spawnEnemies(m); spawnAIs(m); worldBossOnMap(m);
+  if (!m.arena) populateTown(m); spawnEnemies(m); spawnAIs(m); worldBossOnMap(m); slayerOnMap(m);
   (function () {       // arrive next to the portal (it may have been moved), facing away from it toward the middle of the map
     var pt = portals[0], px = pt ? pt.x : 0, pz = pt ? pt.z : 0, tx = (typeof SAFE_C !== 'undefined' && SAFE_C ? SAFE_C[0] : 0) - px, tz = (typeof SAFE_C !== 'undefined' && SAFE_C ? SAFE_C[1] : 0) - pz, d = Math.hypot(tx, tz);
     if (d < 3) { tx = 0; tz = 1; d = 1; } tx /= d; tz /= d;
@@ -65,7 +65,7 @@ function frame(now) {
   updateZoomHold(dt); updateAntiCheat(dt);
   if (welcomeOn && !(typeof ME3 !== 'undefined' && ME3.on)) cam.yaw += dt * 0.05;
   if (ui.open !== 'name' && !welcomeOn) {      // popups no longer pause the game (only the first-launch name screen does)
-    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); gwUpdate(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
+    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); gwUpdate(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); slayerTick(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
     saveT += dt; if (saveT > 15) { saveT = 0; saveGame(); }
   }
   npcs.forEach(function (n) {
@@ -116,5 +116,5 @@ function startGame() {
   cam.dist = 9.5; cam.pitch = 0.42; cam.yaw = 0; welcomeOn = false; document.body.classList.remove('wm');
   var b = $('boot'); b.style.display = 'block'; b.style.opacity = '1'; runBoot();
 }
-try { if (sessionStorage.getItem('moviex_auto')) { sessionStorage.removeItem('moviex_auto'); setTimeout(function () { $('w-play').click(); }, 400); } } catch (e) {}
+try { if (sessionStorage.getItem('moviex_auto')) { sessionStorage.removeItem('moviex_auto'); window.__autoCont = true; setTimeout(function () { $('w-play').click(); }, 400); } } catch (e) {}
 requestAnimationFrame(frame);
