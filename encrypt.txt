@@ -20,6 +20,7 @@ skill_anims.js
 mob_edits.js
 guard.js
 trade.js
+creator.js
 
 
 (function enforceGameDomain() {

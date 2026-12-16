@@ -1291,7 +1291,7 @@ function populateTown(m) {
   })();
   var craft = makeNpc('Item Craft Master Vulcan', 'craft', q6[0], q6[1], { scale: 1.08, skin: 0xd9a77c, shirt: 0xb85a1e, pants: 0x3a2a22, hair: 0x2a1a10, sleeve: 0xb85a1e, cape: 0x5a3a22, boots: 0x2a1a10, armor: 0x6a4a30 });
   var gcr = (function () { var an = 10.5 / 11 * TAU + 0.5; return makeNpc('Gold Craftman', 'goldcraft', Math.cos(an) * RR, Math.sin(an) * RR, { scale: 1.06, skin: 0xe0b894, shirt: 0xd4a017, pants: 0x4a3a1a, hair: 0x3a2a10, sleeve: 0xd4a017, cape: 0xffd54f, boots: 0x3a2a10, armor: 0xb8860b }); })();
-  var certn = makeNpc('Certificate Master', 'cert', rp(6.5)[0], rp(6.5)[1], { scale: 1.04, skin: 0xe0b894, shirt: 0xf4ead0, pants: 0x3a2a1a, hair: 0x2a2a3a, sleeve: 0xf4ead0, cape: 0x8a2a2a, boots: 0x2a1a10 });
+  var certn = makeNpc('Additional Stats Master', 'cert', rp(6.5)[0], rp(6.5)[1], { scale: 1.04, skin: 0xe0b894, shirt: 0xf4ead0, pants: 0x3a2a1a, hair: 0x2a2a3a, sleeve: 0xf4ead0, cape: 0x8a2a2a, boots: 0x2a1a10 });
   var dshop = makeNpc('Diamond Merchant Jewel', 'diamond', q7[0], q7[1], { scale: 1.05, skin: 0xe0b894, shirt: 0x1aa8c8, pants: 0x1a3a5a, hair: 0xf0f0ff, sleeve: 0x1aa8c8, cape: 0x7fe8ff, boots: 0x1a2a3a });
   var pfood = makeNpc('Pet Shop', 'petfood', q9[0], q9[1], { scale: 1.0, skin: 0xe0b894, shirt: 0x4aa05a, pants: 0x3a3a22, hair: 0x6a3a1a, sleeve: 0x4aa05a, cape: 0xc89850, boots: 0x3a2a1a });
   var cshop = makeNpc('Costume Shop', 'costume', q10[0], q10[1], { scale: 1.0, skin: 0xf0c8a0, shirt: 0x8a2ad0, pants: 0x1a1a3a, hair: 0xe8e8e8, sleeve: 0x8a2ad0, cape: 0xffd54f, boots: 0x1a1a1a });
