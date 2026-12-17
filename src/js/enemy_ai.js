@@ -67,8 +67,28 @@ function mobGhost(e, dt, d) {         // a mob owned by another player: copy the
   e.gAt = (e.gAt || 0) - dt; if (e.rst === 2 && !c.anim && e.gAt <= 0) { startAnim(c, 'attack', 0.9); e.gAt = e.T.cd || 1.5; }
   if (e.hp !== e.rhp) { e.hp = e.rhp; c.tag.draw(Math.max(0, e.hp / e.maxHp)); }
   var vis = d < GQ().vis; c.g.visible = vis; c.tag.spr.visible = d < 26 || P.target === e;
-  if (vis) animateChar(c, dt * (e.T.animSpd || 1), spd);
+  if (vis && mobLod(e, d, vis)) animateChar(c, dt * (e.T.animSpd || 1), spd);
   return true;
+}
+/* ---------- mob LOD: a normal mob far from you is drawn as ONE tinted box and its rig is not animated (saves draw calls + CPU) ---------- */
+var MOB_LOD = false;       // off: the box stand-ins looked wrong when they swapped
+var MOB_LOD_MAT = {}, MOB_LOD_GEO = null;
+function mobLodSet(e, tier) {
+  if ((e.lodT | 0) === tier) return; var c = e.c; e.lodT = tier;
+  if (tier === 1) {
+    if (!MOB_LOD_GEO) MOB_LOD_GEO = new THREE.BoxGeometry(0.7, 1.7, 0.5);
+    var lk = e.T.look || {}, col = lk.shirt != null ? lk.shirt : (lk.skin != null ? lk.skin : 0x888888), key = String(col);
+    if (!MOB_LOD_MAT[key]) MOB_LOD_MAT[key] = new THREE.MeshLambertMaterial({ color: col });
+    if (!c.lodP) { c.lodP = new THREE.Mesh(MOB_LOD_GEO, MOB_LOD_MAT[key]); c.lodP.position.y = 0.85; c.lodP.userData.lodProxy = true; c.g.add(c.lodP); }
+    c.lodHid = []; c.g.children.forEach(function (ch) { if (ch === c.lodP || ch === (c.tag && c.tag.spr) || !ch.visible) return; ch.visible = false; c.lodHid.push(ch); });
+    c.lodP.visible = true;
+  } else {
+    (c.lodHid || []).forEach(function (ch) { ch.visible = true; }); c.lodHid = null; if (c.lodP) c.lodP.visible = false;
+  }
+}
+function mobLod(e, d, vis) {        // returns true when the full rig should animate
+  var want = (MOB_LOD && vis && S.gfx !== 'low' && !e.T.boss && !(e.T.range > 12) && !e.world && !e.slayer && !e.T.slayer && e.state !== 'dead' && P.target !== e && d > (e.lodT === 1 ? 60 : 72)) ? 1 : 0;
+  mobLodSet(e, want); return want === 0;
 }
 function mobSyncKill(e) {
   if (e.slayer && e.slN) { if (PVP.on && PVP.ws && PVP.ws.readyState === 1 && curMap) pvpSend({ t: 'slk', map: curMap.id, n: e.slN, c: mobContribList(e) }); return; }
@@ -197,6 +217,7 @@ function updateEnemies(dt) {
 
     if (e.state === 'dead') {
       e.deadT += dt;
+      if (e.lodT) mobLodSet(e, 0);
       if (c.g.visible) { c.mv = 0; animateChar(c, dt * (T.animSpd || 1), 0); }
       if ((e.world || e.cre || e.dcap) && e.deadT > BODY_T + 0.1) continue;   // world boss never respawns (removed by updateWorldBoss)
       if (e.deadT > BODY_T && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - BODY_T) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
@@ -273,7 +294,7 @@ function updateEnemies(dt) {
         if (sd < minD * minD && sd > 1e-6) { var sdd = Math.sqrt(sd), push = (minD - sdd) * 0.5 / sdd; pos.x += sx * push; pos.z += sz * push; o.pos.x -= sx * push; o.pos.z -= sz * push; }
       }
       resolveObstacles(pos, 0.4 * T.scale);
-      animateChar(c, dt * (T.animSpd || 1), spd);
+      if (mobLod(e, dMe, vis)) animateChar(c, dt * (T.animSpd || 1), spd);
     }
   }
   mobSyncTick(dt);

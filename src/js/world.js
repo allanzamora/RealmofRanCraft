@@ -71,7 +71,7 @@ function clearWorld() {
   });
   worldGroup = new THREE.Group(); scene.add(worldGroup);
   obstacles.length = 0; bigObs.length = 0; obGrid = {};
-  portals.length = 0; clouds = []; weather = null;
+  portals.length = 0; clouds = []; weather = null; propLods.length = 0; plX = 1e9;
 }
 
 /* scatter instanced props. parts: [{geo, mat, tint}]  o: {rMin, rMax, sMin, sMax, obs, gap, color(i), scaleFn(s), clear(x,z), shadow, y} */
@@ -119,7 +119,48 @@ function scatter0(g, parts, n, o) {
     placed++;
   }
   ims.forEach(function (im) { im.count = placed; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; g.add(im); });
+  propLodAdd(g, ims, parts, placed, o);
   return placed;
+}
+/* ---------- distance LOD for scattered props ----------
+   near (< R1): the full model, mid (R1..R2): ONE cheap box per prop, far (> R2, past the fog): not drawn at all.
+   Every prop keeps its matrix in a store; the visible sets are rebuilt only when the player moved a few units. */
+var PROP_BOXES = false;      // box stand-ins looked like props "cropping" when they swapped: off. Props now only vanish at the fog edge, where fog already hides them.
+var propLods = [], plX = 1e9, plZ = 1e9, plT = 0;
+function propLodAdd(g, ims, parts, n, o) {
+  if (n < 6 || !ims.length || !ims[0].instanceMatrix) return;
+  var st = { ims: ims, n: n, mats: [], cols: [], px: new Float32Array(n), pz: new Float32Array(n), proxy: null, pcol: null };
+  ims.forEach(function (im, k) { st.mats[k] = im.instanceMatrix.array.slice(0, n * 16); st.cols[k] = im.instanceColor ? im.instanceColor.array.slice(0, n * 3) : null; });
+  for (var i = 0; i < n; i++) { st.px[i] = st.mats[0][i * 16 + 12]; st.pz[i] = st.mats[0][i * 16 + 14]; }
+  if (PROP_BOXES && S.gfx !== 'low') {                     // box stand-in for the mid distance: the part with the biggest box (leaves, not trunk) gives the shape and colour
+    var best = -1, bi = 0, bb = null;
+    try { parts.forEach(function (p, k) { p.geo.computeBoundingBox(); var b = p.geo.boundingBox, v = (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z); if (v > best) { best = v; bi = k; bb = b; } }); } catch (e) { bb = null; }
+    if (bb && best > 0) {
+      var bgeo = new THREE.BoxGeometry(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z); bgeo.translate((bb.max.x + bb.min.x) / 2, (bb.max.y + bb.min.y) / 2, (bb.max.z + bb.min.z) / 2);
+      var pm = parts[bi].mat, bm = new THREE.MeshLambertMaterial({ color: pm && pm.color ? pm.color.getHex() : 0x777777 });
+      var px = new THREE.InstancedMesh(bgeo, bm, n); px.frustumCulled = false; px.castShadow = false; px.receiveShadow = false; px.count = 0; g.add(px);
+      st.proxy = px; st.pcol = st.cols[bi] || null; if (st.pcol) { px.setColorAt(0, new THREE.Color(1, 1, 1)); }
+    }
+  }
+  propLods.push(st);
+}
+function propLodRefresh() {
+  var FF = scene.fog ? scene.fog.far : camera.far, R2 = Math.min(camera.far, FF), R1 = R2, q1 = R1 * R1, q2 = R2 * R2, x = P.pos.x, z = P.pos.z;
+  propLods.forEach(function (st) {
+    var nn = 0, pn = 0, n = st.n, K = st.ims.length, i, k, dx, dz, d;
+    for (i = 0; i < n; i++) {
+      dx = st.px[i] - x; dz = st.pz[i] - z; d = dx * dx + dz * dz;
+      if (d < q1) { for (k = 0; k < K; k++) { st.ims[k].instanceMatrix.array.set(st.mats[k].subarray(i * 16, i * 16 + 16), nn * 16); if (st.cols[k] && st.ims[k].instanceColor) st.ims[k].instanceColor.array.set(st.cols[k].subarray(i * 3, i * 3 + 3), nn * 3); } nn++; }
+      else if (d < q2 && st.proxy) { st.proxy.instanceMatrix.array.set(st.mats[0].subarray(i * 16, i * 16 + 16), pn * 16); if (st.pcol && st.proxy.instanceColor) st.proxy.instanceColor.array.set(st.pcol.subarray(i * 3, i * 3 + 3), pn * 3); pn++; }
+    }
+    for (k = 0; k < K; k++) { var im = st.ims[k]; im.count = nn; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    if (st.proxy) { st.proxy.count = pn; st.proxy.instanceMatrix.needsUpdate = true; if (st.proxy.instanceColor) st.proxy.instanceColor.needsUpdate = true; }
+  });
+}
+function updatePropLod(dt) {
+  if (!propLods.length) return; plT += dt;
+  if (plT < 1 && (plT < 0.15 || (Math.abs(P.pos.x - plX) < 2 && Math.abs(P.pos.z - plZ) < 2))) return;
+  plT = 0; plX = P.pos.x; plZ = P.pos.z; propLodRefresh();
 }
 function stdMat(c, ex) { var p = { color: c, roughness: 1 }; if (ex) for (var k in ex) p[k] = ex[k]; return new THREE.MeshStandardMaterial(p); }
 function geoUp(geo, y) { geo.translate(0, y, 0); return geo; }
@@ -229,6 +270,7 @@ function buildEnvironment(m) {
 
 var wxSkip = 0;
 function updateWeather(dt) {
+  updatePropLod(dt);
   if (curMap && curMap.tick) curMap.tick(dt);
   if (typeof terrTick === 'function') terrTick(dt);
   if (!weather) return;

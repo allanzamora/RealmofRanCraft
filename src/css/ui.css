@@ -683,3 +683,9 @@ body.wm #dc-box{display:none!important}
 .gi{padding:5px!important}
 #b-attack.gi{padding:9px!important}
 #gold-row #pet-btn.gi,#gold-row #emo-btn.gi,#gold-row #dance-btn.gi,#gold-row #m-nav.gi{padding:5px!important}
+#succ-pop .sp-card .sp-ico{border:2px solid #3ad08a;box-shadow:0 0 14px rgba(58,208,138,.55)}
+#succ-pop .sp-card.fail{border-color:#ff4a4a;background:linear-gradient(180deg,#2c0c10,#12070c);box-shadow:0 0 0 1px #05081a,0 8px 30px rgba(0,0,0,.8),0 0 22px rgba(255,74,74,.5)}
+#succ-pop .sp-card.fail::before{background:linear-gradient(135deg,#ffb0b0,#c01f1f);border-color:#ffe0e0;box-shadow:0 0 10px #ff4a4a}
+#succ-pop .sp-card.fail .sp-title{color:#ffb0b0;text-shadow:0 0 10px rgba(255,74,74,.7)}
+#succ-pop .sp-card.fail .sp-ico{border:2px solid #ff4a4a;box-shadow:0 0 14px rgba(255,74,74,.6)}
+#succ-pop .sp-card.fail .sp-ok{border-color:#ff4a4a;background:linear-gradient(#3a1014,#200a0c);color:#ffb0b0;box-shadow:0 0 8px rgba(255,74,74,.3)}
