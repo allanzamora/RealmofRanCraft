@@ -215,7 +215,7 @@ function buildEnvironment(m) {
   }
 
   // weather particles (snow / embers / spores)
-  var kind = 'snow';                       // Christmas season: every map snows (kept light so it does not lag)
+  var kind = null;                         // no falling snow on any map
   if (kind && S.gfx !== 'low') {      // Low graphics: nothing falls from the sky
     var N = Math.max(28, Math.round(110 * GQ().wx)), pos = new Float32Array(N * 3);
     for (var p = 0; p < N; p++) { pos[p * 3] = rand(-24, 24); pos[p * 3 + 1] = rand(0, 18); pos[p * 3 + 2] = rand(-24, 24); }

@@ -176,6 +176,6 @@ E('gamemaster', 'The Game Master', 150, 'b', 4.0, W('greatsword', 0x00e5ff, true
   D.forEach(function (d) {
     var T = E(d[0], d[1], 150, 'b', 1.2, W('greatsword', 0xcccccc), Object.assign({}, LK));
     T.hp = 1000000; T.atk = 10000; T.def = 1500; T.crit = 0.15; T.cdmg = 300; T.cd = 1.6; T.speed = 3.2; T.aggro = 16; T.range = 2.4;
-    T.gold = [500000, 500000]; T.certDrop = 1; T.slayer = true; T.eq = d[2]; T.cw = d[3];
+    T.gold = [500000, 500000]; T.certDrop = 1; T.slayer = true; T.skills = ['sjbeam', 'sdslash', 'snova']; T.skillNames = { sjbeam: 'Judgement Beam!', sdslash: 'Dimension Slash!', snova: 'Genesis Supernova!' }; T.skMul = 1; T.eq = d[2]; T.cw = d[3];
   });
 })();

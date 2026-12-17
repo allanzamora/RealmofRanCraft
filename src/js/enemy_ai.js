@@ -306,7 +306,27 @@ function bossSkills(e, dt, d) {
   var T = e.T, pick = T.skills[randInt(0, T.skills.length - 1)], bx = e.pos.x, bz = e.pos.z, SN = T.skillNames || { slam: 'Candy Slam!', gifts: 'Gift Bombs!', nova: 'Frost Nova!' };
   e.skT = rand(4, 7); startAnim(e.c, 'attack', 0.9);
   function hitIf(x, z, r, mul) { if (!P.dead && sameFloorP(e.pos.y) && Math.hypot(P.pos.x - x, P.pos.z - z) <= r) damagePlayer(e, mul * (T.skMul || 1)); }
-  if (pick === 'leap') {          // Dark Swordman: jumps high into the air and crashes down on where you stood
+  if (pick === 'sjbeam') {        // Slayer: Judgement Beam - a pillar of holy light on your spot, 6 pulses
+    var jx = P.pos.x, jz = P.pos.z, JR = 9;
+    e.skT = rand(4, 6); faceTo(e.c, jx, jz, 1, 100); spawnText(SN.sjbeam, e.pos, 'fl info', 9);
+    ringFx(jx, jz, JR, 0xfff2a0, 0.8); ringFx(jx, jz, JR * 0.55, 0xffffff, 0.8);
+    schedule(0.8, function () {
+      pillarFx(jx, jz, 0xffffff);
+      for (var j = 0; j < 6; j++) schedule(j * 0.34, function () { if (e.state === 'dead') return; ringFx(jx, jz, JR, 0xfff2a0, 0.5); burst(new THREE.Vector3(jx, 1.5, jz), 0xfff2a0, 12, 6, 6); sfx('quake'); hitIf(jx, jz, JR, 0.35); });
+    });
+  } else if (pick === 'sdslash') {   // Slayer: Dimension Slash - a wide cut in front of the mob
+    var dx = P.pos.x - bx, dz = P.pos.z - bz, dl = Math.max(0.01, Math.hypot(dx, dz)), ux = dx / dl, uz = dz / dl, cx = bx + ux * 8, cz = bz + uz * 8;
+    e.skT = rand(4, 6); faceTo(e.c, P.pos.x, P.pos.z, 1, 100); spawnText(SN.sdslash, e.pos, 'fl info', 9);
+    ringFx(cx, cz, 9, 0xb06aff, 0.9);
+    schedule(0.9, function () {
+      if (e.state === 'dead') return; slashFx(bx + ux * 3, bz + uz * 3, Math.atan2(ux, uz), 0xd9a8ff, 14, 2.4); ringFx(cx, cz, 9, 0xffffff, 0.4); burst(new THREE.Vector3(cx, 1.2, cz), 0xb06aff, 30, 9, 6); sfx('quake');
+      hitIf(cx, cz, 9, 2.2);
+    });
+  } else if (pick === 'snova') {     // Slayer: Genesis Supernova - huge blast around the mob
+    e.skT = rand(5, 8); e.stun = 1.7; spawnText(SN.snova, e.pos, 'fl info', 9);
+    ringFx(bx, bz, 14, 0xff7a2a, 1.6); ringFx(bx, bz, 7, 0xffffff, 1.6);
+    schedule(1.6, function () { if (e.state === 'dead') return; ringFx(bx, bz, 14, 0xffffff, 0.6); ringFx(bx, bz, 18, 0xff7a2a, 0.9); pillarFx(bx, bz, 0xff7a2a); burst(new THREE.Vector3(bx, 1, bz), 0xff9a3a, 50, 10, 8); sfx('quake'); hitIf(bx, bz, 14, 3); });
+  } else if (pick === 'leap') {          // Dark Swordman: jumps high into the air and crashes down on where you stood
     var tx = P.pos.x, tz = P.pos.z, sx0 = e.pos.x, sz0 = e.pos.z, by0 = e.pos.y || 0, LT = 1.2, RAD = 10, holder = new THREE.Object3D();
     e.skT = rand(3.5, 5.5); e.stun = LT + 0.1; faceTo(e.c, tx, tz, 1, 100);
     spawnText(SN.leap, e.pos, 'fl info', 9); ringFx(tx, tz, RAD, 0xff2222, LT); ringFx(tx, tz, RAD * 0.5, 0xffaa00, LT);
