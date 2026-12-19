@@ -1,0 +1,30 @@
+<style>
+.meurl {color:#A8D9DB;font-weight:bold;}
+.leftt {width:100%;text-align:left;}
+.ddpl {text-decoration:none;}
+</style>
+<body class="wm">
+<div id="welcome"><div id="welcome-card">
+<img id="w-logo" src="rancraft.png" alt="Realm of RanCraft logo" onerror="this.style.display='none'">
+<h1>Realm of RanCraft - 3D MMORPG</h1>
+<p>Step into a free 3D fantasy world made for your phone. Fight monsters, defeat giant bosses, tame loyal pets and become a legend of the Realm - right in your browser, no download needed. Inspired by Ran Online & Minecraft</p>
+<button id="w-play">Play Now &raquo;</button>
+<br><p>or Download the Android Version below.</p><br>
+<a href="https://drive.google.com/file/d/1mUO6y1qmK30GMaqDvmgfHZbxI0_olZ9G/view?usp=drivesdk" target="_blank" id="w-play" class="ddpl">Download Here</a>
+<br>
+<div id="frame" style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+          <iframe data-aa='2462668' src='//acceptable.a-ads.com/2462668/?size=Adaptive'
+                            style='border:0; padding:0; width:70%; height:auto; overflow:hidden;display: block;margin: auto'></iframe>
+        </div>
+<br>
+<p class="w-small">Learn more: 
+    <a href="free_redeem.html" class="meurl" target="_blank">Free Redeem Codes</a> | 
+    <a href="product.html" class="meurl" target="_blank">Products</a> | 
+    <a href="rmt_support.html" class="meurl" target="_blank">RMT Supported</a> | 
+    <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a>
+    
+<br><br>Have suggestions or recommendations? Reach out to us via: 
+<a href="mailto:koruruz90@gmail.com" class="meurl">Mail us</a> | <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
+#RealmOfRanCraft #RanOnline #Minecraft</p>
+<p class="w-small">© 2026 Realm of RanCraft | This a work of fiction, any name, items, maps etc. are fictional.</p>
+</div></div></div>

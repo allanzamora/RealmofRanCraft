@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diamond Transactions - Realm of RanCraft</title>
+<style>
+  :root { --bg:#0b1020; --card:#151c33; --line:#26304f; --txt:#eef2ff; --dim:#8b97bd; --dia:#5fe3ff; --mk:#ffd54f; --rd:#7dff9a; --ot:#c8a0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 500px at 50% -120px,#1d2b5c 0%,var(--bg) 60%); color:var(--txt); font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
+  .wrap { max-width:680px; margin:0 auto; padding:16px; }
+  h1 { margin:6px 0 2px; font-size:24px; text-align:center; } h1 span { color:var(--dia); }
+  .sub { text-align:center; color:var(--dim); font-size:13px; margin-bottom:12px; }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .tabs button { flex:1; min-width:80px; padding:9px 6px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-weight:700; font-size:13px; }
+  .tabs button.on { background:#22305e; border-color:#5fe3ff; }
+  .bar { display:flex; gap:8px; margin-bottom:10px; }
+  .bar input { flex:1; min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; }
+  .bar button { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#22305e; color:var(--txt); font-weight:700; }
+  .sum { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .sum div { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 4px; text-align:center; font-size:11px; color:var(--dim); }
+  .sum b { display:block; font-size:15px; color:var(--dia); }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .row { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ot); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  .row.market { border-left-color:var(--mk); } .row.redeem { border-left-color:var(--rd); }
+  .row .nm { flex:1; min-width:0; } .row .nm b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .nm small { color:var(--dim); display:block; overflow-wrap:anywhere; }
+  .tag { font-size:11px; font-weight:800; text-transform:uppercase; } .market .tag { color:var(--mk); } .redeem .tag { color:var(--rd); } .other .tag { color:var(--ot); }
+  .row .dv { color:var(--dia); font-weight:800; white-space:nowrap; text-align:right; } .row .dv small { display:block; color:var(--dim); font-weight:400; font-size:11px; }
+  .msg { text-align:center; color:var(--dim); padding:24px 8px; } .err { color:#ff9a9a; }
+  .foot { text-align:center; color:var(--dim); font-size:12px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💎 <span>Diamond Transactions</span></h1>
+  <div class="sub">Diamonds players received: Market Place, Redeem codes and other sources</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="bar"><input id="q" type="search" placeholder="Search player, buyer, code or source…" autocomplete="off"><button id="rf">↻</button></div>
+  <div class="sum" id="sum"></div>
+  <div class="list" id="list"><div class="msg">Loading…</div></div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+/* Settings: your Firebase Realtime Database address (same as the game) and how many recent entries to load. */
+var DB_URL = 'https://html-codes-encrytper.firebaseio.com';
+var LAST_N = 500, REFRESH_SEC = 60;
+var TABS = [['all', 'All'], ['market', 'Market Place'], ['redeem', 'Redeem'], ['other', 'Unknown']], tab = 'all', rows = [];
+function el(i) { return document.getElementById(i); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function when(t) { return t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+function load() {
+  el('rf').disabled = true;
+  fetch(DB_URL.replace(/\/$/, '') + '/diatrans.json?orderBy=' + encodeURIComponent('"t"') + '&limitToLast=' + LAST_N, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('rules'); return r.json();
+  }).then(function (j) {
+    if (j && j.error) throw new Error(/index/i.test(j.error) ? 'index' : 'rules');
+    rows = Object.keys(j || {}).map(function (k) { var v = j[k] || {}; return { n: String(v.n || 'Unknown'), a: v.a | 0, ty: v.ty === 'market' || v.ty === 'redeem' ? v.ty : 'other', d: String(v.d || ''), p: v.p | 0, t: v.t || 0 }; }).filter(function (x) { return x.a > 0; });
+    rows.sort(function (a, b) { return b.t - a.t; });
+    el('foot').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · last ' + LAST_N + ' entries · refreshes every ' + REFRESH_SEC + 's';
+    draw();
+  }).catch(function (e) {
+    var m = String(e.message || e), t = 'Could not load. Check your internet and try again.';
+    if (m === 'rules') t = 'Not readable yet. In Firebase → Realtime Database → Rules add the "diatrans" block from FIREBASE_SETUP.txt (section 6) and Publish.';
+    if (m === 'index') t = 'Add  ".indexOn": ["t"]  under "diatrans" in your Realtime Database rules (FIREBASE_SETUP.txt, section 6) and Publish.';
+    el('list').innerHTML = '<div class="msg err">' + esc(t) + '</div>';
+  }).then(function () { el('rf').disabled = false; });
+}
+function detail(x) {
+  if (x.ty === 'market') return 'Purchased by: ' + x.d + (x.p ? ' · price ' + fmt(x.p) + ' (after tax)' : '');
+  if (x.ty === 'redeem') return 'Redeem code: ' + x.d;
+  return 'Source: ' + (x.d || 'Unknown');
+}
+function draw() {
+  var f = el('q').value.trim().toLowerCase();
+  el('tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  Array.prototype.forEach.call(el('tabs').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
+  var tot = { all: 0, market: 0, redeem: 0, other: 0 };
+  rows.forEach(function (x) { tot.all += x.a; tot[x.ty] += x.a; });
+  el('sum').innerHTML = [['Total', tot.all], ['Market', tot.market], ['Redeem', tot.redeem], ['Other', tot.other]].map(function (s) { return '<div><b>' + fmt(s[1]) + '</b>' + s[0] + '</div>'; }).join('');
+  var show = rows.filter(function (x) { return (tab === 'all' || x.ty === tab) && (!f || (x.n + ' ' + x.d).toLowerCase().indexOf(f) >= 0); });
+  el('list').innerHTML = show.length ? show.map(function (x) {
+    var tg = x.ty === 'market' ? 'Market Place' : x.ty === 'redeem' ? 'Redeem' : 'Unknown';
+    return '<div class="row ' + x.ty + '"><div class="nm"><span class="tag">' + tg + '</span><b>' + esc(x.n) + '</b><small>' + esc(detail(x)) + '</small></div><div class="dv">+' + fmt(x.a) + ' 💎<small>' + esc(when(x.t)) + '</small></div></div>';
+  }).join('') : '<div class="msg">No transactions yet.</div>';
+}
+el('q').addEventListener('input', draw); el('rf').addEventListener('click', load);
+load(); setInterval(load, REFRESH_SEC * 1000);
+</script>
+</body>
+</html>

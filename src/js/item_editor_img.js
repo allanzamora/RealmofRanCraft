@@ -166,7 +166,9 @@ function ieShapeEdit(q, cb) {
       var curv = s === 'ext' ? false : !!ITEM_CURVABLE[s];
       info.textContent = s === 'ext' ? 'Drawn shape. Redraw the outline, or change its thickness (Depth) in Shape details.' : (curv ? 'Curve this shape: round the corners, bend it, taper it or twist it. The 3D view updates as you drag.' : 'This shape type cannot be curved. Use "Convert to Block" to get a bendable block.'); sh.d.appendChild(info);
       if (curv) IEI_CURVES.forEach(function (c) { if (c[5] && c[5] !== s) return; ieiSlide(sh.d, c[1], c[2], c[3], c[4], q[c[0]] || 0, function (v) { if (Math.abs(v) < 1e-3) delete q[c[0]]; else q[c[0]] = +v.toFixed(3); cb.commit(); }); });
+      if (s === 'ext') { ieiSlide(sh.d, 'Ridge (low-poly)', 0, 0.9, 0.05, q.rg || 0, function (v) { if (v < 0.03) delete q.rg; else q.rg = +v.toFixed(2); cb.commit(); }); ieiSlide(sh.d, 'Sharp edges', 0, 1, 0.05, q.se || 0, function (v) { if (v < 0.03) delete q.se; else q.se = +v.toFixed(2); cb.commit(); }); }
       var r2 = document.createElement('div'); sh.d.appendChild(r2);
+      ieiBtn(r2, '🔷 Edit points & edges', function () { sh.close(); ieiPolyEditor(q, cb); }, '#7a3aa0');
       if (curv) ieiBtn(r2, 'Reset curves', function () { ['rd', 'bn', 'bf', 'tp', 'tw'].forEach(function (k) { delete q[k]; }); cb.commit(); body(); cb.rerender(); });
       if (!curv && s !== 'ext') ieiBtn(r2, 'Convert to Block', function () { q.s = 'box'; cb.commit(); body(); cb.rerender(); }, '#1f7a3a');
       ieiBtn(r2, s === 'ext' ? '✏ Redraw outline' : '✏ Draw outline instead', function () {
@@ -200,4 +202,235 @@ function ieiNewItemDialog(onCreate) {
     IEI_STATS.forEach(function (s) { var v = +ins[s[0]].value || 0; if (v) st[s[0]] = v; });
     m.close(); onCreate({ id: id, slot: sl.value, name: name.slice(0, 28), price: Math.max(0, +pr.value | 0), st: st, src: src.value, cg: Math.max(0, +gi.value || 0), cf: Math.max(1, +fi.value | 0), cfk: fk.value });
   }, '#1f7a3a'); ieiBtn(row, 'Cancel', m.close);
+}
+
+/* ---------- POINT & EDGE EDITOR (low-poly): move every corner, drag a whole edge to stretch it, add / delete corners, mirror left-right for swords,
+   ridge slider for the faceted blade look. Edits the shape live (the 3D preview stays visible above the sheet). ---------- */
+var IEI_TPL = {
+  sword: [[0, 1], [.09, .82], [.09, .18], [.27, .15], [.27, .09], [.06, .09], [.06, -.15], [.12, -.2], [0, -.26], [-.12, -.2], [-.06, -.15], [-.06, .09], [-.27, .09], [-.27, .15], [-.09, .18], [-.09, .82]],
+  dagger: [[0, 1], [.12, .7], [.1, .25], [.22, .22], [.22, .16], [.05, .16], [.05, -.2], [.1, -.28], [0, -.35], [-.1, -.28], [-.05, -.2], [-.05, .16], [-.22, .16], [-.22, .22], [-.1, .25], [-.12, .7]],
+  great: [[0, 1], [.14, .88], [.16, .3], [.3, .26], [.3, .18], [.08, .18], [.08, -.1], [.14, -.16], [0, -.22], [-.14, -.16], [-.08, -.1], [-.08, .18], [-.3, .18], [-.3, .26], [-.16, .3], [-.14, .88]],
+  rect: [[-.5, .5], [.5, .5], [.5, -.5], [-.5, -.5]],
+  diamond: [[0, .5], [.3, 0], [0, -.5], [-.3, 0]]
+};
+function ieiTplFlat(k) {          // template -> {pt: flat -0.5..0.5, ar: height / width}
+  var a = IEI_TPL[k], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; a.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+  var w = x1 - x0, h = y1 - y0, f = []; a.forEach(function (q) { f.push(+((q[0] - x0) / w - 0.5).toFixed(3), +((q[1] - y0) / h - 0.5).toFixed(3)); }); return { pt: f, ar: +(h / w).toFixed(3) };
+}
+function ieiPolyStart(q) {        // make sure the part is an outline shape (blocks become a rectangle, spikes a triangle ...)
+  if (q.s === 'ext' && q.pt && q.pt.length >= 6) return;
+  var s = q.s || 'box', pts = s === 'cone' || s === 'pyramid' ? [0, .5, .5, -.5, -.5, -.5] : s === 'gem' ? [0, .5, .3, 0, 0, -.5, -.3, 0] : [-.5, .5, .5, .5, .5, -.5, -.5, -.5];
+  q.s = 'ext'; q.pt = pts; ['rd', 'bn', 'bf', 'tp', 'tw'].forEach(function (k) { delete q[k]; }); if (!(q.d > 0.01)) q.d = 0.06;
+}
+function ieiPolyEditor(q, cb) {
+  if (Array.isArray(q.sp)) { q.cl = q.sp; delete q.sp; }          // r93 stored the centre line under the spin name by mistake
+  ieiPolyStart(q);
+  var sh = ieiSheet('🔷 Points & edges'), big = false, mode = 'move', mirror = false, snap = false, hist = [], sel = -1, drag = null, raf = 0;
+  sh.d.style.maxHeight = '62vh';
+  itemCpFix(q);
+  var V = []; for (var i = 0; i + 1 < q.pt.length; i += 2) { var vh = q.vz && q.vz[i] >= 0 ? q.vz[i] : undefined, vk = q.vz && q.vz[i + 1] >= 0 ? q.vz[i + 1] : undefined; V.push([q.pt[i], q.pt[i + 1], vh, vk]); }
+  var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), wrap = document.createElement('div'), W = 0, H = 0, ZM = 1, PX = 0, PY = 0, ptrs = {}, pinch = null;
+  wrap.style.cssText = 'margin:4px auto;border-radius:8px;touch-action:none;' + IEI_CHECK; cv.style.cssText = 'display:block;touch-action:none;width:100%;height:100%'; wrap.appendChild(cv); sh.d.appendChild(wrap);
+  function size() { W = Math.max(200, window.innerWidth - 22); H = Math.floor(window.innerHeight * (big ? 0.66 : 0.38)); wrap.style.width = W + 'px'; wrap.style.height = H + 'px'; cv.width = W; cv.height = H; sh.d.style.maxHeight = big ? '96vh' : '66vh'; }
+  function sc() { return ZM * Math.min(W, H) / (Math.max(q.w || 0.1, q.h || 0.1) * 1.7); }      // pixels per metre
+  function toPx(v) { var k = sc(); return [W / 2 + PX + v[0] * (q.w || 0.1) * k, H / 2 + PY - v[1] * (q.h || 0.1) * k]; }
+  function fromPx(x, y) { var k = sc(); return [(x - W / 2 - PX) / k / (q.w || 0.1), -(y - H / 2 - PY) / k / (q.h || 0.1)]; }
+  function zoomTo(z, ax, ay) { z = Math.max(0.4, Math.min(12, z)); var f = z / ZM; PX = ax - W / 2 - (ax - W / 2 - PX) * f; PY = ay - H / 2 - (ay - H / 2 - PY) * f; ZM = z; draw(); }
+  function push() { q.pt = []; var any = false, vzz = []; V.forEach(function (v) { q.pt.push(+Math.max(-3, Math.min(3, v[0])).toFixed(3), +Math.max(-3, Math.min(3, v[1])).toFixed(3)); if (v[2] != null || v[3] != null) any = true; vzz.push(v[2] != null ? +v[2].toFixed(3) : -1, v[3] != null ? +v[3].toFixed(3) : -1); }); if (any) q.vz = vzz; else delete q.vz; if (!raf) raf = requestAnimationFrame(function () { raf = 0; cb.commit(); }); }
+  function snapV(v) { if (!snap) return v; return [Math.round(v[0] * 20) / 20, Math.round(v[1] * 20) / 20]; }
+  function partner(i) { var v = V[i], best = -1, bd = 0.02; for (var j = 0; j < V.length; j++) { if (j === i) continue; var d = Math.abs(V[j][0] + v[0]) + Math.abs(V[j][1] - v[1]); if (d < bd) { bd = d; best = j; } } return best; }
+  function onAxis(i) { return Math.abs(V[i][0]) < 0.012; }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff33'; var c = W / 2 + PX, c2 = H / 2 + PY; ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, H); ctx.moveTo(0, c2); ctx.lineTo(W, c2); ctx.stroke();
+    var a = toPx([-.5, .5]), b = toPx([.5, -.5]); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#ffffff44'; ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.setLineDash([]);
+    if (mirror) { ctx.strokeStyle = '#4cff7a99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, H); ctx.stroke(); }
+    ctx.beginPath(); V.forEach(function (v, k) { var p = toPx(v); if (!k) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.closePath();
+    ctx.fillStyle = '#ffb02e66'; ctx.fill(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+    if (q.rg > 0.02) { var xs = V.map(function (v) { return v[0]; }), cxn = (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, ys = V.map(function (v) { return v[1]; }); var t1 = toPx([cxn, Math.max.apply(0, ys)]), t2 = toPx([cxn, Math.min.apply(0, ys)]); ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(t1[0], t1[1]); ctx.lineTo(t2[0], t2[1]); ctx.stroke(); }
+    V.forEach(function (v, k) { var p = toPx(v); ctx.beginPath(); ctx.arc(p[0], p[1], k === sel ? 8 : 6, 0, 6.3); ctx.fillStyle = k === sel ? '#ff5a5a' : (mode === 'del' ? '#ff9a9a' : '#ffffff'); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke(); });
+    if (mode === 'add') V.forEach(function (v, k) { var A = toPx(v), B = toPx(V[(k + 1) % V.length]); ctx.beginPath(); ctx.arc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 4, 0, 6.3); ctx.fillStyle = '#4cff7a'; ctx.fill(); });
+  }
+  function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+  function hitV(p) { var bi = -1, bd = 18; V.forEach(function (v, k) { var a = toPx(v), d = Math.hypot(a[0] - p[0], a[1] - p[1]); if (d < bd) { bd = d; bi = k; } }); return bi; }
+  function hitE(p) {
+    var bi = -1, bd = 14, bt = 0; V.forEach(function (v, k) { var A = toPx(v), B = toPx(V[(k + 1) % V.length]), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - A[0]) * dx + (p[1] - A[1]) * dy) / L2)), d = Math.hypot(A[0] + dx * t - p[0], A[1] + dy * t - p[1]); if (d < bd) { bd = d; bi = k; bt = t; } });
+    return bi < 0 ? null : { i: bi, t: bt };
+  }
+  function snapshot() { hist.push(V.map(function (v) { return v.slice(); })); if (hist.length > 40) hist.shift(); }
+  function insertAt(e) {                                   // new corner on edge e.i at fraction e.t
+    var A = V[e.i], B = V[(e.i + 1) % V.length], nv = snapV([A[0] + (B[0] - A[0]) * e.t, A[1] + (B[1] - A[1]) * e.t]); V.splice(e.i + 1, 0, nv); return e.i + 1;
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} var p = pt(e); drag = null; ptrs[e.pointerId] = p;
+    if (Object.keys(ptrs).length === 2) { var ks = Object.keys(ptrs), a0 = ptrs[ks[0]], b0 = ptrs[ks[1]]; pinch = { d: Math.hypot(a0[0] - b0[0], a0[1] - b0[1]) || 1, z: ZM, mx: (a0[0] + b0[0]) / 2, my: (b0[1] + a0[1]) / 2, px: PX, py: PY }; return; }
+    if (pinch) return;
+    if (mode === 'del') { var d = hitV(p); if (d >= 0) { if (V.length <= 3) { alert('A shape needs at least 3 corners.'); return; } snapshot(); var pr = mirror ? partner(d) : -1; var rm = [d]; if (pr >= 0) rm.push(pr); rm.sort(function (a, b) { return b - a; }).forEach(function (k) { if (V.length > 3) V.splice(k, 1); }); sel = -1; push(); draw(); } else drag = { pan: true, p0: p, px: PX, py: PY }; return; }
+    if (mode === 'add') {
+      var he = hitE(p); if (!he) { drag = { pan: true, p0: p, px: PX, py: PY }; return; } snapshot(); var eA = he.i, eB = (he.i + 1) % V.length, pe = null;
+      if (mirror) { var pa = partner(eA), pb = partner(eB); if (pa >= 0 && pb >= 0 && pa !== eA && pb !== eB) { if ((pa + 1) % V.length === pb) pe = pa; else if ((pb + 1) % V.length === pa) pe = pb; } }
+      var ni = insertAt(he);
+      if (pe != null) { var lo = pe > he.i ? pe + 1 : pe; V.splice(lo + 1, 0, [-V[ni][0], V[ni][1]]); if (lo + 1 <= ni) ni++; }
+      sel = ni; drag = { v: ni, pr: mirror ? partner(ni) : -1 }; push(); draw(); return;
+    }
+    var hv = hitV(p);
+    if (hv >= 0) { snapshot(); sel = hv; drag = { v: hv, pr: mirror ? partner(hv) : -1, ax: mirror && onAxis(hv) }; draw(); return; }
+    var he2 = hitE(p);
+    if (he2) { snapshot(); var i1 = he2.i, i2 = (he2.i + 1) % V.length; drag = { edge: [i1, i2], p0: fromPx(p[0], p[1]), o1: V[i1].slice(), o2: V[i2].slice() };
+      if (mirror) { var m1 = partner(i1), m2 = partner(i2); if (m1 >= 0 && m2 >= 0 && m1 !== i1) drag.m = [m1, m2, V[m1].slice(), V[m2].slice()]; else { drag.ax1 = onAxis(i1); drag.ax2 = onAxis(i2); } } sel = -1; draw(); }
+    else drag = { pan: true, p0: p, px: PX, py: PY };
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (ptrs[e.pointerId]) ptrs[e.pointerId] = pt(e);
+    if (pinch) { var ks = Object.keys(ptrs); if (ks.length >= 2) { e.preventDefault(); var a1 = ptrs[ks[0]], b1 = ptrs[ks[1]], d1 = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) || 1, mx = (a1[0] + b1[0]) / 2, my = (a1[1] + b1[1]) / 2, z = Math.max(0.4, Math.min(12, pinch.z * d1 / pinch.d)), f = z / pinch.z; PX = mx - W / 2 - (pinch.mx - W / 2 - pinch.px) * f; PY = my - H / 2 - (pinch.my - H / 2 - pinch.py) * f; ZM = z; draw(); } return; }
+    if (!drag) return; e.preventDefault(); var p = pt(e), w = fromPx(p[0], p[1]);
+    if (drag.pan) { PX = drag.px + p[0] - drag.p0[0]; PY = drag.py + p[1] - drag.p0[1]; draw(); return; }
+    if (drag.v != null) { var nv = snapV(w); if (drag.ax) nv[0] = 0; V[drag.v] = nv; if (drag.pr >= 0 && drag.pr !== drag.v) V[drag.pr] = [-nv[0], nv[1]]; }
+    else if (drag.edge) {
+      var dx = w[0] - drag.p0[0], dy = w[1] - drag.p0[1], a = drag.edge[0], b = drag.edge[1];
+      var n1 = snapV([drag.o1[0] + dx, drag.o1[1] + dy]), n2 = snapV([drag.o2[0] + dx, drag.o2[1] + dy]); if (drag.ax1) n1[0] = 0; if (drag.ax2) n2[0] = 0;
+      V[a] = n1; V[b] = n2; if (drag.m) { V[drag.m[0]] = [-n1[0], n1[1]]; V[drag.m[1]] = [-n2[0], n2[1]]; }
+    }
+    push(); draw();
+  });
+  function up(e) { drag = null; delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); var p = pt(e); zoomTo(ZM * (e.deltaY < 0 ? 1.15 : 1 / 1.15), p[0], p[1]); }, { passive: false });
+  var info = document.createElement('div'); info.style.cssText = 'color:#9ab;margin:2px 0'; sh.d.appendChild(info);
+  function modeBtns() {
+    info.textContent = mode === 'move' ? 'MOVE: drag a white corner to move it. Drag an edge (line between two corners) to stretch it. Drag empty space to pan, pinch with 2 fingers (or the 🔍 buttons) to zoom.' : mode === 'add' ? 'ADD: tap an edge (green dot area) to put a new corner there, then drag it where you want.' : 'DELETE: tap a corner to remove it.';
+    Object.keys(mb).forEach(function (k) { mb[k].style.background = k === mode ? '#7a5a1f' : '#222a44'; }); mi.style.background = mirror ? '#1f7a3a' : '#222a44'; sn.style.background = snap ? '#1f7a3a' : '#222a44'; draw();
+  }
+  var tools = document.createElement('div'), mb = {}; sh.d.appendChild(tools);
+  [['move', '✋ Move'], ['add', '➕ Add corner'], ['del', '🗑 Delete corner']].forEach(function (m) { mb[m[0]] = ieiBtn(tools, m[1], function () { mode = m[0]; modeBtns(); }); });
+  var t2 = document.createElement('div'); sh.d.appendChild(t2);
+  var mi = ieiBtn(t2, '⇋ Mirror', function () { mirror = !mirror; modeBtns(); });
+  var sn = ieiBtn(t2, '▦ Snap', function () { snap = !snap; modeBtns(); });
+  ieiBtn(t2, '↶ Undo', function () { var h = hist.pop(); if (h) { V = h; sel = -1; push(); draw(); } });
+  ieiBtn(t2, '🔍＋', function () { zoomTo(ZM * 1.4, W / 2, H / 2); });
+  ieiBtn(t2, '🔍－', function () { zoomTo(ZM / 1.4, W / 2, H / 2); });
+  ieiBtn(t2, '⤢ Fit', function () { ZM = 1; PX = PY = 0; draw(); });
+  ieiBtn(t2, big ? '🔍 Small' : '🔍 Big', function () { big = !big; this.textContent = big ? '🔍 Small' : '🔍 Big'; size(); draw(); });
+  var t3 = document.createElement('div'); t3.style.cssText = 'margin-top:2px'; sh.d.appendChild(t3);
+  var tl = document.createElement('span'); tl.style.cssText = 'color:#bcd;margin-right:4px'; tl.textContent = 'Start from:'; t3.appendChild(tl);
+  [['sword', '⚔ Sword'], ['great', 'Great blade'], ['dagger', '🗡 Dagger'], ['rect', '▭ Block'], ['diamond', '◆ Gem']].forEach(function (t) {
+    ieiBtn(t3, t[1], function () { if (!confirm('Replace the current outline with the ' + t[1].replace(/^\S+\s/, '') + ' template?')) return; snapshot(); delete q.cp; delete q.vz; var r = ieiTplFlat(t[0]); V = []; for (var k = 0; k + 1 < r.pt.length; k += 2) V.push([r.pt[k], r.pt[k + 1]]); var L = Math.max(q.w || 0.1, q.h || 0.1, 0.3); if (r.ar >= 1) { q.h = +L.toFixed(3); q.w = +(L / r.ar).toFixed(3); } else { q.w = +L.toFixed(3); q.h = +(L * r.ar).toFixed(3); } if (t[0] === 'sword' || t[0] === 'great' || t[0] === 'dagger') { if (!(q.rg > 0)) q.rg = 0.5; if (!(q.se > 0)) q.se = 0.85; sl2.value = q.rg; se2.value = q.se; se2.dispatchEvent(new Event('input')); } sel = -1; push(); cb.commit(); draw(); }, '#2a4a9a');
+  });
+  var sl2 = ieiSlide(sh.d, 'Ridge (low-poly)', 0, 0.9, 0.05, q.rg || 0, function (v) { if (v < 0.03) delete q.rg; else q.rg = +v.toFixed(2); cb.commit(); draw(); });
+  var se2 = ieiSlide(sh.d, 'Sharp edges', 0, 1, 0.05, q.se || 0, function (v) { if (v < 0.03) delete q.se; else q.se = +v.toFixed(2); cb.commit(); draw(); });
+  ieiSlide(sh.d, 'Thickness', 0.01, 0.3, 0.01, q.d || 0.06, function (v) { q.d = +v.toFixed(3); cb.commit(); });
+  var hint = document.createElement('div'); hint.style.cssText = 'color:#9ab;margin-top:2px'; hint.textContent = 'Tip: turn Mirror on for a sword so both sides match. Ridge makes a raised centre line on the blade (faceted low-poly look). Thickness = how thick the solid is.'; sh.d.appendChild(hint);
+  /* ===== 3D tab: see the real solid from any side and move EVERY point: the centre-line points (red = front, blue = back) and the outline corners on the left / right sides (green = front, teal = back).
+     A drag moves the point in the plane of the screen, so Front view = left-right + up-down, Side view = thickness + up-down, Top view = left-right + thickness. ===== */
+  var c2 = document.createElement('div'); while (sh.d.children.length > 1) c2.appendChild(sh.d.children[1]); sh.d.appendChild(c2);
+  var c3 = document.createElement('div'); c3.style.display = 'none'; sh.d.appendChild(c3);
+  var tabs = document.createElement('div'), tab = 'o'; sh.d.insertBefore(tabs, c2);
+  var yaw = 0.6, pit = 0.35, ZM3 = 1, PX3 = 0, PY3 = 0, m3 = 'move', sym = true, show3 = 'all', d3 = null, p3 = {}, pz3 = null, cv3 = document.createElement('canvas'), x3 = cv3.getContext('2d'), wrap3 = document.createElement('div'), h3 = [];
+  wrap3.style.cssText = 'margin:4px auto;border-radius:8px;touch-action:none;background:#0d1224'; cv3.style.cssText = 'display:block;touch-action:none;width:100%;height:100%'; wrap3.appendChild(cv3); c3.appendChild(wrap3);
+  function QW() { return q.w || 0.1; } function QH() { return q.h || 0.1; } function QD() { return q.d || 0.06; }
+  function k3() { return ZM3 * Math.min(W, H) / (Math.max(QW(), QH(), QD()) * 1.9); }
+  function pj(X, Y, Z) { var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), x1 = X * cy + Z * sy, z1 = -X * sy + Z * cy, y2 = Y * cp - z1 * sp, z2 = Y * sp + z1 * cp, k = k3(); return [W / 2 + PX3 + x1 * k, H / 2 + PY3 - y2 * k, z2]; }
+  function cpL() { var S = [], c = q.cp || []; for (var i = 0; i + 3 < c.length; i += 4) S.push([c[i], c[i + 1], c[i + 2], c[i + 3]]); S.sort(function (a, b) { return a[1] - b[1]; }); return S; }
+  function cpS(S) { S.sort(function (a, b) { return a[1] - b[1]; }); if (!S.length) delete q.cp; else { q.cp = []; S.forEach(function (v) { q.cp.push(+v[0].toFixed(3), +v[1].toFixed(3), +Math.max(0, Math.min(1, v[2])).toFixed(3), +Math.max(0, Math.min(1, v[3])).toFixed(3)); }); } kick(); }
+  function kick() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; cb.commit(); }); }
+  function hbase() { return 0.5 * (1 - Math.min(0.95, q.rg || 0)) * (1 - Math.min(1, q.se || 0)); }
+  function zOf(h) { var b = hbase(); return b + (0.5 - b) * h; }
+  function hOf(z) { var b = hbase(); return Math.max(0, Math.min(1, (z - b) / ((0.5 - b) || 1e-3))); }
+  function bx() { var a = 1e9, z = -1e9; V.forEach(function (v) { a = Math.min(a, v[0]); z = Math.max(z, v[0]); }); return [(a + z) / 2, Math.max(1e-4, (z - a) / 2)]; }
+  function yR() { var a = 1e9, z = -1e9; V.forEach(function (v) { a = Math.min(a, v[1]); z = Math.max(z, v[1]); }); return [a, z]; }
+  function hAt3(S, y, kk) { if (!S.length) return 1; if (y <= S[0][1]) return S[0][kk]; if (y >= S[S.length - 1][1]) return S[S.length - 1][kk]; for (var m = 0; m < S.length - 1; m++) if (y <= S[m + 1][1]) { var t = (y - S[m][1]) / ((S[m + 1][1] - S[m][1]) || 1); return S[m][kk] + (S[m + 1][kk] - S[m][kk]) * t; } return 1; }
+  function autoH(S, v, kk) { var b = bx(); return hAt3(S, v[1], kk) * Math.max(0, 1 - Math.abs(v[0] - b[0]) / b[1]); }       // automatic height of an outline corner (kk 1 = front, 2 = back)
+  function hnd() {       // every handle with its screen position
+    var S = cpL(), out = [];
+    if (show3 !== 'side') S.forEach(function (v, i) { out.push({ t: 'c', i: i, side: 1, p: pj(v[0] * QW(), v[1] * QH(), zOf(v[2]) * QD()) }, { t: 'c', i: i, side: -1, p: pj(v[0] * QW(), v[1] * QH(), -zOf(v[3]) * QD()) }); });
+    if (show3 !== 'centre') V.forEach(function (v, i) { var hf = v[2] != null ? v[2] : autoH(S, v, 2), hk = v[3] != null ? v[3] : autoH(S, v, 3); out.push({ t: 'v', i: i, side: 1, p: pj(v[0] * QW(), v[1] * QH(), zOf(hf) * QD()) }, { t: 'v', i: i, side: -1, p: pj(v[0] * QW(), v[1] * QH(), -zOf(hk) * QD()) }); });
+    return { S: S, h: out };
+  }
+  function draw3() {
+    x3.clearRect(0, 0, W, H); if (tab !== 'd') return;
+    var g = null; try { g = itemPartGeoP(q); } catch (e) {} var ps = g && g.attributes && g.attributes.position, ix = g && g.index, tris = [];
+    if (ps) {
+      var nt = ix ? ix.count / 3 : ps.count / 3, col = q.c != null ? q.c : 0xffd54f, cr = (col >> 16) & 255, cg = (col >> 8) & 255, cb2 = col & 255;
+      for (var t = 0; t < nt; t++) {
+        var P3 = []; for (var v = 0; v < 3; v++) { var ii = ix ? ix.getX(t * 3 + v) : t * 3 + v; P3.push(pj(ps.getX(ii) * QW(), ps.getY(ii) * QH(), ps.getZ(ii) * QD())); }
+        var ux = P3[1][0] - P3[0][0], uy = -(P3[1][1] - P3[0][1]), uz = P3[1][2] - P3[0][2], wx = P3[2][0] - P3[0][0], wy = -(P3[2][1] - P3[0][1]), wz = P3[2][2] - P3[0][2];
+        var nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        var sh2 = 0.3 + 0.7 * Math.abs(nx * 0.35 + ny * 0.5 + nz * 0.8); tris.push({ p: P3, z: (P3[0][2] + P3[1][2] + P3[2][2]) / 3, c: 'rgb(' + Math.round(cr * sh2) + ',' + Math.round(cg * sh2) + ',' + Math.round(cb2 * sh2) + ')' });
+      }
+      tris.sort(function (a, b) { return a.z - b.z; });
+      tris.forEach(function (T) { x3.beginPath(); x3.moveTo(T.p[0][0], T.p[0][1]); x3.lineTo(T.p[1][0], T.p[1][1]); x3.lineTo(T.p[2][0], T.p[2][1]); x3.closePath(); x3.fillStyle = T.c; x3.fill(); x3.strokeStyle = 'rgba(0,0,0,.35)'; x3.lineWidth = 0.8; x3.stroke(); });
+    }
+    var hd = hnd(), S = hd.S, r = yR(), bb = bx();
+    if (S.length && show3 !== 'side') [[2, '#ff7a7a', 1], [3, '#7ab0ff', -1]].forEach(function (L) {      // the centre line itself
+      var pts = [], bt = null, tp = null; V.forEach(function (v) { if (!bt || v[1] < bt[1]) bt = v; if (!tp || v[1] > tp[1]) tp = v; });
+      var seq = [[tp[0], tp[1], L[0] === 2 ? (tp[2] != null ? tp[2] : autoH(S, tp, 2)) : (tp[3] != null ? tp[3] : autoH(S, tp, 3))]]; S.slice().sort(function (a, b) { return b[1] - a[1]; }).forEach(function (v) { if (v[1] < tp[1] - 1e-4 && v[1] > bt[1] + 1e-4) seq.push([v[0], v[1], v[L[0]]]); }); seq.push([bt[0], bt[1], L[0] === 2 ? (bt[2] != null ? bt[2] : autoH(S, bt, 2)) : (bt[3] != null ? bt[3] : autoH(S, bt, 3))]);
+      x3.beginPath(); seq.forEach(function (u, i) { var pp = pj(u[0] * QW(), u[1] * QH(), L[2] * zOf(u[2]) * QD()); if (!i) x3.moveTo(pp[0], pp[1]); else x3.lineTo(pp[0], pp[1]); }); x3.strokeStyle = L[1]; x3.lineWidth = 2.5; x3.stroke();
+    });
+    hd.h.forEach(function (o) {
+      var sel = d3 && d3.o && d3.o.t === o.t && d3.o.i === o.i && d3.o.side === o.side, c = o.t === 'c' ? (o.side > 0 ? '#ff5a5a' : '#5a8aff') : (o.side > 0 ? '#38d96a' : '#2ab7b0');
+      x3.beginPath(); x3.arc(o.p[0], o.p[1], (o.t === 'c' ? 7 : 5.5) + (sel ? 3 : 0), 0, 6.3); x3.fillStyle = c; x3.fill(); x3.strokeStyle = '#fff'; x3.lineWidth = o.t === 'c' ? 2 : 1.4; x3.stroke();
+    });
+    x3.fillStyle = '#ffffffcc'; x3.font = '11px sans-serif'; x3.fillText('Red/blue = centre line (front/back)   Green/teal = outline corners', 8, 14);
+  }
+  function pt3(e) { var r = cv3.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
+  function near3(p) { var hd = hnd(), bi = null, bd = 20; hd.h.forEach(function (o) { var d = Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) - (o.t === 'c' ? 3 : 0); if (d < bd) { bd = d; bi = o; } }); return bi; }
+  function snap3() { h3.push({ cp: q.cp ? q.cp.slice() : null, V: V.map(function (v) { return v.slice(); }) }); if (h3.length > 40) h3.shift(); }
+  cv3.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); try { cv3.setPointerCapture(e.pointerId); } catch (x) {} var p = pt3(e); p3[e.pointerId] = p; d3 = null;
+    if (Object.keys(p3).length === 2) { var ks = Object.keys(p3), a0 = p3[ks[0]], b0 = p3[ks[1]]; pz3 = { d: Math.hypot(a0[0] - b0[0], a0[1] - b0[1]) || 1, z: ZM3 }; return; }
+    if (pz3) return;
+    if (m3 === 'add') {
+      var S = cpL(), r = yR(), bb = bx(), bd = 26, by = null;
+      for (var j = 0; j <= 48; j++) { var y = r[0] + (r[1] - r[0]) * j / 48, cxx = S.length ? hAt3(S.map(function (v) { return [0, v[1], v[0], v[0]]; }), y, 2) : bb[0], u = pj(cxx * QW(), y * QH(), zOf(hAt3(S, y, 2)) * QD()), d = Math.hypot(u[0] - p[0], u[1] - p[1]); if (d < bd) { bd = d; by = [cxx, y]; } }
+      if (by) { snap3(); if (!S.length) { S.push([bb[0], r[0], 1, 1], [bb[0], r[1], 1, 1]); } S.push([by[0], by[1], hAt3(S, by[1], 2), hAt3(S, by[1], 3)]); cpS(S); var S2 = cpL(), ni = 0; S2.forEach(function (v, i) { if (Math.abs(v[1] - by[1]) < 0.0006) ni = i; }); d3 = { o: { t: 'c', i: ni, side: 1 }, last: p }; draw3(); return; }
+    } else if (m3 === 'del') {
+      var o = near3(p); if (o && o.t === 'c') { snap3(); var S3 = cpL(); S3.splice(o.i, 1); cpS(S3); draw3(); } else if (o && o.t === 'v') { snap3(); V[o.i][2] = V[o.i][3] = undefined; push(); draw3(); } return;
+    } else { var o2 = near3(p); if (o2) { snap3(); d3 = { o: o2, last: p }; draw3(); return; } }
+    d3 = { rot: true, last: p };
+  });
+  cv3.addEventListener('pointermove', function (e) {
+    var p = pt3(e); if (p3[e.pointerId]) p3[e.pointerId] = p;
+    if (pz3) { var ks = Object.keys(p3); if (ks.length >= 2) { e.preventDefault(); var a1 = p3[ks[0]], b1 = p3[ks[1]]; ZM3 = Math.max(0.4, Math.min(12, pz3.z * (Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) || 1) / pz3.d)); draw3(); } return; }
+    if (!d3) return; e.preventDefault(); var dx = p[0] - d3.last[0], dy = p[1] - d3.last[1]; d3.last = p;
+    if (d3.rot) { yaw += dx * 0.012; pit = Math.max(-1.45, Math.min(1.45, pit + dy * 0.012)); draw3(); return; }
+    var k = k3(), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), rt = dx / k, up = -dy / k;
+    var dX = cy * rt + sy * sp * up, dY = cp * up, dZ = sy * rt - cy * sp * up, o = d3.o, sd = o.side, S = cpL(), bb = bx(), r = yR();
+    if (o.t === 'c') {
+      var v = S[o.i]; if (!v) return; var nz = zOf(sd > 0 ? v[2] : v[3]) * QD() + dZ * sd, nh = hOf(nz / QD());
+      v[0] = Math.max(bb[0] - bb[1] * 0.95, Math.min(bb[0] + bb[1] * 0.95, v[0] + dX / QW())); v[1] = Math.max(r[0], Math.min(r[1], v[1] + dY / QH()));
+      if (sd > 0) { v[2] = nh; if (sym) v[3] = nh; } else { v[3] = nh; if (sym) v[2] = nh; }
+      cpS(S); o.i = S.indexOf(v);
+    } else {
+      var w = V[o.i]; if (!w) return; var kk = sd > 0 ? 2 : 3, cur = w[kk] != null ? w[kk] : autoH(S, w, kk), nz2 = zOf(cur) * QD() + dZ * sd, nh2 = hOf(nz2 / QD()), pr = mirror ? partner(o.i) : -1, wasAx = onAxis(o.i);
+      w[0] = wasAx && mirror ? 0 : w[0] + dX / QW(); w[1] += dY / QH(); w[kk] = nh2; if (sym) w[kk === 2 ? 3 : 2] = nh2;
+      if (pr >= 0 && pr !== o.i) { var u = V[pr]; u[0] = -w[0]; u[1] = w[1]; u[kk] = w[kk]; if (sym) u[kk === 2 ? 3 : 2] = w[kk === 2 ? 3 : 2]; }
+      push();
+    }
+    draw3();
+  });
+  function up3(e) { d3 = null; delete p3[e.pointerId]; if (Object.keys(p3).length < 2) pz3 = null; draw3(); } cv3.addEventListener('pointerup', up3); cv3.addEventListener('pointercancel', up3);
+  cv3.addEventListener('wheel', function (e) { e.preventDefault(); ZM3 = Math.max(0.4, Math.min(12, ZM3 * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); draw3(); }, { passive: false });
+  var i3 = document.createElement('div'); i3.style.cssText = 'color:#9ab;margin:2px 0'; c3.appendChild(i3);
+  var mb3 = {}, r3a = document.createElement('div'); c3.appendChild(r3a);
+  function mode3() { i3.textContent = m3 === 'move' ? 'MOVE: drag any dot - it moves in the plane of the screen (Front view: left-right/up-down, Side view: thickness/up-down, Top view: left-right/thickness). Drag empty space to rotate, pinch to zoom.' : m3 === 'add' ? 'ADD: tap the centre line where you want a new centre point, then drag it.' : 'DELETE: tap a centre dot to remove it, or an outline dot to reset its height.'; Object.keys(mb3).forEach(function (k) { mb3[k].style.background = k === m3 ? '#7a5a1f' : '#222a44'; }); sy3.style.background = sym ? '#1f7a3a' : '#222a44'; sh3.textContent = '👁 Dots: ' + (show3 === 'all' ? 'all' : show3 === 'centre' ? 'centre line' : 'outline'); draw3(); }
+  [['move', '✋ Move point'], ['add', '➕ Add centre point'], ['del', '🗑 Delete point']].forEach(function (m) { mb3[m[0]] = ieiBtn(r3a, m[1], function () { m3 = m[0]; mode3(); }); });
+  var r3b = document.createElement('div'); c3.appendChild(r3b);
+  [['Front', 0, 0], ['Side', 1.5708, 0], ['Top', 0, 1.5], ['3D', 0.6, 0.35]].forEach(function (v) { ieiBtn(r3b, '👁 ' + v[0], function () { yaw = v[1]; pit = v[2]; draw3(); }, '#2a4a9a'); });
+  ieiBtn(r3b, '🔍＋', function () { ZM3 = Math.min(12, ZM3 * 1.4); draw3(); }); ieiBtn(r3b, '🔍－', function () { ZM3 = Math.max(0.4, ZM3 / 1.4); draw3(); });
+  var r3c = document.createElement('div'); c3.appendChild(r3c);
+  var sy3 = ieiBtn(r3c, '⇋ Front = Back', function () { sym = !sym; mode3(); });
+  var sh3 = ieiBtn(r3c, '👁 Dots: all', function () { show3 = show3 === 'all' ? 'centre' : show3 === 'centre' ? 'side' : 'all'; mode3(); });
+  ieiBtn(r3c, '↶ Undo', function () { if (!h3.length) return; var h = h3.pop(); V = h.V; if (h.cp) q.cp = h.cp; else delete q.cp; push(); draw3(); });
+  ieiBtn(r3c, 'Reset centre line', function () { snap3(); delete q.cp; kick(); draw3(); });
+  ieiBtn(r3c, 'Reset heights', function () { snap3(); V.forEach(function (v) { v[2] = v[3] = undefined; }); push(); draw3(); });
+  var sl3 = ieiSlide(c3, 'Ridge (low-poly)', 0, 0.9, 0.05, q.rg || 0, function (v) { if (v < 0.03) delete q.rg; else q.rg = +v.toFixed(2); cb.commit(); draw3(); });
+  var se3 = ieiSlide(c3, 'Sharp edges', 0, 1, 0.05, q.se || 0, function (v) { if (v < 0.03) delete q.se; else q.se = +v.toFixed(2); cb.commit(); draw3(); });
+  var hint3 = document.createElement('div'); hint3.style.cssText = 'color:#9ab;margin-top:2px'; hint3.textContent = 'Every dot can be moved in any direction. Outline (green/teal) dots move that corner and set how thick the blade is there (low = sharp edge). Centre (red/blue) dots shape the ridge. Turn Mirror on in the Outline tab to move both sides together.'; c3.appendChild(hint3);
+  function setTab(t) {
+    tab = t; c2.style.display = t === 'o' ? '' : 'none'; c3.style.display = t === 'd' ? '' : 'none'; tb.o.style.background = t === 'o' ? '#7a5a1f' : '#222a44'; tb.d.style.background = t === 'd' ? '#7a5a1f' : '#222a44';
+    if (t === 'd') { if (!(q.rg > 0.02)) { q.rg = 0.5; cb.commit(); } sl3.value = q.rg || 0; sl3.dispatchEvent(new Event('input')); se3.value = q.se || 0; se3.dispatchEvent(new Event('input')); wrap3.style.width = W + 'px'; wrap3.style.height = H + 'px'; cv3.width = W; cv3.height = H; mode3(); } else { sl2.value = q.rg || 0; sl2.dispatchEvent(new Event('input')); se2.value = q.se || 0; se2.dispatchEvent(new Event('input')); draw(); }
+  }
+  var tb = { o: ieiBtn(tabs, '✏ Outline (2D)', function () { setTab('o'); }), d: ieiBtn(tabs, '🧊 3D points', function () { setTab('d'); }) };
+  var oldSize = size; size = function () { oldSize(); if (cv3) { wrap3.style.width = W + 'px'; wrap3.style.height = H + 'px'; cv3.width = W; cv3.height = H; } };
+  var r3 = document.createElement('div'); r3.style.marginTop = '4px'; sh.d.appendChild(r3); ieiBtn(r3, 'Done', function () { sh.close(); cb.commit(); cb.rerender(); }, '#1f7a3a');
+  size(); modeBtns(); setTab('o'); cb.commit(); return sh;
 }

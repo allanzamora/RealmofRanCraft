@@ -232,7 +232,10 @@ function openItemEditor() {
       var hasAur = !!d.edAur;
       field('Sparkle aura', body, chkIn(hasAur, function (v) { var ed = ieE(true); if (v) { ed.aur = ed.aur || '#ffd54f'; ed.aurN = ed.aurN || 1; } else { delete ed.aur; delete ed.aurN; } ieCommit(); render(); }));
       if (hasAur) { field('Sparkle colour', body, colIn(parseInt(d.edAur.slice(1), 16), function (v) { ieE(true).aur = ieHex(v); ieCommit(); })); slider(1, 5, 1, d.edAurN || 1, function (v) { ieE(true).aurN = v; ieCommit(); }, body, 'Sparkle amount'); }
-      mk('div', 'color:#9ab;margin:4px 0', 'Colour FX makes the item pulse/shimmer (Fire = orange-red, Ice = blue ...). Custom colour keeps one chosen colour glowing. Sparkle aura sheds glowing particles around the hero.', body);
+      var hasSmk = !!d.edSmk;
+      field('Smoke', body, chkIn(hasSmk, function (v) { var ed = ieE(true); if (v) { ed.smk = ed.smk || '#8a8a8a'; ed.smkN = ed.smkN || 2; ed.smkS = ed.smkS || 1; } else { delete ed.smk; delete ed.smkN; delete ed.smkS; } ieCommit(); render(); }));
+      if (hasSmk) { field('Smoke colour', body, colIn(parseInt(d.edSmk.slice(1), 16), function (v) { ieE(true).smk = ieHex(v); ieCommit(); })); slider(1, 5, 1, d.edSmkN || 2, function (v) { ieE(true).smkN = v; ieCommit(); }, body, 'Smoke amount'); slider(0.5, 3, 0.25, d.edSmkS || 1, function (v) { ieE(true).smkS = v; ieCommit(); }, body, 'Smoke puff size'); }
+      mk('div', 'color:#9ab;margin:4px 0', 'Colour FX makes the item pulse/shimmer (Fire = orange-red, Ice = blue ...). Custom colour keeps one chosen colour glowing. Sparkle aura sheds glowing particles around the hero. Smoke drifts up from the item in the colour you pick.', body);
     } else if (IE.tab === 'design') {
       if (ieJew(sl)) {
         field('3D style', body, selIn([['', 'None (no 3D shown)'], ['god', 'Godzilla (cyan lightning)'], ['dark', 'Dark (black + red)'], ['gm', 'GM (neon rainbow)']], d.jw || '', function (v) { ieE(true).jw = v; ieCommit(); }));
@@ -272,6 +275,7 @@ function openItemEditor() {
       B('🖼 Add picture', function () { ieiPickImage(addImg); }, br, '#2a4a9a');
       B('✏ Draw', function () { ieiDrawDialog(addImg); }, br, '#2a4a9a');
       B('✏ Draw shape', function () { ieiOutlineDialog(function (r) { var wv = { weapon: 0.35, helmet: 0.3, armor: 0.4, wings: 0.5, gloves: 0.18, pants: 0.25 }[sl] || 0.3; addPart({ s: 'ext', pt: r.pt, w: +wv.toFixed(3), h: +(wv * r.ar).toFixed(3), d: 0.06 }); }); }, br, '#2a4a9a');
+      B('🔷 Low-poly', function () { var wv = { weapon: 0.35, helmet: 0.3, armor: 0.4, wings: 0.5, gloves: 0.18, pants: 0.25 }[sl] || 0.3, k = sl === 'weapon' ? 'sword' : 'rect', r = ieiTplFlat(k), L = sl === 'weapon' ? 0.9 : wv; addPart({ s: 'ext', pt: r.pt, w: +(L / r.ar).toFixed(3), h: +L.toFixed(3), d: 0.06, rg: sl === 'weapon' ? 0.5 : 0, se: sl === 'weapon' ? 0.85 : 0 }); var q2 = ITEM_EDITS[IE.id] && ITEM_EDITS[IE.id].parts && ITEM_EDITS[IE.id].parts[IE.sel]; if (q2) ieiPolyEditor(q2, { commit: ieCommit, rerender: function () { iePreview(); render(); } }); }, br, '#7a3aa0');
       br.appendChild(selIn([['', 'Quick add…'], ['gem', 'Gem'], ['spike', 'Spike'], ['horn', 'Horn pair'], ['halo', 'Spinning halo'], ['orb', 'Orbiting orb'], ['fin', 'Glow fin']], '', function (v) { if (v) addPart(IE_PRESETS[v]); }));
       /* shape list (like the Map Editor's obstacle list) */
       mk('div', 'font-weight:700;margin:4px 0 2px;color:#ffd54f', 'Shapes in this item (' + parts.length + ')', body);

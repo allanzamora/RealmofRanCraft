@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diamond Top - Realm of RanCraft</title>
+<style>
+  :root { --bg:#0b1020; --card:#151c33; --line:#26304f; --txt:#eef2ff; --dim:#8b97bd; --dia:#5fe3ff; --gold:#ffd54f; --silver:#cfd8e6; --bronze:#e0955a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1200px 500px at 50% -120px,#1d2b5c 0%,var(--bg) 60%); color:var(--txt); font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
+  .wrap { max-width:640px; margin:0 auto; padding:16px; }
+  h1 { margin:6px 0 2px; font-size:24px; text-align:center; letter-spacing:.3px; }
+  h1 span { color:var(--dia); }
+  .sub { text-align:center; color:var(--dim); font-size:13px; margin-bottom:14px; }
+  .bar { display:flex; gap:8px; margin-bottom:12px; }
+  .bar input { flex:1; min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; }
+  .bar button { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#22305e; color:var(--txt); font-weight:700; font-size:14px; }
+  .podium { display:grid; grid-template-columns:1fr 1.15fr 1fr; gap:8px; align-items:end; margin-bottom:14px; }
+  .pod { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 6px; text-align:center; overflow:hidden; }
+  .pod .m { font-size:28px; }
+  .pod .n { font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pod .l { color:var(--dim); font-size:12px; }
+  .pod .d { color:var(--dia); font-weight:800; font-size:16px; margin-top:2px; }
+  .pod.p1 { padding-top:16px; padding-bottom:16px; border-color:#7a6a2a; background:linear-gradient(#2a2a14,var(--card)); }
+  .pod.p1 .m { font-size:36px; }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .row { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .row .r { width:34px; text-align:center; font-weight:800; color:var(--dim); }
+  .row .nm { flex:1; min-width:0; }
+  .row .nm b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .nm small { color:var(--dim); }
+  .row .dv { color:var(--dia); font-weight:800; white-space:nowrap; }
+  .row.top1 .r { color:var(--gold); } .row.top2 .r { color:var(--silver); } .row.top3 .r { color:var(--bronze); }
+  .msg { text-align:center; color:var(--dim); padding:24px 8px; }
+  .err { color:#ff9a9a; }
+  .foot { text-align:center; color:var(--dim); font-size:12px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💎 <span>Diamond Top</span></h1>
+  <div class="sub" id="sub">Players with the most diamonds in Realm of RanCraft</div>
+  <div class="bar"><input id="q" type="search" placeholder="Search player name…" autocomplete="off"><button id="rf">↻ Refresh</button></div>
+  <div class="podium" id="pod"></div>
+  <div class="list" id="list"><div class="msg">Loading…</div></div>
+  <div class="foot" id="foot"></div>
+</div>
+<script>
+/* Settings: your Firebase Realtime Database address (the same one the game uses) and how many players to show. */
+var DB_URL = 'https://html-codes-encrytper.firebaseio.com';
+var TOP_N = 100, REFRESH_SEC = 60;
+
+var rows = [], timer = null;
+function el(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function fmt(n) { return Number(n).toLocaleString('en-US'); }
+function ago(t) { if (!t) return ''; var s = Math.max(0, (Date.now() - t) / 1000); if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago'; if (s < 129600) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' d ago'; }
+function load() {
+  el('rf').disabled = true;
+  var url = DB_URL.replace(/\/$/, '') + '/board.json?orderBy=' + encodeURIComponent('"d"') + '&limitToLast=' + TOP_N;
+  fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'rules' : 'http ' + r.status);
+    return r.json();
+  }).then(function (j) {
+    if (j && j.error) throw new Error(/index/i.test(j.error) ? 'index' : 'rules');
+    rows = Object.keys(j || {}).map(function (k) { var v = j[k] || {}; return { n: String(v.n || 'Hero'), l: v.l | 0, d: v.d | 0, t: v.t || 0 }; }).filter(function (x) { return x.d >= 0; });
+    rows.sort(function (a, b) { return b.d - a.d || b.l - a.l; });
+    el('foot').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · refreshes every ' + REFRESH_SEC + 's';
+    draw();
+  }).catch(function (e) {
+    var m = String(e.message || e), t = 'Could not load the board. Check your internet and try again.';
+    if (m === 'rules') t = 'The board is not readable yet. In Firebase → Realtime Database → Rules, add the "board" block from FIREBASE_SETUP.txt (section 5) and Publish.';
+    if (m === 'index') t = 'Add  ".indexOn": ["d"]  under "board" in your Realtime Database rules (FIREBASE_SETUP.txt, section 5) and Publish.';
+    el('list').innerHTML = '<div class="msg err">' + esc(t) + '</div>'; el('pod').innerHTML = '';
+  }).then(function () { el('rf').disabled = false; });
+}
+function draw() {
+  var f = el('q').value.trim().toLowerCase(), medal = ['🥇', '🥈', '🥉'];
+  var all = rows.map(function (x, i) { x.rank = i + 1; return x; });
+  var show = f ? all.filter(function (x) { return x.n.toLowerCase().indexOf(f) >= 0; }) : all;
+  var pod = el('pod'); pod.innerHTML = '';
+  if (!f && all.length >= 3) {
+    [1, 0, 2].forEach(function (i) { var x = all[i]; pod.insertAdjacentHTML('beforeend', '<div class="pod p' + (i + 1) + '"><div class="m">' + medal[i] + '</div><div class="n">' + esc(x.n) + '</div><div class="l">Lv ' + x.l + '</div><div class="d">💎 ' + fmt(x.d) + '</div></div>'); });
+  }
+  var start = (!f && all.length >= 3) ? 3 : 0, list = el('list'); list.innerHTML = '';
+  var src = f ? show : all.slice(start);
+  if (!src.length) { list.innerHTML = '<div class="msg">' + (rows.length ? 'No player matches that name.' : 'No players on the board yet. They appear after playing the updated game.') + '</div>'; return; }
+  src.forEach(function (x) {
+    list.insertAdjacentHTML('beforeend', '<div class="row' + (x.rank <= 3 ? ' top' + x.rank : '') + '"><div class="r">' + (x.rank <= 3 ? medal[x.rank - 1] : '#' + x.rank) + '</div><div class="nm"><b>' + esc(x.n) + '</b><small>Lv ' + x.l + (x.t ? ' · ' + ago(x.t) : '') + '</small></div><div class="dv">💎 ' + fmt(x.d) + '</div></div>');
+  });
+}
+el('q').addEventListener('input', draw); el('rf').addEventListener('click', load);
+load(); timer = setInterval(load, REFRESH_SEC * 1000);
+</script>
+</body>
+</html>
