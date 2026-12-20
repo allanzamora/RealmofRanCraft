@@ -5,6 +5,7 @@ document.getElementById("player_menu").innerHTML=`
     <li><a href="https://realmofrancraft.vercel.app/free_redeem.html" target="_blank">Free Redeem codes</a></li>
     <li><a href="https://realmofrancraft.vercel.app/product.html" target="_blank">Products</a></li>
     <li><a href="https://realmofrancraft.vercel.app/rmt_support.html" target="_blank">RMT Supported</a></li>
+    <li><a href="https://realmofrancraft.blogspot.com/" target="_blank">Blogs</a></li>
     <li><a href="https://realmofrancraft.vercel.app/privacy.html" target="_blank">Privacy Policy</a></li>
   </ul>
   <br><br>
