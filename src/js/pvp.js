@@ -59,7 +59,7 @@ function pvpMapEnter(m) {                                       // called by loa
   if (!P.named || /^hero$/i.test(P.name || '')) { PVP.on = false; return; }   // welcome / logged-out screen: no name yet -> never connect to the game server
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
   if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
-  PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.id; PVP.top = []; PVP.n = 0;
+  PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.real ? rwRoom() : m.id; PVP.top = []; PVP.n = 0;
   if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; if (m.sv) log('☠ SURVIVAL REALM! Everyone is your enemy - kill 20 players before time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ff9a7a'); else log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
   if (m.online) {
     var a = rand(0, TAU), r = rand(14, 44); P.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); P.invuln = 3;
@@ -68,7 +68,7 @@ function pvpMapEnter(m) {                                       // called by loa
   }
   if (!pvpUrl()) { PVP.on = false; return; }
   PVP.on = true;
-  if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: m.id }, pvpMe())); PVP.eqKey = pvpEqKey(); }
+  if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: m.real ? rwRoom() : m.id }, pvpMe())); PVP.eqKey = pvpEqKey(); }
   else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); }
 }
 function pvpLeave() {

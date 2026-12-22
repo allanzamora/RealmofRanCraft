@@ -62,11 +62,27 @@ function ieCollect(node, ox, oy, oz, out, skip) {
     else if (ch.children && ch.children.length) ieCollect(ch, ox + ch.position.x, oy + ch.position.y, oz + ch.position.z, out, skip);
   });
 }
+function ieCollectM(node, M, out, skip) {      // wings: walk the built-in wing groups with full transforms (wing meshes are translated/rotated inside side groups)
+  (node.children || []).forEach(function (ch) {
+    if (ch.visible === false || skip.indexOf(ch) >= 0) return;
+    ch.updateMatrix(); var M2 = M.clone().multiply(ch.matrix);
+    if (ch.geometry) {
+      var g = ch.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox, q = null;
+      if (bb && g.parameters) {
+        var pos = new THREE.Vector3(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(); M2.decompose(pos, qt, sc);
+        var ctr = new THREE.Vector3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2).applyMatrix4(M2), eu = new THREE.Euler().setFromQuaternion(qt);
+        q = ieGeoPart({ geometry: g, material: ch.material, scale: sc, position: ctr, rotation: eu });
+      }
+      if (q) { q.b = 'wing'; out.parts.push(q); } else out.skipped++;
+    } else if (ch.children && ch.children.length) ieCollectM(ch, M2, out, skip);
+  });
+}
 function ieExtract() {           // built-in design of the current item -> editable parts
   var c = P.c, r = c.rig, sl = ieSlot(), out = { parts: [], skipped: 0 }, skip = c.itemGroups || [];
   if (sl === 'weapon') ieCollect(r.wpn, 0, 0, 0, out, skip);
   else if (sl === 'helmet') { var nodes = (r.helmMeshes || []).filter(function (m) { return m.visible; }); nodes.forEach(function (m) { var q = ieGeoPart(m); if (q) out.parts.push(q); else out.skipped++; });
     [r.dragonG, r.angelG, r.godG, r.santaG, r.crownG, r.ssjG, r.maskG].concat(r.hmodels || []).forEach(function (g) { if (g && g.visible) ieCollect(g, g.position.x, g.position.y, g.position.z, out, skip); }); }
+  else if (sl === 'wings') { try { [r.wingsG, r.wingsG2, r.wingsG3, r.wingsG4, r.wingsG5, r.wingsG6, r.ssjWings].concat(r.cwings || []).forEach(function (g) { if (g && g.visible) ieCollectM(g, new THREE.Matrix4(), out, skip); }); } catch (x) { IE.msg = 'Split error: ' + x.message; } }
   return out;
 }
 function iePreview() {
@@ -234,6 +250,7 @@ function openItemEditor() {
       if (hasAur) { field('Sparkle colour', body, colIn(parseInt(d.edAur.slice(1), 16), function (v) { ieE(true).aur = ieHex(v); ieCommit(); })); slider(1, 5, 1, d.edAurN || 1, function (v) { ieE(true).aurN = v; ieCommit(); }, body, 'Sparkle amount'); }
       var hasSmk = !!d.edSmk;
       field('Smoke', body, chkIn(hasSmk, function (v) { var ed = ieE(true); if (v) { ed.smk = ed.smk || '#8a8a8a'; ed.smkN = ed.smkN || 2; ed.smkS = ed.smkS || 1; } else { delete ed.smk; delete ed.smkN; delete ed.smkS; } ieCommit(); render(); }));
+      if (hasSmk) field('Smoke style', body, selIn([['', 'Soft smoke puffs'], ['glow', '✨ Glowing aura (white / light blue)']], d.edSmkK || '', function (v) { var ed = ieE(true); if (v) { ed.smkK = v; if (!ed.smkC) { ed.smk = '#7fc8ff'; ed.smkC = 1; } } else delete ed.smkK; ieCommit(); render(); }));
       if (hasSmk) { field('Smoke colour', body, colIn(parseInt(d.edSmk.slice(1), 16), function (v) { ieE(true).smk = ieHex(v); ieCommit(); })); slider(1, 5, 1, d.edSmkN || 2, function (v) { ieE(true).smkN = v; ieCommit(); }, body, 'Smoke amount'); slider(0.5, 3, 0.25, d.edSmkS || 1, function (v) { ieE(true).smkS = v; ieCommit(); }, body, 'Smoke puff size'); }
       mk('div', 'color:#9ab;margin:4px 0', 'Colour FX makes the item pulse/shimmer (Fire = orange-red, Ice = blue ...). Custom colour keeps one chosen colour glowing. Sparkle aura sheds glowing particles around the hero. Smoke drifts up from the item in the colour you pick.', body);
     } else if (IE.tab === 'design') {
@@ -247,6 +264,7 @@ function openItemEditor() {
       slider(0.3, 3, 0.05, d.edSize || 1, function (v) { var ed = ieE(true); if (Math.abs(v - 1) < 0.001) delete ed.size; else ed.size = v; ieCommit(); }, body, 'Size');
       if (sl === 'wings') {
         mk('div', 'font-weight:700;margin:8px 0 2px;color:#ffd54f', 'Wing animation', body);
+        field('Animation style', body, selIn([['flap', 'Flap (up/down)'], ['sweep', 'Sweep (open/close)'], ['flutter', 'Flutter (fast, small)'], ['open', 'Held open (still)'], ['folded', 'Folded back']], d.edWSt || 'flap', function (v) { var ed = ieE(true); if (v === 'flap') delete ed.wst; else ed.wst = v; ieCommit(); }));
         slider(0, 3, 0.05, d.edWSpd != null ? d.edWSpd : 1, function (v) { ieE(true).wspd = v; ieCommit(); }, body, 'Flap speed');
         slider(0, 3, 0.05, d.edWAmp != null ? d.edWAmp : 1, function (v) { ieE(true).wamp = v; ieCommit(); }, body, 'Flap amount');
         slider(0, 0.3, 0.01, d.edWBob != null ? d.edWBob : 0, function (v) { ieE(true).wbob = v; ieCommit(); }, body, 'Hover up/down');
@@ -255,19 +273,19 @@ function openItemEditor() {
       var hint = { weapon: 'Size scales the whole weapon (also on your back).', helmet: 'Size scales the helmet/hair model and any extra parts.', wings: 'Size scales the wings and any extra parts.', armor: 'Size scales your extra parts (the base armor keeps its fit).', pants: 'Size scales your extra parts (the base pants keep their fit).', gloves: 'Size scales your extra parts (the base gloves keep their fit).' }[sl];
       mk('div', 'color:#9ab;margin:4px 0', hint + ' Design swaps the 3D model; "Plain" uses the item colour instead.', body);
       mk('div', 'font-weight:700;margin:8px 0 2px;color:#ffd54f', 'Edit inside the design (handle, blade, guard...)', body);
-      if (sl === 'weapon' || sl === 'helmet') {
+      if (sl === 'weapon' || sl === 'helmet' || sl === 'wings') {
         B('✂ Split built-in design into shapes', function () {
           var ex = ieExtract(); if (!ex.parts.length) { IE.msg = 'Nothing to split in this design.'; render(); return; }
           var ed = ieE(true); ed.parts = (ed.parts || []).concat(ex.parts); ed.hide = 1; IE.sel = ed.parts.length - ex.parts.length; IE.tab = 'parts'; IE.msg = 'Split into ' + ex.parts.length + ' shapes' + (ex.skipped ? ' (' + ex.skipped + ' curved/special pieces could not be split and were dropped)' : '') + '. Pick one in the list to edit it.'; ieCommit(); iePreview(); render();
         }, body, '#2a4a9a');
         mk('div', 'color:#9ab;margin:2px 0', 'Turns the current model into separate shapes you can move, resize, recolour, rotate or delete. The original model is hidden afterwards.', body);
-      } else mk('div', 'color:#9ab;margin:2px 0', 'Armor, pants, gloves and wings cannot be split. Tick "Hide built-in" and build your own from shapes in the Parts tab.', body);
-      if (sl !== 'pants') field('Hide built-in', body, chkIn(d.edHide, function (v) { var ed = ieE(true); if (v) ed.hide = 1; else delete ed.hide; ieCommit(); iePreview(); }));
+      } else mk('div', 'color:#9ab;margin:2px 0', 'Armor, pants and gloves cannot be split. Tick "Hide built-in" and build your own from shapes in the Parts tab.', body);
+      field('Hide built-in', body, chkIn(d.edHide, function (v) { var ed = ieE(true); if (v) ed.hide = 1; else delete ed.hide; ieCommit(); iePreview(); }));
     } else {
       if (ieJew(sl)) { mk('div', 'color:#9ab;margin:6px 0', 'Necklaces and rings cannot have custom shapes. Use the Design tab to pick their built-in 3D style.', body); return; }
       var parts = (d.edParts || []), ed = ieE();
       var def = { weapon: [0, 0.9, 0], helmet: [0, 0.45, 0.1], armor: [0, 0.35, 0.22], wings: [0.3, 0.5, -0.1], gloves: [0, -0.2, 0.12], pants: [0, -0.25, 0.14] }[sl];
-      function addPart(pr) { var e2 = ieE(true); e2.parts = e2.parts || []; var q = Object.assign({ s: 'box', x: def[0], y: def[1], z: def[2], w: 0.1, h: 0.1, d: 0.1, rx: 0, ry: 0, rz: 0, c: 0xffd54f, g: 1, m: sl === 'weapon' ? 0 : 1 }, pr || {}); e2.parts.push(q); IE.sel = e2.parts.length - 1; ieCommit(); render(); }
+      function addPart(pr) { var e2 = ieE(true); e2.parts = e2.parts || []; var q = Object.assign({ s: 'box', x: def[0], y: def[1], z: def[2], w: 0.1, h: 0.1, d: 0.1, rx: 0, ry: 0, rz: 0, c: 0xffd54f, g: 1, m: (sl === 'weapon' || sl === 'wings') ? 0 : 1 }, pr || {}); e2.parts.push(q); IE.sel = e2.parts.length - 1; ieCommit(); render(); }
       var pf = iePerf(sl, parts), pe = mk('div', 'margin:3px 0;padding:5px 7px;border-radius:7px;font-size:11px;background:' + pf.bg, null, body); pe.textContent = pf.text;
       var br = mk('div', 'display:flex;flex-wrap:wrap;margin:3px 0;align-items:center', null, body);
       B('+ Add shape', function () { addPart(); }, br, '#1f7a3a');
@@ -284,7 +302,7 @@ function openItemEditor() {
       parts.forEach(function (q, i) {
         var row = mk('div', 'display:flex;align-items:center;gap:4px;padding:3px 4px;border-bottom:1px solid #223;' + (i === IE.sel ? 'background:#1d3a6a' : ''), null, lst);
         var sw = mk('span', 'width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #fff6;background:' + ieHex(q.c), null, row);
-        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (q.s === 'img' ? '🖼 Picture' : q.s === 'ext' ? '✏ Drawn shape' : (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1]) + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : '') + (itemCurved(q) ? ' ⌒' : ''), row);
+        var nmB = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + (sl === 'wings' && !q.m && Math.abs(q.x || 0) > 0.02 ? ((q.x || 0) < 0 ? '[L] ' : '[R] ') : '') + (q.s === 'img' ? '🖼 Picture' : q.s === 'ext' ? '✏ Drawn shape' : (ITEM_PART_SHAPES.filter(function (x) { return x[0] === q.s; })[0] || [0, q.s])[1]) + '  ' + (q.w || 0).toFixed(2) + '×' + (q.h || 0).toFixed(2) + '×' + (q.d || 0).toFixed(2) + (q.sp ? ' ⟳' : '') + (q.orb ? ' ◎' : '') + (itemCurved(q) ? ' ⌒' : ''), row);
         nmB.addEventListener('click', function () { IE.sel = i; iePreview(); render(); });
         function mini(l, f) { var b = mk('button', 'padding:4px 7px;border-radius:6px;border:1px solid #556;background:#222a44;color:#fff;font-size:12px', l, row); b.addEventListener('click', function (ev) { ev.stopPropagation(); f(); }); return b; }
         mini(q.v === 0 ? '🚫' : '👁', function () { if (q.v === 0) delete q.v; else q.v = 0; ieCommit(); render(); });
@@ -316,6 +334,17 @@ function openItemEditor() {
         if (ieSlot() === 'armor') field('Follows', body, selIn([['', 'Auto (out at shoulder = arm)'], ['body', 'Body only'], ['arm', 'Arm (swings with shoulder)']], q.b || '', function (v) { if (v) q.b = v; else delete q.b; ieCommit(); render(); }));
         if (q.s !== 'img') field('Colour', body, colIn(q.c, function (v) { q.c = v; ieCommit(); }));
         if (q.s !== 'img') field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; ieCommit(); }));
+        if (sl === 'wings' || sl === 'helmet' || sl === 'armor') {
+          var cp = function (o) { var n = JSON.parse(JSON.stringify(o)); n.x = -(o.x || 0); n.ry = -(o.ry || 0); n.rz = -(o.rz || 0); n.m = 0;
+            if (o.s === 'ext' && o.pt && o.pt.length >= 6) {      // really mirror the outline so top stays top (negate x, keep winding by reversing corner order)
+              var cn = o.pt.length / 2, pt2 = [], vz2 = null, i2; for (i2 = cn - 1; i2 >= 0; i2--) pt2.push(-o.pt[i2 * 2], o.pt[i2 * 2 + 1]); n.pt = pt2;
+              if (o.vz && o.vz.length >= cn * 2) { vz2 = []; for (i2 = cn - 1; i2 >= 0; i2--) vz2.push(o.vz[i2 * 2], o.vz[i2 * 2 + 1]); n.vz = vz2; }
+              if (o.cp) { n.cp = []; for (i2 = 0; i2 + 3 < o.cp.length; i2 += 4) n.cp.push(-o.cp[i2], o.cp[i2 + 1], o.cp[i2 + 2], o.cp[i2 + 3]); }
+            } else if (o.fx) delete n.fx; else n.fx = 1;
+            return n; };
+          if (q.m) B('↔ Make Left & Right independent', function () { var e2 = ieE(true); q.m = 0; e2.parts.splice(e2.parts.indexOf(q) + 1, 0, cp(q)); IE.msg = 'Now two separate shapes - editing one no longer changes the other.'; ieCommit(); iePreview(); render(); }, body, '#2a4a9a');
+          else B('⇆ Copy to the other side', function () { var e2 = ieE(true); e2.parts.splice(e2.parts.indexOf(q) + 1, 0, cp(q)); IE.sel = e2.parts.indexOf(q) + 1; IE.msg = 'Copied (mirrored). The copy is independent.'; ieCommit(); iePreview(); render(); }, body, '#2a4a9a');
+        }
         if (sl !== 'gloves' && sl !== 'pants') field('Mirror (both sides)', body, chkIn(q.m, function (v) { q.m = v ? 1 : 0; ieCommit(); }));
         slider(0.1, 1, 0.05, q.a == null ? 1 : q.a, function (v) { if (v >= 1) delete q.a; else q.a = v; ieCommit(); }, body, 'Opacity');
         slider(-R[0], R[0], 0.01, q.x || 0, ch('x'), body, 'Left / right');

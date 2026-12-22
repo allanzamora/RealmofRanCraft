@@ -11,7 +11,7 @@ function loadMap(id, quiet) {
   curMap = m; WORLD_R = m.R; SAFE_R = m.safeR; AREA = 4; P.map = m.id;
   arenaReset(); mobaClear(); stopAuto(true); pvpClearPeers(); clearPopulation(); clearPickups(); P.target = null;
   timers.length = 0;
-  clearWorld(); buildEnvironment(m);
+  clearWorld(); (function () { var ra = document.getElementById('rwAtt'); if (ra) ra.style.display = 'none'; })(); buildEnvironment(m);
   if (!(CUR_EDIT && CUR_EDIT.noPortal)) makePortal(worldGroup, m.portalAt ? m.portalAt[0] : (m.arena ? 0 : 9.5), m.portalAt ? m.portalAt[1] : (m.arena ? 0 : 9.5));   // Blood Arena: only the portal, in the centre
   P.dest = null; mapEditBuild(m);
   if (!m.arena) populateTown(m); spawnEnemies(m); spawnAIs(m); worldBossOnMap(m); slayerOnMap(m);

@@ -1,12 +1,12 @@
 /* beasts.js - NON-HUMANOID mob bodies (slime, spider, wolf, bat, scorpion, ghost, snake, golem, crab, mushroom).
    A mob uses one by having T.beast = { k:'wolf', c1:0x..., c2:0x..., eye:0x..., glow:0|1 } (set in the Mobs Editor).
    attachBeast(c, T.beast) hides the humanoid body and builds the model; animBeast() is called from animateChar. */
-var BEAST_KINDS = [['slime', 'Slime'], ['spider', 'Spider'], ['wolf', 'Wolf'], ['bat', 'Bat'], ['scorpion', 'Scorpion'], ['ghost', 'Ghost'], ['snake', 'Snake'], ['golem', 'Rock Golem'], ['crab', 'Crab'], ['mushroom', 'Mushroom']];
+var BEAST_KINDS = [['slime', 'Slime'], ['spider', 'Spider'], ['wolf', 'Wolf'], ['bat', 'Bat'], ['scorpion', 'Scorpion'], ['ghost', 'Ghost'], ['snake', 'Snake'], ['golem', 'Rock Golem'], ['crab', 'Crab'], ['mushroom', 'Mushroom'], ['car', 'Car']];
 var BEAST_DEF = {
   slime: { c1: 0x4ad06a, c2: 0x9af0a8, eye: 0x111111, glow: 0 }, spider: { c1: 0x2a2a30, c2: 0xb01030, eye: 0xff2222, glow: 1 }, wolf: { c1: 0x77777f, c2: 0xcfcfd8, eye: 0xffcc00, glow: 1 },
   bat: { c1: 0x4a2a5a, c2: 0x8a4aa8, eye: 0xff3355, glow: 1 }, scorpion: { c1: 0xb87a2a, c2: 0x7a4a10, eye: 0xff3300, glow: 1 }, ghost: { c1: 0xcfe8ff, c2: 0x8ac0ff, eye: 0x113355, glow: 1 },
   snake: { c1: 0x3a9a3a, c2: 0xd8d060, eye: 0xffee00, glow: 1 }, golem: { c1: 0x7a766e, c2: 0xffaa33, eye: 0xffaa33, glow: 1 }, crab: { c1: 0xd8503a, c2: 0xf0906a, eye: 0x111111, glow: 0 },
-  mushroom: { c1: 0xc04a4a, c2: 0xf4ecd8, eye: 0x111111, glow: 0 }
+  mushroom: { c1: 0xc04a4a, c2: 0xf4ecd8, eye: 0x111111, glow: 0 }, car: { c1: 0xe0b020, c2: 0x9ad0e8, eye: 0xfff2a0, glow: 1 }
 };
 function bMat(col, glow, inten, op) {
   var m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.65, metalness: 0.1, emissive: glow ? col : 0x000000, emissiveIntensity: glow ? (inten || 0.6) : 1 });
@@ -105,6 +105,14 @@ var BEAST_BUILD = {
   }
 };
 
+BEAST_BUILD.car = function (b, M, A, E) {       // a car mob: body, glass cabin, 4 spinning wheels, glowing head / tail lights
+  var body = bMat(M.c1, 0), glass = bMat(M.c2, 0), dark = bMat(0x1a1a1e, 0), tail = bMat(0xff2222, 1, 0.9);
+  bMesh(b.g, bBox(1.7, 0.55, 3.6), body, 0, 0.62, 0); bMesh(b.g, bBox(1.5, 0.5, 1.8), glass, 0, 1.12, -0.2); bMesh(b.g, bBox(1.56, 0.07, 1.9), body, 0, 1.4, -0.2);
+  bMesh(b.g, bBox(1.74, 0.16, 0.2), dark, 0, 0.42, 1.78); bMesh(b.g, bBox(1.74, 0.16, 0.2), dark, 0, 0.42, -1.78);
+  [-1, 1].forEach(function (s) { bMesh(b.g, bBall(0.17), E, s * 0.58, 0.68, 1.82); bMesh(b.g, bBox(0.34, 0.14, 0.06), tail, s * 0.58, 0.7, -1.82); });
+  b.legs = []; [[-1, 1.1], [1, 1.1], [-1, -1.1], [1, -1.1]].forEach(function (w) { var lg = bGroup(b.g, w[0] * 0.9, 0.38, w[1]); bMesh(lg, bCyl(0.38, 0.38, 0.3), dark, 0, 0, 0, { r: [0, 0, Math.PI / 2] }); bMesh(lg, bCyl(0.2, 0.2, 0.32), bMat(0xb8b8c0, 0), 0, 0, 0, { r: [0, 0, Math.PI / 2] }); b.legs.push(lg); });
+  b.tagY = 2.3;
+};
 function attachBeast(c, cfg) {
   cfg = cfg || {}; var k = BEAST_BUILD[cfg.k] ? cfg.k : 'slime', d = BEAST_DEF[k], M = { c1: cfg.c1 != null ? cfg.c1 : d.c1, c2: cfg.c2 != null ? cfg.c2 : d.c2, eye: cfg.eye != null ? cfg.eye : d.eye, glow: cfg.glow != null ? cfg.glow : d.glow };
   var g = new THREE.Group(), b = { k: k, g: g }, A = bMat(0xf4f4f4, 0), E = bMat(M.eye, 1, 0.9);
@@ -125,6 +133,7 @@ function animBeast(c, dt, spd) {
     case 'snake': { for (i = 0; i < b.segs.length; i++) { var sg = b.segs[i]; sg.position.x = Math.sin(t * 3.2 * (0.6 + mv) - i * 0.75) * (0.12 + 0.2 * mv) * (i / 3 + 0.3); sg.position.y = sg.y0 - (i === 0 ? atk * 0.2 : 0); sg.position.z = sg.z0 + (i < 4 ? atk * 0.9 * (1 - i / 4) : 0); } b.tongue.position.z = 0.5 + Math.max(0, Math.sin(t * 9)) * 0.12; if (dk) { g.rotation.z = dk * 1.4; g.position.y = -dk * 0.1; } break; }
     case 'golem': { for (i = 0; i < 2; i++) { b.legs[i].rotation.x = Math.sin(ph + i * Math.PI) * 0.5 * mv; b.arms[i].rotation.x = -Math.sin(ph + i * Math.PI) * 0.4 * mv - atk * 2.4; } g.position.y = Math.abs(sw) * 0.06 * mv; g.rotation.x = atk * 0.15; if (dk) { g.rotation.x = dk * 1.4; g.position.y = -dk * 0.2; } break; }
     case 'crab': { for (i = 0; i < b.legs.length; i++) b.legs[i].rotation.y = Math.sin(ph * 2 + i * 1.4) * 0.35 * mv; b.claws.forEach(function (cg) { var o = 0.1 + Math.max(0, Math.sin(t * 5)) * 0.15 * mv + atk * 0.3 * (Math.sin(t * 20) > 0 ? 1 : 0.3); cg.up.position.y = 0.07 + o * 0.35; cg.lo.position.y = -0.07 - o * 0.35; cg.rotation.x = -atk * 0.5; }); g.position.z = atk * 0.5; if (dk) { g.rotation.z = dk * Math.PI * 0.9; g.position.y = 0.45 * dk; } break; }
+    case 'car': { for (i = 0; i < 4; i++) b.legs[i].rotation.x = ph * 1.8 * (mv > 0.05 ? 1 : 0); g.position.y = Math.sin(t * 9) * 0.015 * (0.4 + mv); g.rotation.z = Math.sin(t * 1.3) * 0.01; g.position.z = atk * 1.2; g.rotation.x = -atk * 0.06; if (dk) { g.rotation.z = dk * 0.9; g.position.y = -dk * 0.15; } break; }
     case 'mushroom': { g.position.y = Math.abs(sw) * 0.3 * mv; b.cap.rotation.z = Math.sin(t * 2) * 0.05 + Math.sin(ph) * 0.1 * mv; b.cap.rotation.x = atk * 0.45; g.position.z = atk * 0.5; for (i = 0; i < 2; i++) b.legs[i].rotation.x = Math.sin(ph + i * Math.PI) * 0.6 * mv; if (dk) { g.rotation.z = dk * 1.45; g.position.y = -dk * 0.1; } break; }
   }
 }

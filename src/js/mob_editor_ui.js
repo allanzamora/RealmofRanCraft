@@ -1,5 +1,5 @@
 /* mob_editor_ui.js - MOBS EDITOR (three_bundle_mob_editor.html): stats, attack type + ranges, look, non-humanoid bodies, size, animation speed, new mobs. */
-var MB = { on: false, key: 'goblin', tab: 'stats', mode: 'idle', rings: true, spin: false, msg: '', filter: '', yaw: 0, e: null, ang: 0, atkT: 0, deathT: 0, delArm: false };
+var MB = { sel: 0, anc: 0, step: '0.03', rax: 'rz', on: false, key: 'goblin', tab: 'stats', mode: 'idle', rings: true, spin: false, msg: '', filter: '', yaw: 0, e: null, ang: 0, atkT: 0, deathT: 0, delArm: false };
 var MB_KINDS = [['', 'No weapon'], ['sword', 'Sword'], ['greatsword', 'Great Sword'], ['axe', 'Axe'], ['dagger', 'Dagger'], ['spear', 'Spear'], ['staff', 'Staff'], ['cane', 'Cane'], ['fist', 'Fist'], ['bow', 'Bow'], ['godsword', 'Godzilla Sword'], ['eyeblade', 'Crimson Eye Blade'], ['sw_frost', 'Frost Fang'], ['sw_plasma', 'Plasma Saber'], ['sw_thorn', 'Thorn Vine'], ['sw_void', 'Void Edge'], ['sw_storm', 'Storm Bolt']];
 var MB_PROJ = [['card', 'Card'], ['camera', 'Camera']].concat(Object.keys(THROW_KINDS).map(function (k) { return [k, THROW_KINDS[k].n]; }));
 function mbHex(n) { return '#' + ('000000' + ((n == null ? 0xffffff : n) >>> 0).toString(16)).slice(-6); }
@@ -39,7 +39,7 @@ function mbRespawn() {
   var T = mbT(); if (!T) return;
   if (MB.e) { var i = enemies.indexOf(MB.e); if (i >= 0) enemies.splice(i, 1); try { disposeChar(MB.e.c); } catch (x) {} MB.e = null; }
   var e = makeEnemy0(MB.key, 0, 0, false); e.moba = true; e.pos.set(0, 0, 0); e.c.g.rotation.y = 0; e.c.tag.draw(1); MB.e = e; MB.atkT = 0; MB.deathT = 0; MB.ang = 0;
-  mbPlayerPos();
+  mbPlayerPos(); mbHilite();
 }
 function mbPlayerPos() { var T = mbT(); try { P.pos.set(0, 0, Math.max(2.5, Math.min(30, T.range + 0.5))); P.c.g.rotation.y = Math.PI; P.c.g.visible = MB.mode === 'attack'; } catch (x) {} }
 function mbDialog(title, text, ro, onOk) {
@@ -53,6 +53,44 @@ function mbDialog(title, text, ro, onOk) {
   else btn('Apply', function () { try { onOk(ta.value); document.body.removeChild(d); } catch (x) { h.textContent = 'Error: ' + x.message; } }, '#1f7a3a');
   btn('Close', function () { document.body.removeChild(d); });
   d.appendChild(b); document.body.appendChild(d); return d;
+}
+/* ---------- Shapes tab helpers: split the built-in model into editable shapes, add / edit shapes (same system as the Item Editor) ---------- */
+function mbRoot() { return MB.e ? mobModelRoot(MB.e.c) : null; }
+function mbNamed(root) {          // [[object, 'Name']] for the groups of the model (head, arm, leg, tail, wings ...)
+  var out = [], seen = [], c = MB.e && MB.e.c, src = c ? (c.beast || c.croc || c.box || c.dragon || c.creator || (c.rig && Object.assign({}, c.rig))) : null; if (!src) return out;
+  function under(o) { while (o) { if (o === root) return true; o = o.parent; } return false; }
+  function pretty(k) { return k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\./g, ' ').replace(/^./, function (m) { return m.toUpperCase(); }); }
+  function add(o, nm) { if (o && o.isObject3D && o !== root && seen.indexOf(o) < 0 && under(o)) { seen.push(o); out.push([o, pretty(nm)]); } }
+  Object.keys(src).forEach(function (k) { var v = src[k]; if (v && v.isObject3D) { add(v, k); Object.keys(v).forEach(function (k2) { if (k2 !== 'parent' && k2 !== 'children' && v[k2] && v[k2].isObject3D) add(v[k2], k + '.' + k2); }); } else if (Array.isArray(v)) v.forEach(function (x, i) { if (x && x.isObject3D) add(x, k + ' ' + (i + 1)); }); });
+  return out;
+}
+function mbPathOf(o, root) { var p = []; while (o && o !== root) { var par = o.parent; if (!par) return null; p.unshift(par.children.indexOf(o)); o = par; } return o === root ? p : null; }
+function mbLabel(an, named, root) { var o = mobPartParent(root, an), nm = 'Body'; while (o && o !== root) { for (var i = 0; i < named.length; i++) if (named[i][0] === o) return named[i][1]; o = o.parent; } return nm; }
+function mbSplit(which) {          // turn built-in meshes (all, or the ones inside one named group) into editable shapes. returns {n, skipped}
+  var root = mbRoot(), c = MB.e && MB.e.c, named = mbNamed(root), e = MOB_EDITS[MB.key] || (MOB_EDITS[MB.key] = {}), target = which >= 0 && named[which] ? named[which][0] : null, n = 0, skipped = 0; e.parts = e.parts || [];
+  var mine = c.mobParts || [];
+  function inScope(o) { if (!target) return true; while (o) { if (o === target) return true; o = o.parent; } return false; }
+  function ok(g, q) {
+    if (!g.boundingBox) g.computeBoundingBox(); var b = g.boundingBox; if (!b) return false; var ex = b.max.x - b.min.x, ey = b.max.y - b.min.y, ez = b.max.z - b.min.z, t = function (a, v) { return Math.abs(a - v) <= 0.12 * v + 0.004; };
+    if (q.depth != null && q.width != null) return t(ex, q.width) && t(ey, q.height) && t(ez, q.depth);
+    if (q.radiusTop != null) return t(ey, q.height); if (q.radius != null && q.widthSegments != null) return t(ex, q.radius * 2) && t(ey, q.radius * 2); return false;
+  }
+  (function walk(node, path) {
+    for (var i = 0; i < node.children.length; i++) {
+      var ch = node.children[i]; if (ch.visible === false || mine.indexOf(ch) >= 0 || (ch.userData && ch.userData.mbHl)) continue;
+      if (ch.geometry && ch.geometry.parameters) {
+        if (!inScope(ch)) continue; ch.updateMatrix(); var g = ch.geometry, q = null;
+        if (ok(g, g.parameters)) { var bb = g.boundingBox, ctr = new THREE.Vector3((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2).applyMatrix4(ch.matrix); q = ieGeoPart({ geometry: g, material: ch.material, scale: ch.scale, position: ctr, rotation: ch.rotation }); }
+        if (q) { q.an = path.slice(); q.src = i; q.m = 0; e.parts.push(q); n++; } else skipped++;
+      } else if (ch.geometry) { if (inScope(ch)) skipped++; }
+      if (ch.children && ch.children.length) walk(ch, path.concat(i));
+    }
+  })(root, []);
+  return { n: n, skipped: skipped };
+}
+function mbHilite() {
+  try { if (MB.hlM && MB.hlM.parent) MB.hlM.parent.remove(MB.hlM); } catch (x) {} MB.hlM = null; var c = MB.e && MB.e.c; if (MB.tab !== 'shapes' || !c || !c.mobParts) return; var m = c.mobParts[MB.sel]; if (!m) return;
+  var h = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.08, 1.08), new THREE.MeshBasicMaterial({ color: 0xffd54f, wireframe: true, transparent: true, opacity: 0.95, depthTest: false })); h.userData.mbHl = 1; h.renderOrder = 999; m.add(h); MB.hlM = h;
 }
 function openMobEditor() {
   if (MB.on) return; MB.on = true; mbLoadWip(); ui.open = 'mobed';
@@ -72,7 +110,7 @@ function openMobEditor() {
   [['idle', '🧍 Idle'], ['walk', '🚶 Walk'], ['attack', '⚔ Attack'], ['death', '💀 Death']].forEach(function (m) { modes[m[0]] = B(m[1], function () { setMode(m[0]); }, top); });
   function setMode(m) { MB.mode = m; MB.atkT = 0; MB.deathT = 0; if (MB.e) { MB.e.c.anim = null; MB.e.pos.set(0, 0, 0); MB.e.c.g.rotation.y = 0; try { MB.e.c.g.visible = true; } catch (x) {} } mbPlayerPos(); Object.keys(modes).forEach(function (k) { modes[k].style.background = k === m ? '#2a4a9a' : '#222a44'; }); }
   var rb = B('⭕ Ranges: on', function () { MB.rings = !MB.rings; rb.textContent = '⭕ Ranges: ' + (MB.rings ? 'on' : 'off'); mbRings(); }, top);
-  B('👁 View', function () { MB.yaw = (MB.yaw + 1) % 4; cam.yaw = [0.9, 1.57, 3.14, -1.57][MB.yaw]; }, top);
+  B('👁 View', function () { MB.view = true; panel.style.display = 'none'; top.style.display = 'none'; backB.style.display = 'block'; cam.dist = Math.max(3, 4 + (mbT().scale || 1) * 3.5) * 0.8; cam.pitch = 0.15; }, top);
   var sp = B('🔄 Spin: off', function () { MB.spin = !MB.spin; sp.textContent = '🔄 Spin: ' + (MB.spin ? 'on' : 'off'); }, top);
   function zoom(f) { cam.dist = Math.max(1.2, Math.min(60, cam.dist * f)); }
   function holdBtn(l, f) { var b = B(l, function () {}, top, '#3a3a6a'), iv = null; b.style.fontSize = '15px'; function st() { zoom(f); clearInterval(iv); iv = setInterval(function () { zoom(f); }, 70); } function en() { clearInterval(iv); } b.addEventListener('pointerdown', st); b.addEventListener('pointerup', en); b.addEventListener('pointerleave', en); b.addEventListener('pointercancel', en); }
@@ -84,6 +122,8 @@ function openMobEditor() {
   B('📥 Load code', function () { mbDialog('Paste a saved block here', '', false, function (t) { (0, eval)(t); mobEditApplyAll(); mbSaveWip(); fillSel(); mbRespawn(); mbRings(); render(); }); }, top);
   B('✖ Reset mob', function () { delete MOB_EDITS[MB.key]; mbCommit(); render(); }, top);
   mk('div', 'flex:1;pointer-events:none');
+  var backB = mk('button', 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:210;display:none;pointer-events:auto;padding:11px 20px;border-radius:10px;border:2px solid #fff;background:#2a4a9a;color:#fff;font-weight:800;font-size:15px', '⬅ Back to Editor');
+  backB.addEventListener('click', function () { MB.view = false; panel.style.display = ''; top.style.display = 'flex'; backB.style.display = 'none'; });
   var panel = mk('div', 'pointer-events:auto;background:rgba(16,20,36,.95);height:46vh;overflow-y:auto;padding:6px;border-top:2px solid #445;touch-action:pan-y'), body = panel;
   function field(label, parent, input) { var r = mk('div', 'display:flex;align-items:center;gap:6px;margin:3px 0', null, parent); mk('span', 'width:112px;flex:none;font-size:11px;color:#bcd', label, r); r.appendChild(input); return r; }
   function numIn(val, fn, w, step) { var i = mk('input', icss + ';width:' + (w || 110) + 'px', null, null); i.type = 'number'; i.step = step || 'any'; i.value = val; i.addEventListener('change', function () { fn(+i.value || 0); }); return i; }
@@ -102,7 +142,7 @@ function openMobEditor() {
   function render() {
     body.innerHTML = ''; var T = mbT(), sn = mbSnap(), cust = !!T.custom; delB.style.opacity = cust ? '1' : '.4';
     var tabs = mk('div', 'display:flex;margin-bottom:4px', null, body);
-    [['stats', '📊 Stats'], ['atk', '⚔ Attack'], ['look', '🎨 Look'], ['size', '📐 Size/Anim']].forEach(function (t) { var b = B(t[1], function () { MB.tab = t[0]; render(); }, tabs); b.style.flex = '1'; if (MB.tab === t[0]) b.style.background = '#2a4a9a'; });
+    [['stats', '📊 Stats'], ['atk', '⚔ Attack'], ['look', '🎨 Look'], ['shapes', '🔷 Shapes'], ['size', '📐 Size/Anim']].forEach(function (t) { var b = B(t[1], function () { MB.tab = t[0]; render(); }, tabs); b.style.flex = '1'; if (MB.tab === t[0]) b.style.background = '#2a4a9a'; });
     if (MB.msg) mk('div', 'color:#ffd54f;margin:2px 0', MB.msg, body);
     if (MB.tab === 'stats') {
       var nm = mk('input', icss + ';flex:1', null, null); nm.type = 'text'; nm.value = T.name; nm.addEventListener('change', function () { var v = nm.value.trim(); if (v) { if (cust) MOB_NEW[MB.key].name = v; edit('name', v); fillSel(); } });
@@ -170,6 +210,7 @@ function openMobEditor() {
         field('Weapon', body, selIn(MB_KINDS, W.kind || '', function (v) { var e = mbEd(true); e.weapon = v ? { kind: v, color: W.color != null ? W.color : 0xb0b0b0, glow: !!W.glow } : 0; mbCommit(true); render(); }));
         if (W.kind) { field('Weapon colour', body, colIn(W.color, function (v) { var e = mbEd(true); e.weapon = { kind: T.weapon.kind, color: v, glow: !!T.weapon.glow }; mbCommit(true); })); field('Weapon glows', body, chkIn(W.glow, function (v) { var e = mbEd(true); e.weapon = { kind: T.weapon.kind, color: T.weapon.color, glow: v }; mbCommit(true); })); }
       }
+    } else if (MB.tab === 'shapes') { shapesTab(T);
     } else {
       slider(0.3, 4, 0.05, T.scale, function (v) { var e = mbEd(true); e.scale = +v.toFixed(2); mbCommit(true); cam.dist = Math.max(3, 4 + T.scale * 3.5); }, body, 'Model size');
       slider(0.3, 3, 0.05, T.animSpd || 1, function (v) { var e = mbEd(true); if (Math.abs(v - 1) < 0.01) delete e.animSpd; else e.animSpd = +v.toFixed(2); mbCommit(true); }, body, 'Animation speed');
@@ -178,6 +219,80 @@ function openMobEditor() {
       B('Back to original size / speed', function () { var e = mbEd(true); delete e.scale; delete e.animSpd; mbCommit(); render(); }, body);
       note('Use the buttons at the top (Idle / Walk / Attack / Death) to preview each animation.');
     }
+  }
+  function shapesTab(T) {
+    var e = mbEd(false) || {}, parts = e.parts || [], root = mbRoot(), named = root ? mbNamed(root) : [], big = mbSpecial(T) || (T.scale || 1) > 2.2, RP = big ? 9 : 3.5, RS = big ? 9 : 3;
+    note('Split the mob\'s built-in body into blocks / balls / cones you can move, recolour and reshape (even low-poly with Points & Edges). Shapes keep following the arm, leg, head or tail they came from, so the animation still works. You can also add brand-new shapes.');
+    var sr = mk('div', 'display:flex;flex-wrap:wrap;align-items:center;margin:3px 0', null, body);
+    var which = selIn([['-1', 'Split: whole body'], ].concat(named.map(function (n, i) { return [String(i), 'Split: ' + n[1]]; })), String(MB.splitSel == null ? -1 : MB.splitSel), function (v) { MB.splitSel = +v; }); sr.appendChild(which);
+    B('✂ Split built-in into shapes', function () { var r = mbSplit(MB.splitSel == null ? -1 : MB.splitSel); mbCommit(); MB.msg = r.n ? 'Split ' + r.n + ' built-in pieces into shapes.' + (r.skipped ? ' (' + r.skipped + ' special pieces could not be split and stay as they are.)' : '') : 'Nothing to split here' + (r.skipped ? ' (' + r.skipped + ' special pieces are not supported)' : ' (already split?)') + '.'; MB.sel = Math.max(0, (MOB_EDITS[MB.key].parts || []).length - 1); render(); }, sr, '#7a3a9a');
+    if (parts.some(function (p) { return p.src != null; })) B('↩ Restore built-in', function () { e.parts = parts.filter(function (p) { return p.src == null; }); if (!e.parts.length) delete e.parts; MB.sel = 0; mbCommit(); render(); }, sr, '#8a5a1a');
+    var ar = mk('div', 'display:flex;flex-wrap:wrap;align-items:center;margin:3px 0', null, body);
+    var anc = selIn([['-1', 'New shape on: whole body']].concat(named.map(function (n, i) { return [String(i), 'New shape on: ' + n[1]]; })), String(MB.anc == null ? -1 : MB.anc), function (v) { MB.anc = +v; }); ar.appendChild(anc);
+    function addPart(pr) {
+      var e2 = mbEd(true); e2.parts = e2.parts || []; var ai = MB.anc == null ? -1 : MB.anc, an = ai >= 0 && named[ai] ? mbPathOf(named[ai][0], root) : [];
+      var q = Object.assign({ s: 'box', an: an || [], x: 0, y: ai >= 0 ? 0 : 0.9, z: 0, w: 0.3, h: 0.3, d: 0.3, rx: 0, ry: 0, rz: 0, c: 0xb0b0b0, g: 0, m: 0 }, pr || {}); e2.parts.push(q); MB.sel = e2.parts.length - 1; mbCommit(); render();
+    }
+    B('+ Add shape', function () { addPart(); }, ar, '#1f7a3a');
+    B('✏ Draw shape', function () { ieiOutlineDialog(function (r) { addPart({ s: 'ext', pt: r.pt, w: 0.5, h: +(0.5 * r.ar).toFixed(3), d: 0.12 }); }); }, ar, '#2a4a9a');
+    B('🔷 Low-poly', function () { var r = ieiTplFlat('rect'), L = 0.6; addPart({ s: 'ext', pt: r.pt, w: +(L / r.ar).toFixed(3), h: L, d: 0.15, rg: 0.35 }); }, ar, '#2a4a9a');
+    ar.appendChild(selIn([['', 'Quick add…'], ['gem', 'Gem'], ['spike', 'Spike'], ['horn', 'Horn'], ['orb', 'Orb'], ['fin', 'Glow fin']], '', function (v) { if (v) { var p = Object.assign({}, IE_PRESETS[v]); delete p.m; delete p.sp; delete p.orb; ['w', 'h', 'd'].forEach(function (k) { p[k] = +(p[k] * 2.2).toFixed(3); }); addPart(p); } }));
+    mk('div', 'font-weight:700;margin:4px 0 2px;color:#ffd54f', 'Shapes on this mob (' + parts.length + ')', body);
+    var lst = mk('div', 'max-height:22vh;overflow-y:auto;border:1px solid #334;border-radius:6px;background:#0b0d14;margin-bottom:4px', null, body);
+    if (!parts.length) mk('div', 'color:#9ab;padding:6px', 'No shapes yet. Tap "Split built-in into shapes" to turn the body into editable pieces, or add a new shape.', lst);
+    parts.forEach(function (q, i) {
+      var row = mk('div', 'display:flex;align-items:center;gap:4px;padding:3px 4px;border-bottom:1px solid #223;' + (i === MB.sel ? 'background:#1d3a6a' : ''), null, lst);
+      mk('span', 'width:16px;height:16px;border-radius:4px;flex:none;border:1px solid #fff6;background:' + mbHex(q.c), null, row);
+      var nb = mk('button', 'flex:1;min-width:0;text-align:left;background:none;border:none;color:#fff;font-size:12px;padding:5px 2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;' + (q.v === 0 ? 'opacity:.4' : ''), (i + 1) + '. ' + mbLabel(q.an, named, root) + ' - ' + (q.s === 'ext' ? 'drawn shape' : (q.s || 'box')) + (q.src != null ? ' (built-in)' : ''), row);
+      nb.addEventListener('click', function () { MB.sel = i; mbHilite(); render(); });
+      function mini(l, f, tt) { var b = mk('button', 'padding:4px 7px;border-radius:6px;border:1px solid #556;background:#222a44;color:#fff;font-size:12px', l, row); b.title = tt || ''; b.addEventListener('click', function (ev) { ev.stopPropagation(); f(); }); }
+      mini(q.v === 0 ? '🚫' : '👁', function () { if (q.v === 0) delete q.v; else q.v = 0; mbCommit(); render(); }, 'show / hide');
+      mini('✏', function () { MB.sel = i; ieShapeEdit(q, { commit: function () { mbCommit(true); }, rerender: function () { mbCommit(true); render(); } }); }, 'edit: draw / low-poly points & edges');
+      mini('⧉', function () { var cp = JSON.parse(JSON.stringify(q)); delete cp.src; cp.x = +((cp.x || 0) + 0.08).toFixed(3); e.parts.splice(i + 1, 0, cp); MB.sel = i + 1; mbCommit(); render(); }, 'duplicate');
+      mini('🗑', function () { if (q.src != null) { q.v = 0; MB.msg = 'That built-in piece is now hidden (use 👁 to bring it back).'; } else { e.parts.splice(i, 1); MB.sel = Math.max(0, Math.min(MB.sel, e.parts.length - 1)); } mbCommit(); render(); }, 'delete');
+    });
+    if (!parts.length) return;
+    var si = Math.min(MB.sel, parts.length - 1), q = parts[si]; MB.sel = si;
+    mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Move / rotate shape ' + (si + 1), body);
+    var tr = mk('div', 'display:flex;flex-wrap:wrap;align-items:center;margin:2px 0', null, body);
+    tr.appendChild(selIn([['0.01', 'Step 0.01'], ['0.03', 'Step 0.03'], ['0.1', 'Step 0.1'], ['0.3', 'Step 0.3']], MB.step || '0.03', function (v) { MB.step = v; }));
+    tr.appendChild(selIn([['rx', 'Rotate: forward'], ['ry', 'Rotate: turn'], ['rz', 'Rotate: sideways']], MB.rax || 'rz', function (v) { MB.rax = v; }));
+    function nudge(k, dir) { return function () {
+      var st = dir * (+MB.step || 0.03), d = { x: 0, y: 0, z: 0 }; d[k] = st;
+      try { /* move in the mob's own directions (not the arm/leg's tilted local axes) so every tap moves the same real distance */
+        var m = MB.e && MB.e.c.mobParts && MB.e.c.mobParts[si], par = m && m.parent, rt = MB.e.c.g;
+        if (par && rt && THREE.Matrix3) { rt.updateMatrixWorld(true); par.updateMatrixWorld(true);
+          var iv = new THREE.Matrix4().getInverse(par.matrixWorld), m3 = new THREE.Matrix3().setFromMatrix4(iv), rw = new THREE.Matrix3().setFromMatrix4(rt.matrixWorld);
+          var v = new THREE.Vector3(d.x, d.y, d.z); v.applyMatrix3(rw); v.applyMatrix3(m3);
+          if (isFinite(v.x + v.y + v.z)) { q.x = +((q.x || 0) + v.x).toFixed(3); q.y = +((q.y || 0) + v.y).toFixed(3); q.z = +((q.z || 0) + v.z).toFixed(3); mbCommit(false); render(); return; } }
+      } catch (x) {}
+      q[k] = +((q[k] || 0) + st).toFixed(3); mbCommit(false); render(); }; }
+    function rot(dir) { return function () { var k = MB.rax || 'rz'; q[k] = +((q[k] || 0) + dir * 0.2618).toFixed(3); mbCommit(true); render(); }; }
+    function grow(f) { return function () { q.w = +(q.w * f).toFixed(3); q.h = +(q.h * f).toFixed(3); q.d = +(q.d * f).toFixed(3); mbCommit(true); render(); }; }
+    var pad = mk('div', 'display:flex;flex-wrap:wrap;margin:2px 0', null, body);
+    [['◀', nudge('x', -1)], ['▶', nudge('x', 1)], ['▲', nudge('y', 1)], ['▼', nudge('y', -1)], ['⬆ front', nudge('z', 1)], ['⬇ back', nudge('z', -1)], ['⟲ 15°', rot(-1)], ['⟳ 15°', rot(1)], ['➖ size', grow(0.9)], ['➕ size', grow(1.1)]].forEach(function (a) { B(a[0], a[1], pad); });
+    function ch(k) { return function (v) { q[k] = v; mbCommit(true); }; }
+    mk('div', 'font-weight:700;margin:6px 0 2px;color:#ffd54f', 'Shape details', body);
+    field('Shape', body, selIn(ITEM_PART_SHAPES, q.s === 'ext' ? 'box' : (q.s || 'box'), function (v) { q.s = v; delete q.pt; mbCommit(); render(); }));
+    B('✏ Edit / low-poly points & edges…', function () { ieShapeEdit(q, { commit: function () { mbCommit(true); }, rerender: function () { mbCommit(true); render(); } }); }, body, '#2a4a9a');
+    field('Colour', body, colIn(q.c, function (v) { q.c = v; mbCommit(true); }));
+    field('Glowing', body, chkIn(q.g, function (v) { q.g = v ? 1 : 0; mbCommit(true); }));
+    slider(0.1, 1, 0.05, q.a == null ? 1 : q.a, function (v) { if (v >= 1) delete q.a; else q.a = v; mbCommit(true); }, body, 'Opacity');
+    slider(-RP, RP, 0.01, q.x || 0, ch('x'), body, 'Left / right');
+    slider(-RP, RP, 0.01, q.y || 0, ch('y'), body, 'Up / down');
+    slider(-RP, RP, 0.01, q.z || 0, ch('z'), body, 'Front / back');
+    slider(0.01, RS, 0.01, q.w || 0.1, ch('w'), body, 'Width');
+    slider(0.01, RS, 0.01, q.h || 0.1, ch('h'), body, 'Height');
+    slider(0.01, RS, 0.01, q.d || 0.1, ch('d'), body, 'Depth');
+    slider(-3.14, 3.14, 0.02, q.rx || 0, ch('rx'), body, 'Tilt forward');
+    slider(-3.14, 3.14, 0.02, q.ry || 0, ch('ry'), body, 'Turn');
+    slider(-3.14, 3.14, 0.02, q.rz || 0, ch('rz'), body, 'Tilt sideways');
+    B('⇆ Copy to the other side (mirror)', function () {
+      var n = JSON.parse(JSON.stringify(q)); delete n.src; n.x = -(q.x || 0); n.ry = -(q.ry || 0); n.rz = -(q.rz || 0);
+      if (q.s === 'ext' && q.pt && q.pt.length >= 6) { var cn = q.pt.length / 2, p2 = [], v2 = null, i2; for (i2 = cn - 1; i2 >= 0; i2--) p2.push(-q.pt[i2 * 2], q.pt[i2 * 2 + 1]); n.pt = p2; if (q.vz && q.vz.length >= cn * 2) { v2 = []; for (i2 = cn - 1; i2 >= 0; i2--) v2.push(q.vz[i2 * 2], q.vz[i2 * 2 + 1]); n.vz = v2; } if (q.cp) { n.cp = []; for (i2 = 0; i2 + 3 < q.cp.length; i2 += 4) n.cp.push(-q.cp[i2], q.cp[i2 + 1], q.cp[i2 + 2], q.cp[i2 + 3]); } } else if (q.fx) delete n.fx; else n.fx = 1;
+      e.parts.splice(si + 1, 0, n); MB.sel = si + 1; MB.msg = 'Copied to the other side (independent shape).'; mbCommit(); render();
+    }, body, '#2a4a9a');
+    note('Positions are measured from the piece the shape is attached to (arm, leg, head ...). Hit 👁/🚫 to hide a piece. Shapes are saved with "Save code".');
   }
   /* ---- new mob ---- */
   function newMobDialog() {

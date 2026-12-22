@@ -3,7 +3,7 @@
 var SIDN = {}, SPAWNING = false, SEEDMAP = '';
 function MOBQ() { return 1; }   // Low / Medium / High graphics all spawn the same number of mobs (only visuals differ)
 function seedRng(str) { var hh = 1779033703 ^ str.length, i; for (i = 0; i < str.length; i++) { hh = Math.imul(hh ^ str.charCodeAt(i), 3432918353); hh = hh << 13 | hh >>> 19; } var a = hh >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function spawnEnemies(m) { SIDN = {}; SEEDMAP = String(m.id); SPAWNING = true; var rm = Math.random; Math.random = seedRng(String(m.id)); try { spawnEnemies0(m); } finally { Math.random = rm; SPAWNING = false; }
+function spawnEnemies(m) { SIDN = {}; SEEDMAP = String(m.real ? rwRoom() : m.id); SPAWNING = true; var rm = Math.random; Math.random = seedRng(SEEDMAP); try { spawnEnemies0(m); } finally { Math.random = rm; SPAWNING = false; }
   if (TERR.on) enemies.forEach(function (e) { if (!e.spawn.y && !e.world) { var ty = terrY(e.spawn.x, e.spawn.z); e.spawn.y = ty; e.pos.y = ty; } }); }
 /* ---- shared mob state: whoever aggroes a mob first is its OWNER (runs the AI); everyone else sees a ghost that copies the owner's position/HP,
    and their hits are sent to the owner (event 'md'). The owner gets the kill rewards; players who hit it get their own reward when the kill arrives (mobContribReward). ---- */
@@ -182,6 +182,7 @@ function makeEnemy0(key, rLo, rHi, boss) {
   if (T.dragon) attachDragon(c);
   if (T.creator) attachCreator(c);
   if (T.beast) attachBeast(c, T.beast);
+  if (T.parts && typeof mobApplyParts === 'function') mobApplyParts(c, T);      // shapes made in the Mobs Editor
   if (T.eq) { pvpDress(Object.assign({ scale: T.scale }, T.look), T.eq, T.cw, function () { applyEquipVisuals(c); c.shOn = null; }); c.sheath = false; }      // slayers wear real player gear
   var a = boss ? Math.PI * 1.5 : Math.random() * TAU, r = rLo + Math.random() * (rHi - rLo);
   var x = Math.cos(a) * r, z = Math.sin(a) * r;

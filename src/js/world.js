@@ -225,9 +225,10 @@ function makePortal(g, x, z) {
 /* ---- camp used in the other maps ---- */
 function buildCamp(g, m) {
   var plaza = new THREE.Mesh(new THREE.CircleGeometry(m.safeR, 40), stdMat(0x77736a));
-  plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.02; plaza.receiveShadow = true; g.add(plaza);
+  plaza.material.polygonOffset = true; plaza.material.polygonOffsetFactor = -2; plaza.material.polygonOffsetUnits = -2;       // sits clearly above the grass: no flicker
+  plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.14; plaza.receiveShadow = true; g.add(plaza);
   var edge = new THREE.Mesh(new THREE.RingGeometry(m.safeR - 0.4, m.safeR, 56), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
-  edge.rotation.x = -Math.PI / 2; edge.position.y = 0.04; g.add(edge);
+  edge.material.polygonOffset = true; edge.material.polygonOffsetFactor = -4; edge.material.polygonOffsetUnits = -4; edge.rotation.x = -Math.PI / 2; edge.position.y = 0.2; g.add(edge);
 }
 
 function buildEnvironment(m) {
@@ -244,7 +245,7 @@ function buildEnvironment(m) {
     if (m.gw) gwDefaultZones(g);
     else if (m.noCamp && !m.hub && m.safeR > 0) buildCamp(g, m);
   }
-  addBoundaryWall(g, m, T.mount);
+  if (!m.real) addBoundaryWall(g, m, T.mount);       // Real World has an ocean instead of a wall
   if (CUR_EDIT && CUR_EDIT.nb && (m.arena || m.moba || m.noWall)) { var wm = { R: m.R }; addBoundaryWall(g, wm, T.mount); }
 
   // clouds

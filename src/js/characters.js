@@ -1004,7 +1004,7 @@ function animateChar(c, dt, spd) {
   if (CL) { r.legR.hp.rotation.x = CL[12]; r.legL.hp.rotation.x = CL[13]; r.legR.kn.rotation.x = CL[14]; r.legL.kn.rotation.x = CL[15]; }
   r.hips.position.y = 0.97 - kneeB * 0.12 + Math.abs(co) * 0.035 * mv;
   if (a && a.type === 'death') { var dk = c.deathKnee || 0; r.legR.hp.rotation.x = r.legL.hp.rotation.x = -1.0 * dk; r.legR.kn.rotation.x = r.legL.kn.rotation.x = 1.7 * dk; r.hips.position.y = 0.97 - 0.4 * dk; }
-  r.body.rotation.y = bodyYaw; r.body.rotation.x = bodyRX; r.body.position.y = bodyY; r.body.position.z = lunge * 0.3;
+    r.body.rotation.y = bodyYaw; r.body.rotation.x = bodyRX; r.body.position.y = bodyY; r.body.position.z = lunge * 0.3;
   /* swimming: when the water reaches the neck (deep lake / sea) the hero lies flat on the surface and does a front crawl */
   var inDeep = !!(TERR.on && TERR.water && c.g && c.g.position.y < TERR.wl - 1.3 && !(a && a.type === 'death') && !c.demo && !c.sit);
   c.swW = lerp(c.swW || 0, inDeep ? 1 : 0, Math.min(1, dt * 6));
@@ -1025,7 +1025,7 @@ function animateChar(c, dt, spd) {
     for (var wi = 0; wi < r.wings.length; wi++) { var w = r.wings[wi]; w.g.rotation.y = w.sx * (0.7 - flap); w.g.rotation.z = flap * 0.5 * w.sx * -1; }
   }
 
-  if (c.itemWings && c.itemWings.length) { var wa = c.wingAnim || { spd: 1, amp: 1 }, fp = Math.sin(t * (4 + mv * 5) * wa.spd) * (0.1 + mv * 0.14) * wa.amp * 3; c.itemWings.forEach(function (w) { w.o.rotation.z = w.sx * fp; w.o.rotation.y = -w.sx * fp * 0.5; }); }
+  if (c.itemWings && c.itemWings.length) { var wa = c.wingAnim || { spd: 1, amp: 1 }, fp = Math.sin(t * (4 + mv * 5) * wa.spd) * (0.1 + mv * 0.14) * wa.amp * 3; var wst = wa.st || 'flap', fl2 = Math.sin(t * (14 + mv * 8) * wa.spd) * 0.12 * wa.amp; c.itemWings.forEach(function (w) { if (wst === 'sweep') { w.o.rotation.z = 0; w.o.rotation.y = -w.sx * fp * 1.4; } else if (wst === 'flutter') { w.o.rotation.z = w.sx * fl2; w.o.rotation.y = 0; } else if (wst === 'open') { w.o.rotation.z = 0; w.o.rotation.y = 0; } else if (wst === 'folded') { w.o.rotation.z = w.sx * 0.9; w.o.rotation.y = w.sx * 0.5; } else { w.o.rotation.z = w.sx * fp; w.o.rotation.y = -w.sx * fp * 0.5; } }); }
   if (c.itemWingG && c.itemWingG.length && c.wingAnim && c.wingAnim.bob) { var wb = 0.42 + Math.sin(t * 2.2) * c.wingAnim.bob; c.itemWingG.forEach(function (g) { g.position.y = wb; }); }
   var fl = c.flash > 0;
   if (fl) c.flash -= dt;
@@ -1204,9 +1204,10 @@ function updateRare(c, dt, t) {
     if (r.fx && r.fx.charAt(0) === '#') { var cc = parseInt(r.fx.slice(1), 16); r.m.color.setHex(cc); r.m.emissive.setHex(cc); r.m.emissiveIntensity = GLOW_K * (0.7 + 0.3 * Math.sin(t * 4 + i)); continue; }
     r.m.color.setHSL(hh, 0.85, 0.55); r.m.emissive.setHSL(hh, 1, 0.5); r.m.emissiveIntensity = GLOW_K * (0.85);
   }
+  var spq = GQ().sp; if (!spq) return;                   // gear sparkles: none on Low, rarer on Medium, more on Ultra
   c.spT = (c.spT || 0) - dt;
   if (c.spT <= 0) {
-    c.spT = 0.12;
+    c.spT = spq;
     var fx0 = c.rare[0].fx; if (fx0 === 'angel') { burst({ x: c.g.position.x + rand(-0.45, 0.45), y: rand(0.2, 2.2), z: c.g.position.z + rand(-0.45, 0.45) }, Math.random() < 0.5 ? 0xffffff : 0xffe9a0, 1, 0.4, 1.8); return; }
     var hq = Math.round(rareHue(fx0, t, 0) * 11) / 11, col = (fx0 && fx0.charAt(0) === '#') ? parseInt(fx0.slice(1), 16) : new THREE.Color().setHSL(hq, 1, 0.6).getHex();
     burst({ x: c.g.position.x + rand(-0.45, 0.45), y: rand(0.2, 2), z: c.g.position.z + rand(-0.45, 0.45) }, col, 1, 0.5, 1.6);

@@ -4,7 +4,7 @@ var BK_N = ['aR', 'eR', 'aL', 'eL', 'armRZ', 'armLZ', 'tw', 'lean', 'headX', 'ya
 function KF(t, o) { var a = [t]; BK_N.forEach(function (n, i) { a.push(o[n] !== undefined ? o[n] : BK_D[i]); }); return a; }
 function bigPose(dur, keys) { startAnim(P.c, 'cast', dur); if (P.c.anim) P.c.anim.keys = keys; }
 function bmat(c, op) { return new THREE.MeshBasicMaterial({ color: c, transparent: op != null, opacity: op == null ? 1 : op, depthWrite: false, side: THREE.DoubleSide }); }
-function bmesh(geo, c, op) { return new THREE.Mesh(geo, bmat(c, op)); }
+function bmesh(geo, c, op) { var m = new THREE.Mesh(geo, bmat(c, op)); if (op != null) m.userData.op0 = op; return m; }
 function hexMix(a, b, t) { var r = Math.round(lerp((a >> 16) & 255, (b >> 16) & 255, t)), g = Math.round(lerp((a >> 8) & 255, (b >> 8) & 255, t)), bl = Math.round(lerp(a & 255, b & 255, t)); return (r << 16) | (g << 8) | bl; }
 function hslHex(h) { h = ((h % 1) + 1) % 1; var f = function (n) { var k = (n + h * 12) % 12; return Math.round(255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1))))); }; return (f(0) << 16) | (f(8) << 8) | f(4); }
 function fade(g, op) { g.traverse(function (o) { if (o.isMesh && o.material && o.material.transparent) o.material.opacity = Math.min(o.userData.op0 || 1, op) ; }); }
