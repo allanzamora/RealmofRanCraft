@@ -181,7 +181,16 @@ function adminMsg(m) {
       if (g0) { var nowG = P.gold, newG = Math.max(0, nowG + g0); rg = newG - nowG; if (g0 < 0) gm = Math.max(0, -g0 + rg); P.gold = newG; }
       if (d0) { var nowD = P.diamonds, newD = Math.max(0, nowD + d0); rd = newD - nowD; if (d0 < 0) dm = Math.max(0, -d0 + rd); P.diamonds = newD; }
       var aid = String(m.it || ''), an = m.n | 0, ait = ITEMS[aid];
-      if (aid && an > 0 && ait) { try { giveItem(aid, an); rn = an; } catch (e) {} }
+      var acd = COSTUME_DEFS[aid];
+      if (aid && acd) {                      // costumes (shop costumes and Item Editor costumes such as cos_ed_wings_002_5200)
+        if (an > 0) { if (P.costumes.indexOf(aid) < 0) { P.costumes.push(aid); rn = 1; } }
+        else if (an < 0) { var ci = P.costumes.indexOf(aid); if (ci >= 0) { P.costumes.splice(ci, 1); for (var cs in P.costumeWorn) if (P.costumeWorn[cs] === aid) delete P.costumeWorn[cs]; rn = -1; try { applyEquipVisuals(); } catch (e) {} } }
+      }
+      else if (aid && !ait && /^box_[A-Za-z0-9_\-]{1,40}$/.test(aid) && typeof boxEnsure === 'function') {      // Firebase box whose contents have not loaded yet: still hand over the box
+        boxEnsure(aid); ait = ITEMS[aid]; var hv = P.inv[aid] | 0;
+        if (an > 0) { P.inv[aid] = hv + an; rn = an; } else if (an < 0) { var tk3 = Math.min(hv, -an); P.inv[aid] = hv - tk3; if (P.inv[aid] <= 0) delete P.inv[aid]; rn = -tk3; }
+      }
+      else if (aid && an > 0 && ait) { try { giveItem(aid, an); rn = an; } catch (e) {} }
       else if (aid && an < 0 && ait) {
         var left2 = -an, took2 = 0;
         if (ait.type === 'potion' || ait.type === 'material') { var have2 = P.inv[aid] | 0, tk2 = Math.min(have2, left2); if (tk2 > 0) { P.inv[aid] = have2 - tk2; if (P.inv[aid] <= 0) delete P.inv[aid]; } took2 = tk2; }
@@ -199,10 +208,13 @@ function adminMsg(m) {
         rn = -took2;
       }
       adone.push(m.k); try { localStorage.setItem(akey, JSON.stringify(adone.slice(-60))); } catch (e) {}
-      log('Admin correction: ' + [g0 ? (rg >= 0 ? '+' : '') + rg + ' gold' : '', d0 ? (rd >= 0 ? '+' : '') + rd + ' diamonds' : '', rn ? (rn > 0 ? '+' : '') + rn + ' x ' + (ait ? ait.name : aid) : ''].filter(Boolean).join(', '), '#ff9a9a');
+      log('Admin correction: ' + [g0 ? (rg >= 0 ? '+' : '') + rg + ' gold' : '', d0 ? (rd >= 0 ? '+' : '') + rd + ' diamonds' : '', rn ? (rn > 0 ? '+' : '') + rn + ' x ' + (ait ? ait.name : acd ? acd.name : aid) : ''].filter(Boolean).join(', '), '#ff9a9a');
       try { updateHud(); saveGame(); if (typeof cloudPush === 'function' && typeof CLOUD !== 'undefined') { CLOUD.dirty = true; cloudPush(true); } } catch (e) {}
+      try { var mt = [g0 ? (rg >= 0 ? '+' : '') + rg.toLocaleString('en-US') + ' Gold' : '', d0 ? (rd >= 0 ? '+' : '') + rd.toLocaleString('en-US') + ' Diamonds' : '', rn ? (rn > 0 ? '+' : '') + rn + ' x ' + (ait ? ait.name : acd ? acd.name : aid) : ''].filter(Boolean).join(', '); if (mt) mailAdd((g0 < 0 || d0 < 0 || rn < 0) ? 'Admin correction' : 'Gift from the Admin', mt + (g0 > 0 || d0 > 0 || rn > 0 ? '  - already added to your account. Enjoy!' : ''), 'adj' + m.k); } catch (e) {}
       pvpSend({ t: 'adjok', k: m.k, g: rg, d: rd, n: rn, gm: gm, dm: dm });
     } else pvpSend({ t: 'adjok', k: m.k, g: 0, d: 0, n: 0 });
+  } else if (m.t === 'mail') {                 // server mailbox notice (e.g. item sold while you were offline)
+    try { mailAdd(String(m.ti || 'Message'), String(m.m || ''), String(m.k || '')); } catch (e) {}
   } else if (m.t === 'rv') {
     var key = 'rv_done', done = []; try { done = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
     if (done.indexOf(m.k) < 0) {
@@ -236,7 +248,7 @@ function pvpOnMsg(m) {
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;
-  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'adj' || m.t === 'ban' || m.t === 'noname') { adminMsg(m); return; }
+  if (m.t === 'reload' || m.t === 'maint' || m.t === 'rv' || m.t === 'adj' || m.t === 'mail' || m.t === 'ban' || m.t === 'noname') { adminMsg(m); return; }
   if (m.t === 'w') {                                            // welcome: my id + spawn + players already inside
     if (!m.v || m.v < 2) { if (!(curMap && curMap.online)) { log('Your server is the old version, so other players cannot be shown here. Update server/pvp_server.js to enable multiplayer in every map.', '#ffb86b'); pvpLeave(); PVP.status = 'oldsrv'; return; } }
     PVP.id = m.id; PVP.top = m.top || []; pvpClearPeers(); PVP.ver = m.v | 0; PVP.wAt = performance.now();

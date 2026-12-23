@@ -41,7 +41,7 @@ function socialOnMsg(m) {
     case 'gl': GUILD.list = m.list || []; socRerender(); return true;
     case 'ge': GUILD.err = m.msg; GUILD.pend = false; log('🏰 ' + m.msg, '#ff9a9a'); socRerender(); return true;
     case 'gc': chatIn({ c: 'guild', n: m.n, msg: m.msg }); return true;
-    case 'ch': chatIn({ c: m.c, n: m.n, msg: m.msg, to: m.to, me: m.me }); return true;
+    case 'ch': chatIn({ c: m.c, n: m.n, msg: m.msg, to: m.to, me: m.me, quiet: m.quiet }); return true;
   }
   return false;
 }
@@ -190,12 +190,13 @@ tapBtn('m-guild', function () { closeNav(); openGuild(); });
 
 /* ====================== CHAT (button left of the Mana potion) ====================== */
 var CHAT = { msgs: [], tab: 'all', ch: 'world', to: '', unread: 0, feed: null };
-var CHAT_CH = { sys: ['System', '#ffb347'], world: ['World', '#ffd27a'], map: ['Map', '#9fe3ff'], guild: ['Guild', '#9fffa8'], priv: ['Whisper', '#ff9aff'] };
+var CHAT_CH = { ann: ['Announcement', '#ff7a45'], sys: ['System', '#ffb347'], world: ['World', '#ffd27a'], map: ['Map', '#9fe3ff'], guild: ['Guild', '#9fffa8'], priv: ['Whisper', '#ff9aff'] };
 var CHAT_TABS = [['all', 'All Chats'], ['guild', 'Guild Chat'], ['priv', 'Private Chat'], ['map', 'Map Chat']];
 function chatOn() { return !!(PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 4); }
 function chatLine(m) {
   var d = document.createElement('div'); d.className = 'cm'; var c = CHAT_CH[m.c] || CHAT_CH.world; d.style.color = c[1];
   var tag = '[' + c[0] + '] ', who = m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n;
+  if (m.c === 'ann') { d.style.fontWeight = 'bold'; d.style.background = 'rgba(255,122,69,.12)'; d.style.borderLeft = '3px solid #ff7a45'; d.style.padding = '2px 4px'; d.appendChild(document.createTextNode(tag + m.msg)); return d; }
   if (m.c === 'sys') { d.appendChild(document.createTextNode(tag + m.msg)); return d; }
   d.appendChild(document.createTextNode(tag)); var b = document.createElement('b'); b.textContent = who + ': ';
   if (m.c === 'priv' || m.n) b.addEventListener('pointerup', function () { var who2 = m.c === 'priv' && m.me ? m.to : m.n; if (who2 === P.name) return; CHAT.to = who2; CHAT.ch = 'priv'; CHAT.tab = 'priv'; if (ui.open === 'Chat') rerender(); else openChat(); });
@@ -203,10 +204,19 @@ function chatLine(m) {
 }
 var SYS_SEEN = {};
 function sysChat(key, msg) { var t = Date.now(); if (SYS_SEEN[key] && t - SYS_SEEN[key] < 600000) return; SYS_SEEN[key] = t; chatIn({ c: 'sys', n: '', msg: msg }); }      // [System] line in the world chat (once per event)
-function chatShown(m) { return CHAT.tab === 'all' || CHAT.tab === m.c; }
+function chatShown(m) { return CHAT.tab === 'all' || CHAT.tab === m.c || m.c === 'ann'; }
+function annBanner(msg) {      // orange banner at the top of the screen for ~8 seconds
+  try {
+    var o = document.getElementById('ann-bn'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'ann-bn'; o.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9000;max-width:88%;background:rgba(20,10,5,.92);border:2px solid #ff7a45;border-radius:10px;color:#fff;padding:8px 14px;font-size:14px;text-align:center;pointer-events:none;box-shadow:0 0 12px rgba(255,122,69,.6)';
+    var t = document.createElement('b'); t.style.color = '#ff9a55'; t.textContent = '📢 Announcement  '; o.appendChild(t); o.appendChild(document.createTextNode(msg));
+    document.body.appendChild(o); setTimeout(function () { try { o.remove(); } catch (e) {} }, 8000);
+  } catch (e) {}
+}
 function chatIn(m) {
   CHAT.msgs.push(m); if (CHAT.msgs.length > 120) CHAT.msgs.shift();
-  if (m.c === 'sys') log('[System] ' + m.msg, CHAT_CH.sys[1]); else log('[' + (CHAT_CH[m.c] || CHAT_CH.world)[0] + '] ' + (m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n) + ': ' + m.msg, (CHAT_CH[m.c] || CHAT_CH.world)[1]);
+  if (m.c === 'ann') { log('[Announcement] ' + m.msg, CHAT_CH.ann[1]); if (!m.quiet) annBanner(m.msg); }
+  else if (m.c === 'sys') log('[System] ' + m.msg, CHAT_CH.sys[1]); else log('[' + (CHAT_CH[m.c] || CHAT_CH.world)[0] + '] ' + (m.c === 'priv' ? (m.me ? 'To ' + m.to : 'From ' + m.n) : m.n) + ': ' + m.msg, (CHAT_CH[m.c] || CHAT_CH.world)[1]);
   if (ui.open === 'Chat' && CHAT.feed && document.body.contains(CHAT.feed)) { if (chatShown(m)) { CHAT.feed.appendChild(chatLine(m)); CHAT.feed.scrollTop = CHAT.feed.scrollHeight; } }
   else if (!m.me) { CHAT.unread++; chatDot(); }
 }

@@ -22,6 +22,10 @@ guard.js
 trade.js
 creator.js
 guildwar.js
+boxes.js
+dcap.js
+vip.js
+
 
 
 (function enforceGameDomain() {

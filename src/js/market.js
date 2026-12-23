@@ -2,7 +2,7 @@ var MK_FEE = 20000;   // gold charged for every listing
 /* market.js - Market Place NPC: players sell / buy gear for gold or diamonds (server v6, listings kept on the server + Firebase) */
 var MK = { tab: 'buy', slot: 'weapon', cur: 'g', sort: 'hi', list: [], n: 0, loading: false, mine: [], earn: { g: 0, d: 0 }, sel: null, qty: 1, price: '', scur: 'g', pend: null };
 var MK_SLOT_LIST = [['weapon', 'Weapon'], ['helmet', 'Helmet'], ['armor', 'Armor'], ['pants', 'Pants'], ['gloves', 'Gloves'], ['wings', 'Wings'], ['necklace', 'Necklace'], ['ringL', 'Ring Left'], ['ringR', 'Ring Right'], ['misc', 'Items']];
-function mkMiscOk(id) { return !!ITEMS[id] && ITEMS[id].type !== 'gear' && id !== 'bus_card' && BAG_ITEMS.indexOf(id) >= 0; }
+function mkMiscOk(id) { return !!ITEMS[id] && ITEMS[id].type !== 'gear' && !ITEMS[id].noMarket && id !== 'bus_card' && BAG_ITEMS.indexOf(id) >= 0; }
 function mkOnline() { return !!(PVP.ws && PVP.ws.readyState === 1 && PVP.ver >= 6); }
 function mkSend(o) { if (!mkOnline()) { log('The Market needs the online server (v6). Check Settings > Game server and update server.js.', '#ff9a9a'); return false; } pvpSend(o); return true; }
 function itemData(id) { if (mkMiscOk(id)) return { b: id, q: MK.qty || 1 }; var it = ITEMS[id]; return { b: it.base, r: ((P.rolls[id] && P.rolls[id].r) || []).map(function (r) { return [r[0], r[1]]; }), u: upgLvl(id), s: starsOf(id), m: (P.rolls[id] && P.rolls[id].bm) || 1, c: (P.rolls[id] && P.rolls[id].cu) || null }; }
@@ -114,7 +114,7 @@ function marketOnMsg(m) {
       lootGive(m.it); log('Bought for ' + mkPriceTxt(m.p, m.cur) + '.', '#ffd54f'); cloudNow(); mkFetch(); return true;
     case 'mxcx': if (m.ok) { lootGive(m.it); log('Listing cancelled - item returned.', '#ffd54f'); cloudNow(); } mkSend({ t: 'mxm' }); return true;
     case 'mxcl': if (m.g || m.d) { P.gold += m.g | 0; P.diamonds += m.d | 0; cloudNow(); sfx('coin'); log('Collected ' + (m.g ? mkPriceTxt(m.g, 'g') + ' ' : '') + (m.d ? mkPriceTxt(m.d, 'd') : ''), '#ffd54f'); } else log('Nothing to collect.', '#9fd8ff'); mkSend({ t: 'mxm' }); return true;
-    case 'mxe': log('🛒 ' + m.msg, '#ffd54f'); sfx('coin'); return true;
+    case 'mxe': log('🛒 ' + m.msg, '#ffd54f'); sfx('coin'); try { mailAdd('Your item was sold', m.msg, 'sale' + Date.now()); } catch (e) {} return true;
   }
   return false;
 }
