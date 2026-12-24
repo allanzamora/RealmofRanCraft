@@ -22,11 +22,7 @@ document.getElementById("player_menu").innerHTML=`
 document.getElementById("player_view").innerHTML=`
 
   <img id="logo" src="rancraft.png" alt="Realm of RanCraft" onerror="this.style.display='none'">
-  
-  
-  
   <h1>Realm of RanCraft - 3D MMORPG</h1>
   <p class="sub">Step into a free 3D fantasy world made for your phone. Fight monsters, defeat giant bosses, tame loyal pets and become a legend of the Realm. Inspired by Ran Online &amp; Minecraft</p>
-  
-  <a id="play" href="https://realmofrancraft.vercel.app/">PLAY NOW</a>
+  <a id="play" href="https://realmofrancraft.vercel.app/android.html">PLAY NOW &raquo;</a>
 `;
