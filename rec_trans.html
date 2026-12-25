@@ -17,12 +17,12 @@
   .bar { display:flex; gap:8px; margin-bottom:10px; }
   .bar input { flex:1; min-width:0; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:15px; }
   .bar button { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#22305e; color:var(--txt); font-weight:700; }
-  .sum { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:12px; }
+  .sum { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
   .sum div { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 4px; text-align:center; font-size:11px; color:var(--dim); }
   .sum b { display:block; font-size:15px; color:var(--dia); }
   .list { display:flex; flex-direction:column; gap:6px; }
   .row { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--ot); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; }
-  .row.market { border-left-color:var(--mk); } .row.trade { border-left-color:var(--dia); } .trade .tag { color:var(--dia); } .row.redeem { border-left-color:var(--rd); }
+  .row.market { border-left-color:var(--mk); } .row.trade { border-left-color:var(--dia); } .trade .tag { color:var(--dia); } .row.blocked { border-left-color:#ff5a5a; } .row.redeem { border-left-color:var(--rd); }
   .row .nm { flex:1; min-width:0; } .row .nm b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row .nm small { color:var(--dim); display:block; overflow-wrap:anywhere; } .row .nm .gv { color:var(--txt); font-size:13px; margin-top:3px; }
   .tag { font-size:11px; font-weight:800; text-transform:uppercase; } .market .tag { color:var(--mk); } .redeem .tag { color:var(--rd); } .other .tag { color:var(--ot); }
@@ -45,7 +45,7 @@
 /* Settings: your Firebase Realtime Database address (same as the game) and how many recent entries to load. */
 var DB_URL = 'https://html-codes-encrytper.firebaseio.com';
 var LAST_N = 500, REFRESH_SEC = 60;
-var TABS = [['all', 'All'], ['trade', 'Player Trades'], ['market', 'Market Place']], tab = 'all', rows = [];
+var TABS = [['all', 'All'], ['trade', 'Player Trades'], ['market', 'Market Place'], ['blocked', 'Blocked']], tab = 'all', rows = [];
 function el(i) { return document.getElementById(i); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function fmt(n) { return Number(n).toLocaleString('en-US'); }
@@ -57,7 +57,7 @@ function load() {
     if (!r.ok) throw new Error('rules'); return r.json();
   }).then(function (j) {
     if (j && j.error) throw new Error(/index/i.test(j.error) ? 'index' : 'rules');
-    rows = Object.keys(j || {}).map(function (k) { var v = j[k] || {}; return { ty: v.ty === 'market' ? 'market' : 'trade', a: String(v.a || '?'), b: String(v.b || '?'), ag: v.ag | 0, bg: v.bg | 0, ai: arr(v.ai), bi: arr(v.bi), it: String(v.it || ''), p: v.p | 0, cur: v.cur === 'd' ? '💎' : 'gold', net: v.net | 0, t: v.t || 0 }; });
+    rows = Object.keys(j || {}).map(function (k) { var v = j[k] || {}; return { ty: v.ty === 'market' ? 'market' : (v.ty === 'blocked' ? 'blocked' : 'trade'), why: String(v.why || ''), a: String(v.a || '?'), b: String(v.b || '?'), ag: v.ag | 0, bg: v.bg | 0, ai: arr(v.ai), bi: arr(v.bi), it: String(v.it || ''), p: v.p | 0, cur: v.cur === 'd' ? '💎' : 'gold', net: v.net | 0, t: v.t || 0 }; });
     rows.sort(function (a, b) { return b.t - a.t; });
     el('foot').textContent = 'Updated ' + new Date().toLocaleTimeString() + ' · last ' + LAST_N + ' entries · refreshes every ' + REFRESH_SEC + 's';
     draw();
@@ -70,6 +70,7 @@ function load() {
 }
 function side(who, g, items) { var parts = []; if (g) parts.push(fmt(g) + ' gold'); items.forEach(function (i) { parts.push(i); }); return esc(who) + ' gave: ' + (parts.length ? esc(parts.join(', ')) : 'nothing'); }
 function body(x) {
+  if (x.ty === 'blocked') return '<span class="tag" style="background:#5a1a1a;color:#ff9a9a">BLOCKED TRADE</span><b>' + esc(x.a) + ' → ' + esc(x.b) + '</b><div class="gv">' + side(x.a, x.ag, x.ai) + ' (tried)</div><div class="gv" style="color:#ff9a9a">Reason: ' + esc(x.why) + '</div>';
   if (x.ty === 'market') return '<span class="tag">Market Place</span><b>' + esc(x.a) + ' bought from ' + esc(x.b) + '</b><div class="gv">' + esc(x.it || 'item') + ' for ' + fmt(x.p) + ' ' + x.cur + '</div><small>seller receives ' + fmt(x.net) + ' after tax</small>';
   return '<span class="tag">Player trade</span><b>' + esc(x.a) + ' ⇄ ' + esc(x.b) + '</b><div class="gv">' + side(x.b, x.bg, x.bi) + '</div><div class="gv">' + side(x.a, x.ag, x.ai) + '</div>';
 }
@@ -77,8 +78,8 @@ function draw() {
   var f = el('q').value.trim().toLowerCase();
   el('tabs').innerHTML = TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
   Array.prototype.forEach.call(el('tabs').children, function (b) { b.onclick = function () { tab = b.getAttribute('data-t'); draw(); }; });
-  var nt = 0, nm = 0; rows.forEach(function (x) { if (x.ty === 'market') nm++; else nt++; });
-  el('sum').innerHTML = [['Total', nt + nm], ['Player trades', nt], ['Market sales', nm]].map(function (s) { return '<div><b>' + fmt(s[1]) + '</b>' + s[0] + '</div>'; }).join('');
+  var nt = 0, nm = 0, nb = 0; rows.forEach(function (x) { if (x.ty === 'market') nm++; else if (x.ty === 'blocked') nb++; else nt++; });
+  el('sum').innerHTML = [['Total', nt + nm], ['Player trades', nt], ['Market sales', nm], ['Blocked', nb]].map(function (s) { return '<div><b>' + fmt(s[1]) + '</b>' + s[0] + '</div>'; }).join('');
   var show = rows.filter(function (x) { return (tab === 'all' || x.ty === tab) && (!f || (x.a + ' ' + x.b + ' ' + x.it + ' ' + x.ai.join(' ') + ' ' + x.bi.join(' ')).toLowerCase().indexOf(f) >= 0); });
   el('list').innerHTML = show.length ? show.map(function (x) {
     return '<div class="row ' + x.ty + '"><div class="nm">' + body(x) + '</div><div class="dv">' + esc(when(x.t)) + '</div></div>';
