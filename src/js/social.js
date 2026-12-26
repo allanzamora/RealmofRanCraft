@@ -29,7 +29,7 @@ function socialOnMsg(m) {
     case 'pc': pushChat(PARTY.chat, m.n, m.msg); log('[Party] ' + m.n + ': ' + m.msg, '#8fd8ff'); socRerender(); return true;
     case 'px': {                                       // my share of a party kill (mob EXP divided equally between the party members nearby)
       if (!inParty()) return true;      // not in a party here: ignore stale shared EXP from the server
-      var xp = Math.round(m.x * (1 + (costumeSum('exp') + gearSum('exp')) / 100));
+      var xp = Math.round(m.x * (1 + (costumeSum('exp') + gearSum('exp') + vipExpPct()) / 100));
       if (xp > 0) { spawnText('+' + xp + ' XP' + (m.n > 1 ? ' (party /' + m.n + ')' : ''), P.pos, 'xp', 2.4); gainXp(xp); }
       return true;
     }

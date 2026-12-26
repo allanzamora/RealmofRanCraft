@@ -25,7 +25,9 @@
     <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a>
     
 <br><br>Have suggestions or recommendations? Reach out to us via: 
-<a href="mailto:koruruz90@gmail.com" class="meurl">Mail us</a> | <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a><br>
+<a href="mailto:koruruz90@gmail.com" class="meurl">Mail us</a> | <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a> | <a href="https://www.threads.com/@realmofrancraft" target="_blank" class="meurl">Thread</a> | <a href="https://tiktok.com/@realmofrancraft" target="_blank" class="meurl">TikTok</a>
+
+<br>
 #RealmOfRanCraft #RanOnline #Minecraft</p>
 <p class="w-small">© 2026 Realm of RanCraft | This a work of fiction, any name, items, maps etc. are fictional.</p>
 </div></div></div>

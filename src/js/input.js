@@ -103,6 +103,7 @@ $('nav-back').addEventListener('pointerdown', function () { closeNav(); });
 tapBtn('m-redeem', function () { openRedeem(); });
 tapBtn('m-mail', function () { openMail(); });
 tapBtn('m-vip', function () { openVip(); });
+tapBtn('m-live', function () { openLive(); });
 tapBtn('m-support', function () { openSupport(); });
 tapBtn('dia-plus', function () { openSupport(); });
 tapBtn('m-bag', function () { openBag(); });

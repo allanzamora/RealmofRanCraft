@@ -40,11 +40,11 @@ function pvpEq() {                                              // my gear as BA
   var o = {}; EQ_SLOTS.forEach(function (sl) { var id = P.equip[sl], it = id && ITEMS[id]; if (it) o[sl] = it.base || id; }); return o;
 }
 function pvpUp() { var o = {}; EQ_SLOTS.forEach(function (sl) { var id = P.equip[sl]; if (id && upgLvl(id) > 0) o[sl] = upgLvl(id); }); return o; }
-function pvpCw() { return Object.assign({}, P.costumeWorn || {}, { _mt: (P.mounted && P.mountSel) ? P.mountSel : '', _pt: P.pet || '', _up: pvpUp(), _em: P.emoNow || '', _dn: P.dance || '', _rk: rankIdx() + 1, _rb: P.reb | 0, _df: Math.round(defVal()), _gd: (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g.name : '' }); }   // mount + pet + upgrade levels ride inside cw (no server change needed)
+function pvpCw() { return Object.assign({}, P.costumeWorn || {}, { _mt: (P.mounted && P.mountSel) ? P.mountSel : '', _pt: P.pet || '', _up: pvpUp(), _em: P.emoNow || '', _dn: P.dance || '', _rk: rankIdx() + 1, _rb: P.reb | 0, _vp: (typeof vipInfo === 'function' && vipInfo()) ? vipInfo().lv : 0, _df: Math.round(defVal()), _gd: (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g.name : '' }); }   // mount + pet + upgrade levels ride inside cw (no server change needed)
 /* run fn() with the global P dressed as another player (look / gear / costumes / upgrade levels), then restore */
 function pvpDress(L, eq, cw, fn) {
   if (lowFx()) { eq = { weapon: 'weapon0' }; cw = {}; }      // Low graphics: other players are drawn un-equipped (no gear models, costumes or wings) to save lag
-  var sv = [P.look, P.equip, P.costumeWorn, P.upg], up = {}, e2 = eq || {}, w2 = Object.assign({}, cw || {}); delete w2._up; delete w2._em; delete w2._dn; delete w2._rk; delete w2._rb; delete w2._df; delete w2._gd;
+  var sv = [P.look, P.equip, P.costumeWorn, P.upg], up = {}, e2 = eq || {}, w2 = Object.assign({}, cw || {}); delete w2._up; delete w2._em; delete w2._dn; delete w2._rk; delete w2._rb; delete w2._vp; delete w2._df; delete w2._gd;
   for (var sl in e2) if (cw && cw._up && cw._up[sl]) up[e2[sl]] = cw._up[sl] | 0;
   P.look = L; P.equip = e2; P.costumeWorn = w2; P.upg = up;
   try { fn(); } catch (e) {} finally { P.look = sv[0]; P.equip = sv[1]; P.costumeWorn = sv[2]; P.upg = sv[3]; }
@@ -244,7 +244,7 @@ function pvpOnMsg(m) {
   if (typeof dcOnMsg === 'function' && m.t && m.t.indexOf('dc') === 0 && dcOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
   if (typeof lootOnMsg === 'function' && lootOnMsg(m)) return;
-  if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx') && tradeOnMsg(m)) return;
+  if (typeof tradeOnMsg === 'function' && m.t && (m.t === 'tq' || m.t === 'ta' || m.t === 'tn' || m.t === 'to' || m.t === 'tl' || m.t === 'tc' || m.t === 'tx' || m.t === 'trb') && tradeOnMsg(m)) return;
   if (typeof viewOnMsg === 'function' && (m.t === 'vq' || m.t === 'vr') && viewOnMsg(m)) return;
   if (typeof duelOnMsg === 'function' && m.t && m.t.length === 2 && m.t.charAt(0) === 'd' && duelOnMsg(m)) return;
   if (typeof marketOnMsg === 'function' && m.t && m.t.indexOf('mx') === 0 && marketOnMsg(m)) return;

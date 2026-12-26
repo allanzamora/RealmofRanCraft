@@ -15,6 +15,8 @@ document.getElementById("player_menu").innerHTML=`
     <li><a href="https://facebook.com/realmofrancraft">Facebook</a></li>
     <li><a href="https://t.me/realmofrancraft">Telegram</a></li>
     <li><a href="https://www.youtube.com/@realmofrancraft">YouTube</a></li>
+    <li><a href="https://tiktok.com/@realmofrancraft">TikTok</a></li>
+    <li><a href="https://www.threads.com/@realmofrancraft">Thread</a></li>
   </ul>
 `;
 

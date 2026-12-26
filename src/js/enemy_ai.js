@@ -52,7 +52,7 @@ function mobContribList(e) { var o = []; if (e.contrib) for (var k in e.contrib)
 function mobContribReward(e) {      // I hit a mob that someone else owned and it died: I get my own EXP, gold and drops
   if (typeof inParty === 'function' && inParty()) return;        // party members already get the owner's shared EXP + loot
   achCount(e);
-  var xp = xpFor(e.T); if (xp > 0) { xp = Math.round(xp * (1 + (costumeSum('exp') + gearSum('exp')) / 100)); spawnText('+' + xp + ' XP', P.pos, 'xp', 2.4); gainXp(xp); }
+  var xp = xpFor(e.T); if (xp > 0) { xp = Math.round(xp * (1 + (costumeSum('exp') + gearSum('exp') + vipExpPct()) / 100)); spawnText('+' + xp + ' XP', P.pos, 'xp', 2.4); gainXp(xp); }
   dropGold(e.pos, randInt(e.T.gold[0], e.T.gold[1])); rollDrops(e).forEach(function (id) { dropItem(e.pos, id); });
   if (e.T.boss) log(e.T.name + ' has fallen! (you helped)', '#ff9a3a');
 }

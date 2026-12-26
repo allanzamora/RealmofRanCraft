@@ -737,6 +737,8 @@ function setWeapon(c, kind, color, glow, wingGuard, dark) {
 }
 
 /* floating name tag + hp bar sprite */
+var VIP_TAG_COL = [null, '#4fc3ff', '#c36bff', '#ffd23f'];
+function setTagVip(c, lv) { lv = lv | 0; if ((c.vipLv | 0) === lv) return; c.vipLv = lv; if (c.tag) c.tag.draw(); }
 function makeTag(c, color, showBar) {
   var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   var ctx = cv.getContext('2d'); ctx.scale(2, 2);   // drawn in 256x64 units, 2x pixels for a sharp, bigger tag
@@ -755,11 +757,23 @@ function makeTag(c, color, showBar) {
     var col = c.tagWhite ? '#ffffff' : color; if (c.gwFoe) col = '#ff3b3b';     // mobs that give no EXP anymore turn white
     var txt = (c.lvl && color !== '#ffffff' ? 'Lv' + c.lvl + ' ' : '') + c.name;   // heroes/bots: name only, white
     var fs = 22, tw; do { ctx.font = 'bold ' + fs + 'px sans-serif'; tw = ctx.measureText(pre + txt + suf).width; fs--; } while (tw > 248 && fs > 10);
+    var gt = c.guildTxt ? '<' + c.guildTxt + '>' : '', gf = fs + 1, gw = 0;
+    if (gt) { do { ctx.font = 'bold ' + gf + 'px sans-serif'; gf--; } while (ctx.measureText(gt).width > 248 && gf > 8); gw = ctx.measureText(gt).width; }
+    ctx.font = 'bold ' + (fs + 1) + 'px sans-serif'; tw = ctx.measureText(pre + txt + suf).width;
+    (function () {      // semi-transparent black plate behind the whole tag; VIP players get a coloured border (VIP1 blue / VIP2 purple / VIP3 gold)
+      var bw = Math.min(246, Math.max(tw, gw) + 16), bx = 128 - bw / 2, by = 4, bh = c.guildTxt ? 55 : 30, vc = VIP_TAG_COL[c.vipLv | 0];
+      if (color === '#ffffff' && !c.noPlate) {
+        ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 7); else ctx.rect(bx, by, bw, bh);
+        ctx.fill();
+        if (vc) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 9); else ctx.rect(bx - 3, by - 3, bw + 6, bh + 6); ctx.lineWidth = 1; ctx.strokeStyle = vc; ctx.stroke(); }      // 1px border, 2px gap to the plate
+        ctx.restore(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+      }
+    })();
     var x = 128 - tw / 2, parts = [[pre, c.gwFoe ? '#ff3b3b' : (c.rankCol || color)], [txt, col], [suf, '#ffb84d']], ny = c.guildTxt ? 50 : 24;   // guild name sits on top of the name line
     parts.forEach(function (p) { if (!p[0]) return; ctx.strokeText(p[0], x, ny); ctx.fillStyle = p[1]; ctx.fillText(p[0], x, ny); x += ctx.measureText(p[0]).width; });
     if (c.guildTxt) {      // <guild> above [rank] Name [R], same font size as the player name
-      var gt = '<' + c.guildTxt + '>', gf = fs + 1; do { ctx.font = 'bold ' + gf + 'px sans-serif'; gf--; } while (ctx.measureText(gt).width > 248 && gf > 8);
-      var gw = ctx.measureText(gt).width; ctx.strokeText(gt, 128 - gw / 2, 24); ctx.fillStyle = '#ffd86b'; ctx.fillText(gt, 128 - gw / 2, 24);
+      ctx.font = 'bold ' + gf + 'px sans-serif'; gw = ctx.measureText(gt).width; ctx.strokeText(gt, 128 - gw / 2, 24); ctx.fillStyle = '#ffd86b'; ctx.fillText(gt, 128 - gw / 2, 24);
     }
     spr.position.y = c.guildTxt ? 3.0 : 2.6;     // keep the name line at the same height with or without a guild
     frac = lastFrac;

@@ -17,6 +17,7 @@ function vipInfo() {          // null when there is no running VIP; otherwise pl
   var k = Math.max(0, Math.floor((now - v.st) / VIP_DAY)), V = VIP_PLANS[v.lv];
   return { lv: v.lv, V: V, k: k, left: Math.max(1, Math.ceil((end - now) / VIP_DAY)), end: end, nextAt: v.st + (k + 1) * VIP_DAY, claimed: v.last === k, pc: V.pc + V.inc * k, gold: V.gold };
 }
+function vipExpPct() { var i = vipInfo(); return i ? i.lv * 5 : 0; }      // VIP1 +5% / VIP2 +10% / VIP3 +15% EXP
 function vipClaim() {
   var i = vipInfo(); if (!i || i.claimed) return false;
   P.vip.last = i.k; P.gold = Math.min(1e12, P.gold + i.gold); P.inv.costume_piece = (P.inv.costume_piece | 0) + i.pc;
@@ -60,6 +61,7 @@ function renderVip(body) {
     var t2 = h('div', null, V.emoji + ' ' + V.name + '  -  ' + V.php + ' Php', d); t2.style.cssText = 'font-weight:bold;color:' + V.color;
     h('div', 'ds', 'Daily: ' + (V.gold / 1000000) + 'M Gold + ' + V.pc + ' Costume Pieces (+' + V.inc + ' more each day)', d);
     var days = []; for (var k = 0; k < VIP_DAYS; k++) days.push(V.pc + V.inc * k);
+    h('div', 'ds', 'Perks: +' + (n * 5) + '% EXP from kills · enter ANY map even if your level is too low · coloured name border', d);
     h('div', 'ds', 'Costume Pieces by day: ' + days.join(', '), d);
   });
   h('div', 'sec', 'How it works', body);
@@ -69,6 +71,7 @@ function renderVip(body) {
    'Come back every day and tap Claim. Each day gives Gold plus Costume Pieces, and the Costume Pieces grow every day (VIP 2: 80, 90, 100 ... 140).',
    'A day\'s reward must be claimed that same day. Missed days cannot be claimed later, only the current day.',
    'You can only have one VIP at a time. To get another VIP you must wait until your current one expires.',
+   'While VIP is active you get bonus EXP (VIP 1: +5%, VIP 2: +10%, VIP 3: +15%) and can travel to any map, no level needed (maps that need a key still need it).',
    'Costume Pieces can be used in the Costume Shop > Diamonds tab (1 piece = 1 diamond).'].forEach(function (x) { h('li', null, x, ul); });
 }
 var vipSeen = -9;
