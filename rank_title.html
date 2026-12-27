@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Rank Titles - Realm of RanCraft</title>
+  <meta name="description" content="View all Realm of RanCraft Rank Titles from E to GM, including HP, Crit Damage, and MP stat bonuses plus mob and boss kill requirements.">
+  <meta name="author" content="RanCraft">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://realmofrancraft.vercel.app/rank_title.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Realm of RanCraft">
+  <meta property="og:title" content="Rank Titles - Realm of RanCraft">
+  <meta property="og:description" content="Check every Realm of RanCraft rank title, bonus stats, and kill requirements in a copyable table.">
+  <meta property="og:url" content="https://realmofrancraft.vercel.app/rank_title.html">
+  <meta property="og:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Rank Titles - Realm of RanCraft">
+  <meta name="twitter:description" content="Check every Realm of RanCraft rank title, bonus stats, and kill requirements in a copyable table.">
+  <meta name="twitter:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background-color: #0b1020;
+      color: #f8fafc;
+      font-family: Arial, sans-serif;
+    }
+    .welcc {
+      border: 0;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      text-align: center;
+    }
+    #w-logo {
+      display: block;
+      max-width: 240px;
+      height: auto;
+      margin: 0 auto 14px auto;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.75rem;
+      color: #f8fafc;
+    }
+    .page-intro {
+      margin: 0 0 18px 0;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .filter-btn {
+      padding: 8px 14px;
+      border: 1px solid rgba(168, 217, 219, 0.35);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+    .search-input {
+      min-width: 220px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(168, 217, 219, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    a {
+      text-decoration: none;
+      color: #BBE9F8;
+      font-weight: bold;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(168, 217, 219, 0.25);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      vertical-align: top;
+    }
+    th {
+      color: #BBE9F8;
+      background: rgba(30, 41, 59, 0.85);
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+    #frame {
+      width: 100%;
+      margin: 0 auto 18px auto;
+      position: relative;
+      z-index: 10;
+    }
+    #frame iframe {
+      border: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 728px;
+      min-height: 90px;
+      overflow: hidden;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="welcc">
+    <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft Logo" onerror="this.style.display='none'">
+    <h1>Rank Titles - Realm of RanCraft</h1>
+    <p class="page-intro">Reach a requirement to unlock a rank, then equip one. Only the equipped rank gives its stats; your rank shows left of your name and your rebirth on the right. Select or copy any row directly.</p>
+
+    <div class="controls">
+      <button type="button" class="filter-btn active" data-tier="ALL">All</button>
+      <button type="button" class="filter-btn" data-tier="LOW">E - D+</button>
+      <button type="button" class="filter-btn" data-tier="MID">C - A+</button>
+      <button type="button" class="filter-btn" data-tier="HIGH">S - GM</button>
+      <input type="search" id="rankSearch" class="search-input" placeholder="Search rank, stats, or requirement...">
+    </div>
+
+    <div class="table-wrap">
+      <table id="ranksTable">
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th>Rank Title</th>
+            <th>Stat Bonus</th>
+            <th>Requirement</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-tier="LOW">
+            <td><span class="badge">E</span></td>
+            <td>Rank E</td>
+            <td>+250 HP, +1% Crit Damage, +10 MP</td>
+            <td>Mobs killed: 100</td>
+          </tr>
+          <tr data-tier="LOW">
+            <td><span class="badge">E+</span></td>
+            <td>Rank E+</td>
+            <td>+550 HP, +1.4% Crit Damage, +30 MP</td>
+            <td>Mobs killed: 200</td>
+          </tr>
+          <tr data-tier="LOW">
+            <td><span class="badge">D</span></td>
+            <td>Rank D</td>
+            <td>+620 HP, +1.6% Crit Damage, +40 MP</td>
+            <td>Mobs killed: 300</td>
+          </tr>
+          <tr data-tier="LOW">
+            <td><span class="badge">D+</span></td>
+            <td>Rank D+</td>
+            <td>+700 HP, +1.9% Crit Damage, +50 MP</td>
+            <td>Mobs killed: 400</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">C</span></td>
+            <td>Rank C</td>
+            <td>+1050 HP, +2% Crit Damage, +80 MP</td>
+            <td>Mobs killed: 600</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">C+</span></td>
+            <td>Rank C+</td>
+            <td>+1250 HP, +2.8% Crit Damage, +100 MP</td>
+            <td>Mobs killed: 800</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">B</span></td>
+            <td>Rank B</td>
+            <td>+1550 HP, +3% Crit Damage, +120 MP</td>
+            <td>Mobs killed: 1000</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">B+</span></td>
+            <td>Rank B+</td>
+            <td>+2000 HP, +3.4% Crit Damage, +100 MP</td>
+            <td>Mobs killed: 1250</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">A</span></td>
+            <td>Rank A</td>
+            <td>+2200 HP, +3.9% Crit Damage, +100 MP</td>
+            <td>Mobs killed: 1500</td>
+          </tr>
+          <tr data-tier="MID">
+            <td><span class="badge">A+</span></td>
+            <td>Rank A+</td>
+            <td>+2500 HP, +4% Crit Damage, +100 MP</td>
+            <td>Mobs killed: 2000; Dark Swordsman killed: 1</td>
+          </tr>
+          <tr data-tier="HIGH">
+            <td><span class="badge">S</span></td>
+            <td>Rank S</td>
+            <td>+3000 HP, +4.5% Crit Damage, +100 MP</td>
+            <td>Dark Swordsman killed: 50</td>
+          </tr>
+          <tr data-tier="HIGH">
+            <td><span class="badge">S+</span></td>
+            <td>Rank S+</td>
+            <td>+3500 HP, +5.2% Crit Damage, +100 MP</td>
+            <td>Dark Swordsman killed: 75</td>
+          </tr>
+          <tr data-tier="HIGH">
+            <td><span class="badge">SS</span></td>
+            <td>Rank SS</td>
+            <td>+4000 HP, +6% Crit Damage, +100 MP</td>
+            <td>Dark Swordsman killed: 100</td>
+          </tr>
+          <tr data-tier="HIGH">
+            <td><span class="badge">SSS</span></td>
+            <td>Rank SSS</td>
+            <td>+5000 HP, +10% Crit Damage, +100 MP</td>
+            <td>The Game Master killed: 50</td>
+          </tr>
+          <tr data-tier="HIGH">
+            <td><span class="badge">GM</span></td>
+            <td>Rank GM</td>
+            <td>+9000 HP, +20% Crit Damage, +100 MP</td>
+            <td>The Game Master killed: 100</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="frame">
+      <iframe data-aa="2462668" src="https://acceptable.a-ads.com/2462668/?size=Adaptive" title="Advertisement"></iframe>
+    </div>
+
+    <a href="/" id="w-play">Back to the Game &raquo;</a>
+  </div>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll('.filter-btn');
+      const searchInput = document.getElementById('rankSearch');
+      const rows = Array.from(document.querySelectorAll('#ranksTable tbody tr'));
+      let activeTier = 'ALL';
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        rows.forEach((row) => {
+          const matchesTier = activeTier === 'ALL' || row.dataset.tier === activeTier;
+          const matchesText = !query || row.textContent.toLowerCase().includes(query);
+          row.style.display = matchesTier && matchesText ? '' : 'none';
+        });
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTier = btn.dataset.tier;
+          buttons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body>
+</html>
