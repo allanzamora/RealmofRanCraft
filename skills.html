@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Skills - Realm of RanCraft</title>
+  <meta name="description" content="Browse all Realm of RanCraft skills, including Swordsman and Assassin abilities, level requirements, MP costs, cooldowns, and combat effects.">
+  <meta name="author" content="RanCraft">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://realmofrancraft.vercel.app/skills.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Realm of RanCraft">
+  <meta property="og:title" content="Skills - Realm of RanCraft">
+  <meta property="og:description" content="Explore Realm of RanCraft skills, class abilities, level requirements, MP costs, cooldowns, and build notes in a copyable table.">
+  <meta property="og:url" content="https://realmofrancraft.vercel.app/skills.html">
+  <meta property="og:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Skills - Realm of RanCraft">
+  <meta name="twitter:description" content="Explore Realm of RanCraft skills, class abilities, level requirements, MP costs, cooldowns, and build notes in a copyable table.">
+  <meta name="twitter:image" content="https://realmofrancraft.vercel.app/rancraft.png">
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background-color: #0b1020;
+      color: #f8fafc;
+      font-family: Arial, sans-serif;
+    }
+    .welcc {
+      border: 0;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      text-align: center;
+    }
+    #w-logo {
+      display: block;
+      max-width: 240px;
+      height: auto;
+      margin: 0 auto 14px auto;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 1.75rem;
+      color: #f8fafc;
+    }
+    .page-intro {
+      margin: 0 0 18px 0;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+    .filter-btn {
+      padding: 8px 14px;
+      border: 1px solid rgba(168, 217, 219, 0.35);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+    .search-input {
+      min-width: 220px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(168, 217, 219, 0.35);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    a {
+      text-decoration: none;
+      color: #BBE9F8;
+      font-weight: bold;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(168, 217, 219, 0.25);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      vertical-align: top;
+    }
+    th {
+      color: #BBE9F8;
+      background: rgba(30, 41, 59, 0.85);
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+    #frame {
+      width: 100%;
+      margin: 0 auto 18px auto;
+      position: relative;
+      z-index: 10;
+    }
+    #frame iframe {
+      border: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 728px;
+      min-height: 90px;
+      overflow: hidden;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="welcc">
+    <img id="w-logo" src="rancraft.png" alt="Realm of RanCraft Logo" onerror="this.style.display='none'">
+    <h1>Skills - Realm of RanCraft</h1>
+    <p class="page-intro">All skills from your Realm of RanCraft skill list, including class tags, level requirements, MP/CD, and effects. Select or copy any row directly.</p>
+
+    <div class="controls">
+      <button type="button" class="filter-btn active" data-class="ALL">All</button>
+      <button type="button" class="filter-btn" data-class="SWORDSMAN">Swordsman</button>
+      <button type="button" class="filter-btn" data-class="ASSASSIN">Assassin</button>
+      <button type="button" class="filter-btn" data-class="GENERAL">General</button>
+      <input type="search" id="skillSearch" class="search-input" placeholder="Search skill, MP, CD, or effect...">
+    </div>
+
+    <div class="table-wrap">
+      <table id="skillsTable">
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Skill Name</th>
+            <th>Level Req.</th>
+            <th>MP / CD</th>
+            <th>Effect &amp; Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- SWORDSMAN -->
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Shogun Star Cut</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Five long cuts draw a burning star in the air that falls and detonates.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Meteor Sword Dive</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Leap with a flaming greatsword and dive onto the target; lava cracks spread from the crater.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Excalibur Light Wave</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>A giant guardian rises behind you, hurls its sword into the target, and a huge white explosion follows.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Iaido Flash Cut</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Sheathe, vanish in a flash, and cut the whole area with a dozen invisible slashes at once.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Phoenix Blade Dance</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Spin in a ring of flame with burning wings, then hurl big fireballs ending in one huge explosion.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Moonlight Crescent Waves</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Eight giant black slices (straight half-crescents) spin through the air one after another and cut everything in their path.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Spirit Sword Domain</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Ghost swords fall in a circle, link with light, and collapse onto the center.</td>
+          </tr>
+          <tr data-class="SWORDSMAN">
+            <td><span class="badge">SWORDSMAN</span></td>
+            <td>Frost Sovereign Slam</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>A giant ice sword rises from below; ice spreads over the whole circle and freezes + slows every enemy inside.</td>
+          </tr>
+
+          <!-- ASSASSIN -->
+          <tr data-class="ASSASSIN">
+            <td><span class="badge">ASSASSIN</span></td>
+            <td>Shadow Dance</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 10s</td>
+            <td>Dash in, shadow clones surround the target and stab in turn, then an X cut finishes.</td>
+          </tr>
+          <tr data-class="ASSASSIN">
+            <td><span class="badge">ASSASSIN</span></td>
+            <td>Venom Fang Barrage</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD (see in-game)</td>
+            <td>Poison daggers rain in waves; a toxic cloud blooms and bursts.</td>
+          </tr>
+
+          <!-- GENERAL / UNTAGGED -->
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Power Slash</td>
+            <td>Lv 1</td>
+            <td>MP 12 · CD 5s</td>
+            <td>Heavy cone slash.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Whirlwind</td>
+            <td>Lv 1</td>
+            <td>MP 26 · CD 5s</td>
+            <td>Spin and hit all nearby enemies twice.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Healing Light</td>
+            <td>Lv 1</td>
+            <td>MP 22 · CD 6s</td>
+            <td>Restore 40% HP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Fire Bolt</td>
+            <td>Lv 1</td>
+            <td>MP 14 · CD 5s</td>
+            <td>Ranged fire bolt.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Battle Cry</td>
+            <td>Lv 1</td>
+            <td>MP 20 · CD 10s</td>
+            <td>+30% ATK for 15s.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Triple Strike</td>
+            <td>Lv 4</td>
+            <td>MP 18 · CD 5s</td>
+            <td>Three rapid strikes.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Shield Wall</td>
+            <td>Lv 5</td>
+            <td>MP 24 · CD 10s</td>
+            <td>Absorb damage up to 60% max HP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Frost Nova</td>
+            <td>Lv 6</td>
+            <td>MP 30 · CD 3s</td>
+            <td>Freeze nearby enemies.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Charge</td>
+            <td>Lv 7</td>
+            <td>MP 16 · CD 3s</td>
+            <td>Dash forward, hit what is in the way.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Chain Lightning</td>
+            <td>Lv 9</td>
+            <td>MP 28 · CD 5s</td>
+            <td>Lightning jumps between 4 enemies.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Life Drain</td>
+            <td>Lv 10</td>
+            <td>MP 22 · CD 9s</td>
+            <td>Damage a target and heal 50% of it.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Earthquake</td>
+            <td>Lv 12</td>
+            <td>MP 36 · CD 11s</td>
+            <td>Shake the ground, stun foes.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Haste</td>
+            <td>Lv 13</td>
+            <td>MP 20 · CD 15s</td>
+            <td>+50% move and attack speed for 40s.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Ice Lance</td>
+            <td>Lv 15</td>
+            <td>MP 24 · CD 3s</td>
+            <td>Piercing ice that slows.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Meteor</td>
+            <td>Lv 18</td>
+            <td>MP 50 · CD 9s</td>
+            <td>Call a meteor at your target.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Blade Storm</td>
+            <td>Lv 20</td>
+            <td>MP 45 · CD 6s</td>
+            <td>Five rapid spins.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Holy Nova</td>
+            <td>Lv 22</td>
+            <td>MP 40 · CD 6s</td>
+            <td>Blast enemies and heal 20% HP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Shadow Step</td>
+            <td>Lv 24</td>
+            <td>MP 28 · CD 9s</td>
+            <td>Teleport behind a target and stab.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Berserk</td>
+            <td>Lv 26</td>
+            <td>MP 30 · CD 15s</td>
+            <td>+60% ATK, -20% DEF for 15s.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Regeneration</td>
+            <td>Lv 28</td>
+            <td>MP 34 · CD 16s</td>
+            <td>Heal 6% HP every second for 8s.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Execution</td>
+            <td>Lv 31</td>
+            <td>MP 32 · CD 6s</td>
+            <td>Huge damage, double vs enemies under 35% HP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Thunder Storm</td>
+            <td>Lv 35</td>
+            <td>MP 60 · CD 11s</td>
+            <td>Eight lightning strikes around you.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Thunder Storm Special</td>
+            <td>Lv 35</td>
+            <td>MP 5 · CD 1s</td>
+            <td>Eight blood-red lightning strikes around you; only 2s cooldown note and 5 MP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Iron Skin</td>
+            <td>Lv 38</td>
+            <td>MP 30 · CD 16s</td>
+            <td>+80% DEF for 12s.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Soul Reaper</td>
+            <td>Lv 42</td>
+            <td>MP 45 · CD 11s</td>
+            <td>Wide scythe: heals HP and restores MP.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Dragon Wrath</td>
+            <td>Lv 48</td>
+            <td>MP 90 · CD 12s</td>
+            <td>Devastating dragon fire blast.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Raining Anvil</td>
+            <td>Lv 50</td>
+            <td>MP 70 · CD 13s</td>
+            <td>Rain heavy anvils over an area.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Laser Gun</td>
+            <td>Lv 55</td>
+            <td>MP 80 · CD 13s</td>
+            <td>Fire a huge red laser beam.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Star Fall</td>
+            <td>Lv 60</td>
+            <td>MP 85 · CD 11s</td>
+            <td>Rain glowing arrows over a circle, many hits.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Ice Crack</td>
+            <td>Lv 65</td>
+            <td>MP 75 · CD 12s</td>
+            <td>Ice spikes burst from the ground, from you to the enemy.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Summon Big Skeleton</td>
+            <td>Lv 70</td>
+            <td>MP 130 · CD 13s</td>
+            <td>A giant skeleton rises and smashes every enemy inside a huge circle.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Energy Wave</td>
+            <td>Lv 75</td>
+            <td>MP 120 · CD 13s</td>
+            <td>Gather a giant crackling energy ball above you, then hurl it for a massive blast.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Heavenly Sword</td>
+            <td>Lv 75</td>
+            <td>MP 120 · CD 13s</td>
+            <td>A giant sword drops from the sky.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Summon Angel</td>
+            <td>Lv 85</td>
+            <td>MP 150 · CD 13s</td>
+            <td>An angel descends and smites all nearby; heals you.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Inferno Dragon</td>
+            <td>Lv 90</td>
+            <td>MP 160 · CD 13s</td>
+            <td>A blazing fire dragon dives from the sky and explodes on the target, twice.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Blizzard Cataclysm</td>
+            <td>Lv 100</td>
+            <td>MP 180 · CD 13s</td>
+            <td>Ice spikes erupt in rings and giant ice shards rain down; freezes and slows.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Black Hole</td>
+            <td>Lv 110</td>
+            <td>MP 200 · CD 13s</td>
+            <td>A dark singularity drags enemies in, then collapses in a huge blast.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Thousand Blades</td>
+            <td>Lv 120</td>
+            <td>MP 220 · CD 13s</td>
+            <td>Dozens of swords orbit you, then rain down on the target area.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Judgement Beam</td>
+            <td>Lv 130</td>
+            <td>MP 240 · CD 13s</td>
+            <td>A pillar of holy light from the sky pulses six times.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Dimension Slash</td>
+            <td>Lv 140</td>
+            <td>MP 260 · CD 19s</td>
+            <td>Dash in, spin, and carve crossing crescents that tear space open.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Crystal Prism Barrage</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>Crystal spires grow and fire crossing prism lasers, then a final beam.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Genesis Supernova</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>Gather a rainbow star above you and slam it down for a colossal blast.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Tsunami Wrath</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>A towering wall of water sweeps across the target area three times, crashing with foam.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Thunder God Hammer</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>A giant lightning hammer falls from the sky; bolts race out along the ground.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Titan Eruption</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>The ground cracks open and rings of lava rock pillars erupt outward.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Spirit Wolf Pack</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>Six spirit wolves circle you, then lunge at the target area and howl.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Emerald Tornado</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>A glowing green tornado spirals across the target area, shredding everything.</td>
+          </tr>
+          <tr data-class="GENERAL">
+            <td><span class="badge">GENERAL</span></td>
+            <td>Crimson Blood Moon</td>
+            <td>Lv 150</td>
+            <td>MP 300 · CD 13s</td>
+            <td>A blood moon rises, a pentagram burns on the ground, and crimson spikes pierce enemies.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="frame">
+      <iframe data-aa="2462668" src="https://acceptable.a-ads.com/2462668/?size=Adaptive" title="Advertisement"></iframe>
+    </div>
+
+    <a href="/" id="w-play">Back to the Game &raquo;</a>
+  </div>
+
+  <script>
+    (function () {
+      const buttons = document.querySelectorAll('.filter-btn');
+      const searchInput = document.getElementById('skillSearch');
+      const rows = Array.from(document.querySelectorAll('#skillsTable tbody tr'));
+      let activeClass = 'ALL';
+
+      function applyFilters() {
+        const query = searchInput.value.trim().toLowerCase();
+        rows.forEach((row) => {
+          const matchesClass = activeClass === 'ALL' || row.dataset.class === activeClass;
+          const matchesText = !query || row.textContent.toLowerCase().includes(query);
+          row.style.display = matchesClass && matchesText ? '' : 'none';
+        });
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeClass = btn.dataset.class;
+          buttons.forEach((b) => b.classList.toggle('active', b === btn));
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body>
+</html>
+```[cite: 17, 18, 19, 20, 21, 22, 23]
