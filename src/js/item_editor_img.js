@@ -240,15 +240,29 @@ function ieiPolyEditor(q, cb) {
   function snapV(v) { if (!snap) return v; return [Math.round(v[0] * 20) / 20, Math.round(v[1] * 20) / 20]; }
   function partner(i) { var v = V[i], best = -1, bd = 0.02; for (var j = 0; j < V.length; j++) { if (j === i) continue; var d = Math.abs(V[j][0] + v[0]) + Math.abs(V[j][1] - v[1]); if (d < bd) { bd = d; best = j; } } return best; }
   function onAxis(i) { return Math.abs(V[i][0]) < 0.012; }
+  var PAL = ['#ff3b3b', '#ff9a1f', '#ffe135', '#3fdc5a', '#2fb8ff', '#6a5cff', '#d84bff', '#ffffff', '#9a9a9a', '#101010', '#8b5a2b', '#ffc9a0'], pcol = '#ff3b3b', psize = 0.06, cur = null, curM = null;
+  function hexN(h) { return parseInt(String(h).replace('#', ''), 16) || 0; }
+  function hexS(n) { return '#' + ('000000' + (n | 0).toString(16)).slice(-6); }
+  function strokesDraw() {         // painted strokes, clipped to the outline, on top of the part colour
+    if ((!q.pn || !q.pn.length) && q.bd == null) return; ctx.save(); ctx.beginPath(); V.forEach(function (v, k) { var p0 = toPx(v); if (!k) ctx.moveTo(p0[0], p0[1]); else ctx.lineTo(p0[0], p0[1]); }); ctx.closePath(); ctx.clip();
+    ctx.lineCap = ctx.lineJoin = 'round'; var kk = sc();
+    (q.pn || []).forEach(function (st) {
+      if (!st || st.length < 4) return; ctx.strokeStyle = ctx.fillStyle = hexS(st[0]); ctx.lineWidth = Math.max(1, st[1] * Math.min(q.w || 0.1, q.h || 0.1) * kk);
+      var a0 = toPx([st[2], st[3]]); if (st.length < 5) { ctx.beginPath(); ctx.arc(a0[0], a0[1], ctx.lineWidth / 2, 0, 6.3); ctx.fill(); return; }
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); for (var i = 4; i + 1 < st.length; i += 2) { var b0 = toPx([st[i], st[i + 1]]); ctx.lineTo(b0[0], b0[1]); } ctx.stroke();
+    });
+    if (q.bd != null) { ctx.strokeStyle = hexS(q.bd); ctx.lineWidth = Math.max(1, 2 * (q.bw || 0.06) * Math.min(q.w || 0.1, q.h || 0.1) * kk); ctx.lineJoin = 'miter'; ctx.miterLimit = 3; ctx.beginPath(); V.forEach(function (v, k) { var p0 = toPx(v); if (!k) ctx.moveTo(p0[0], p0[1]); else ctx.lineTo(p0[0], p0[1]); }); ctx.closePath(); ctx.stroke(); }
+    ctx.restore();
+  }
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.lineWidth = 1; ctx.strokeStyle = '#ffffff33'; var c = W / 2 + PX, c2 = H / 2 + PY; ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, H); ctx.moveTo(0, c2); ctx.lineTo(W, c2); ctx.stroke();
     var a = toPx([-.5, .5]), b = toPx([.5, -.5]); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#ffffff44'; ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.setLineDash([]);
     if (mirror) { ctx.strokeStyle = '#4cff7a99'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c, H); ctx.stroke(); }
     ctx.beginPath(); V.forEach(function (v, k) { var p = toPx(v); if (!k) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); }); ctx.closePath();
-    ctx.fillStyle = '#ffb02e66'; ctx.fill(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = ((q.pn && q.pn.length) || q.bd != null ? '#' + ('000000' + ((q.c != null ? q.c : 0xffffff) | 0).toString(16)).slice(-6) + 'cc' : '#ffb02e66'); ctx.fill(); strokesDraw(); ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
     if (q.rg > 0.02) { var xs = V.map(function (v) { return v[0]; }), cxn = (Math.min.apply(0, xs) + Math.max.apply(0, xs)) / 2, ys = V.map(function (v) { return v[1]; }); var t1 = toPx([cxn, Math.max.apply(0, ys)]), t2 = toPx([cxn, Math.min.apply(0, ys)]); ctx.strokeStyle = '#ffffff88'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(t1[0], t1[1]); ctx.lineTo(t2[0], t2[1]); ctx.stroke(); }
-    V.forEach(function (v, k) { var p = toPx(v); ctx.beginPath(); ctx.arc(p[0], p[1], k === sel ? 8 : 6, 0, 6.3); ctx.fillStyle = k === sel ? '#ff5a5a' : (mode === 'del' ? '#ff9a9a' : '#ffffff'); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke(); });
+    if (mode !== 'paint' && mode !== 'erase') V.forEach(function (v, k) { var p = toPx(v); ctx.beginPath(); ctx.arc(p[0], p[1], k === sel ? 8 : 6, 0, 6.3); ctx.fillStyle = k === sel ? '#ff5a5a' : (mode === 'del' ? '#ff9a9a' : '#ffffff'); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke(); });
     if (mode === 'add') V.forEach(function (v, k) { var A = toPx(v), B = toPx(V[(k + 1) % V.length]); ctx.beginPath(); ctx.arc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 4, 0, 6.3); ctx.fillStyle = '#4cff7a'; ctx.fill(); });
   }
   function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }
@@ -256,6 +270,11 @@ function ieiPolyEditor(q, cb) {
   function hitE(p) {
     var bi = -1, bd = 14, bt = 0; V.forEach(function (v, k) { var A = toPx(v), B = toPx(V[(k + 1) % V.length]), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - A[0]) * dx + (p[1] - A[1]) * dy) / L2)), d = Math.hypot(A[0] + dx * t - p[0], A[1] + dy * t - p[1]); if (d < bd) { bd = d; bi = k; bt = t; } });
     return bi < 0 ? null : { i: bi, t: bt };
+  }
+  function eraseAt(pp) {
+    if (!q.pn || !q.pn.length) return; var w1 = fromPx(pp[0], pp[1]), r = 0.05 + psize * 0.5, n0 = q.pn.length;
+    q.pn = q.pn.filter(function (st) { for (var i = 2; i + 1 < st.length; i += 2) if (Math.hypot(st[i] - w1[0], st[i + 1] - w1[1]) < r) return false; return true; });
+    if (q.pn.length !== n0) { if (!q.pn.length) delete q.pn; push(); draw(); }
   }
   function snapshot() { hist.push(V.map(function (v) { return v.slice(); })); if (hist.length > 40) hist.shift(); }
   function insertAt(e) {                                   // new corner on edge e.i at fraction e.t
@@ -265,6 +284,13 @@ function ieiPolyEditor(q, cb) {
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {} var p = pt(e); drag = null; ptrs[e.pointerId] = p;
     if (Object.keys(ptrs).length === 2) { var ks = Object.keys(ptrs), a0 = ptrs[ks[0]], b0 = ptrs[ks[1]]; pinch = { d: Math.hypot(a0[0] - b0[0], a0[1] - b0[1]) || 1, z: ZM, mx: (a0[0] + b0[0]) / 2, my: (b0[1] + a0[1]) / 2, px: PX, py: PY }; return; }
     if (pinch) return;
+    if (mode === 'paint') {
+      var w0 = fromPx(p[0], p[1]); q.pn = q.pn || []; if (q.pn.length > 150) { alert('That is a lot of strokes - use Undo stroke or Clear paint.'); return; }
+      cur = [hexN(pcol), +psize.toFixed(3), +w0[0].toFixed(3), +w0[1].toFixed(3)]; q.pn.push(cur); curM = null;
+      if (mirror) { curM = [cur[0], cur[1], -cur[2], cur[3]]; q.pn.push(curM); }
+      drag = { paint: true }; push(); draw(); return;
+    }
+    if (mode === 'erase') { drag = { erase: true }; eraseAt(p); return; }
     if (mode === 'del') { var d = hitV(p); if (d >= 0) { if (V.length <= 3) { alert('A shape needs at least 3 corners.'); return; } snapshot(); var pr = mirror ? partner(d) : -1; var rm = [d]; if (pr >= 0) rm.push(pr); rm.sort(function (a, b) { return b - a; }).forEach(function (k) { if (V.length > 3) V.splice(k, 1); }); sel = -1; push(); draw(); } else drag = { pan: true, p0: p, px: PX, py: PY }; return; }
     if (mode === 'add') {
       var he = hitE(p); if (!he) { drag = { pan: true, p0: p, px: PX, py: PY }; return; } snapshot(); var eA = he.i, eB = (he.i + 1) % V.length, pe = null;
@@ -284,6 +310,11 @@ function ieiPolyEditor(q, cb) {
     if (ptrs[e.pointerId]) ptrs[e.pointerId] = pt(e);
     if (pinch) { var ks = Object.keys(ptrs); if (ks.length >= 2) { e.preventDefault(); var a1 = ptrs[ks[0]], b1 = ptrs[ks[1]], d1 = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]) || 1, mx = (a1[0] + b1[0]) / 2, my = (a1[1] + b1[1]) / 2, z = Math.max(0.4, Math.min(12, pinch.z * d1 / pinch.d)), f = z / pinch.z; PX = mx - W / 2 - (pinch.mx - W / 2 - pinch.px) * f; PY = my - H / 2 - (pinch.my - H / 2 - pinch.py) * f; ZM = z; draw(); } return; }
     if (!drag) return; e.preventDefault(); var p = pt(e), w = fromPx(p[0], p[1]);
+    if (drag.paint && cur) {
+      var lx = cur[cur.length - 2], ly = cur[cur.length - 1], pw = Math.hypot(w[0] - lx, w[1] - ly);
+      if (pw > 0.006 && cur.length < 440) { cur.push(+w[0].toFixed(3), +w[1].toFixed(3)); if (curM) curM.push(+(-w[0]).toFixed(3), +w[1].toFixed(3)); push(); draw(); } return;
+    }
+    if (drag.erase) { eraseAt(p); return; }
     if (drag.pan) { PX = drag.px + p[0] - drag.p0[0]; PY = drag.py + p[1] - drag.p0[1]; draw(); return; }
     if (drag.v != null) { var nv = snapV(w); if (drag.ax) nv[0] = 0; V[drag.v] = nv; if (drag.pr >= 0 && drag.pr !== drag.v) V[drag.pr] = [-nv[0], nv[1]]; }
     else if (drag.edge) {
@@ -293,15 +324,35 @@ function ieiPolyEditor(q, cb) {
     }
     push(); draw();
   });
-  function up(e) { drag = null; delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  function up(e) { drag = null; cur = curM = null; delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; } cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', function (e) { e.preventDefault(); var p = pt(e); zoomTo(ZM * (e.deltaY < 0 ? 1.15 : 1 / 1.15), p[0], p[1]); }, { passive: false });
   var info = document.createElement('div'); info.style.cssText = 'color:#9ab;margin:2px 0'; sh.d.appendChild(info);
   function modeBtns() {
-    info.textContent = mode === 'move' ? 'MOVE: drag a white corner to move it. Drag an edge (line between two corners) to stretch it. Drag empty space to pan, pinch with 2 fingers (or the 🔍 buttons) to zoom.' : mode === 'add' ? 'ADD: tap an edge (green dot area) to put a new corner there, then drag it where you want.' : 'DELETE: tap a corner to remove it.';
+    info.textContent = mode === 'move' ? 'MOVE: drag a white corner to move it. Drag an edge (line between two corners) to stretch it. Drag empty space to pan, pinch with 2 fingers (or the 🔍 buttons) to zoom.' : mode === 'add' ? 'ADD: tap an edge (green dot area) to put a new corner there, then drag it where you want.' : mode === 'paint' ? 'PAINT: pick a colour and draw inside the shape with your finger (pencil). Turn ⇋ Mirror on to paint both halves at once. The painting wraps front to back over the shape.' : mode === 'erase' ? 'ERASE: drag over a painted stroke to remove it.' : 'DELETE: tap a corner to remove it.';
+    if (typeof ptools !== 'undefined') ptools.style.display = (mode === 'paint' || mode === 'erase') ? 'block' : 'none';
     Object.keys(mb).forEach(function (k) { mb[k].style.background = k === mode ? '#7a5a1f' : '#222a44'; }); mi.style.background = mirror ? '#1f7a3a' : '#222a44'; sn.style.background = snap ? '#1f7a3a' : '#222a44'; draw();
   }
   var tools = document.createElement('div'), mb = {}; sh.d.appendChild(tools);
-  [['move', '✋ Move'], ['add', '➕ Add corner'], ['del', '🗑 Delete corner']].forEach(function (m) { mb[m[0]] = ieiBtn(tools, m[1], function () { mode = m[0]; modeBtns(); }); });
+  [['move', '✋ Move'], ['add', '➕ Add corner'], ['del', '🗑 Delete corner'], ['paint', '🖌 Paint'], ['erase', '🧽 Erase paint']].forEach(function (m) { mb[m[0]] = ieiBtn(tools, m[1], function () { mode = m[0]; modeBtns(); }); });
+  var brow = document.createElement('div'); brow.style.cssText = 'margin:2px 0;padding:4px;background:#12162a;border-radius:8px;display:flex;flex-wrap:wrap;align-items:center'; sh.d.appendChild(brow);
+  (function () {
+    var lb = document.createElement('label'); lb.style.cssText = 'margin-right:8px;font-weight:700'; var cbx = document.createElement('input'); cbx.type = 'checkbox'; cbx.checked = q.bd != null; lb.appendChild(cbx); lb.appendChild(document.createTextNode(' Border color (optional)')); brow.appendChild(lb);
+    var ci = document.createElement('input'); ci.type = 'color'; ci.value = q.bd != null ? hexS(q.bd) : '#ffffff'; ci.style.cssText = 'width:46px;height:32px;padding:0;border:1px solid #556;background:none;margin-right:8px'; brow.appendChild(ci);
+    var sw = document.createElement('div'); sw.style.cssText = 'flex:1;min-width:150px;display:flex'; brow.appendChild(sw);
+    var sl = ieiSlide(sw, 'Width', 0.01, 0.25, 0.01, q.bw || 0.06, function (v) { q.bw = +v.toFixed(3); if (q.bd != null) { push(); draw(); } });
+    function apply() { if (cbx.checked) { q.bd = hexN(ci.value); q.bw = q.bw || 0.06; } else { delete q.bd; delete q.bw; } sw.style.opacity = cbx.checked ? 1 : 0.4; push(); draw(); }
+    cbx.addEventListener('change', apply); ci.addEventListener('input', function () { cbx.checked = true; apply(); }); sw.style.opacity = cbx.checked ? 1 : 0.4;
+  })();
+  var ptools = document.createElement('div'); ptools.style.cssText = 'display:none;margin:2px 0;padding:4px;background:#12162a;border-radius:8px'; sh.d.appendChild(ptools);
+  (function () {
+    var sw = document.createElement('div'); ptools.appendChild(sw);
+    var ci = document.createElement('input'); ci.type = 'color'; ci.value = pcol; ci.style.cssText = 'width:46px;height:34px;padding:0;border:1px solid #556;background:none;vertical-align:middle;margin-right:6px'; ci.addEventListener('input', function () { pcol = ci.value; mode = 'paint'; modeBtns(); }); sw.appendChild(ci);
+    PAL.forEach(function (c) { var b = document.createElement('button'); b.style.cssText = 'width:30px;height:30px;margin:2px;border-radius:15px;border:2px solid #667;background:' + c; b.addEventListener('click', function () { pcol = c; ci.value = c; mode = 'paint'; modeBtns(); }); sw.appendChild(b); });
+    ieiSlide(ptools, 'Pencil size', 0.01, 0.3, 0.01, psize, function (v) { psize = v; });
+    var r3 = document.createElement('div'); ptools.appendChild(r3);
+    ieiBtn(r3, '↶ Undo stroke', function () { if (q.pn && q.pn.length) { q.pn.pop(); if (mirror && q.pn.length && q.pn.length % 2 === 1) { /* keep pairs together only when they exist */ } if (!q.pn.length) delete q.pn; push(); draw(); } });
+    ieiBtn(r3, '🗑 Clear paint', function () { if (q.pn && confirm('Remove all painting from this shape?')) { delete q.pn; push(); draw(); } }, '#8a1a2a');
+  })();
   var t2 = document.createElement('div'); sh.d.appendChild(t2);
   var mi = ieiBtn(t2, '⇋ Mirror', function () { mirror = !mirror; modeBtns(); });
   var sn = ieiBtn(t2, '▦ Snap', function () { snap = !snap; modeBtns(); });

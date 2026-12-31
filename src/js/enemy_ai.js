@@ -50,6 +50,7 @@ function mobSyncIn(m) {
 }
 function mobContribList(e) { var o = []; if (e.contrib) for (var k in e.contrib) if (gameTime - e.contrib[k] < 25) o.push(k | 0); return o; }
 function mobContribReward(e) {      // I hit a mob that someone else owned and it died: I get my own EXP, gold and drops
+  if (e.gdef) { gdPayKill(e); return; }
   if (typeof inParty === 'function' && inParty()) return;        // party members already get the owner's shared EXP + loot
   achCount(e);
   var xp = xpFor(e.T); if (xp > 0) { xp = Math.round(xp * (1 + (costumeSum('exp') + gearSum('exp') + vipExpPct()) / 100)); spawnText('+' + xp + ' XP', P.pos, 'xp', 2.4); gainXp(xp); }
@@ -93,7 +94,7 @@ function mobLod(e, d, vis) {        // returns true when the full rig should ani
 function mobSyncKill(e) {
   if (e.slayer && e.slN) { if (PVP.on && PVP.ws && PVP.ws.readyState === 1 && curMap) pvpSend({ t: 'slk', map: curMap.id, n: e.slN, c: mobContribList(e) }); return; }
   if (!e.sid || e.edge || e.world || e.moba || !PVP.on || PVP.hidden || !PVP.ws || PVP.ws.readyState !== 1 || !(PVP.ver >= 3)) return;
-  var rt = Math.round((RESPAWN_TIME[0] + RESPAWN_TIME[1]) / 2 * (e.T.boss ? 6 : 1)); e.fixedResp = rt; pvpSend({ t: 'mk', s: e.sid, rt: rt, c: mobContribList(e) });
+  var rt = Math.round((RESPAWN_TIME[0] + RESPAWN_TIME[1]) / 2 * (e.T.boss ? 6 : 1)); if (e.gdef) rt = 900; e.fixedResp = rt; pvpSend({ t: 'mk', s: e.sid, rt: rt, c: mobContribList(e) });
 }
 function mobSyncApply(sid, secs, late, m_c) {
   for (var i = 0; i < enemies.length; i++) {
@@ -107,6 +108,8 @@ function mobSyncApply(sid, secs, late, m_c) {
 }
 function spawnEnemies0(m) {
   if (m.arena || m.starter || m.gw) return;
+  if (m.campus) return;
+  if (m.ghall) { if (typeof ghDummies === 'function') ghDummies(m); return; }
   if (CUR_EDIT && CUR_EDIT.spawns) {          // Map Editor: exact mob positions
     CUR_EDIT.spawns.forEach(function (s) { if (!ENEMY_TYPES[s[0]]) return; var e = makeEnemy(s[0], 5, 5, !!ENEMY_TYPES[s[0]].boss); e.pos.set(s[1], s[3] || 0, s[2]); e.spawn.set(s[1], s[3] || 0, s[2]); e.wx = s[1]; e.wz = s[2]; e.ed = 1; });
     return;
@@ -213,6 +216,8 @@ function updateEnemies(dt) {
       for (var pi = 0; pi < PEERS.length; pi++) { var pr = PEERS[pi]; if (!(pr.hp > 0) || aiInSafe(pr) || Math.abs((pr.pos.y || 0) - pos.y) > 3) continue; var pd = Math.hypot(pr.pos.x - pos.x, pr.pos.z - pos.z); if (pd < bd - 0.5) { bd = pd; bp = pr; } }
       if (bp) { tpeer = bp; tx = bp.pos.x; tz = bp.pos.z; ty = bp.pos.y || 0; tdead = false; tsafe = false; }
     }
+    var tpet = false;
+    if (e.gdef && e.state !== 'dead' && typeof gpPetPos === 'function') { var pp = gpPetPos(); if (pp) { tpet = true; tpeer = null; tx = pp.x; tz = pp.z; ty = pp.y || 0; tdead = false; tsafe = false; } }      // Guild Defence: the invaders and the boss go for the Guild Pet first
     var dxp = tx - pos.x, dzp = tz - pos.z, d = Math.hypot(dxp, dzp);
     var tfl = Math.abs(ty - pos.y) <= 3;
 
@@ -220,7 +225,7 @@ function updateEnemies(dt) {
       e.deadT += dt;
       if (e.lodT) mobLodSet(e, 0);
       if (c.g.visible) { c.mv = 0; animateChar(c, dt * (T.animSpd || 1), 0); }
-      if ((e.world || e.cre || e.dcap) && e.deadT > BODY_T + 0.1) continue;   // world boss never respawns (removed by updateWorldBoss)
+      if ((e.world || e.cre || e.dcap || e.gdef) && e.deadT > BODY_T + 0.1) continue;   // world boss never respawns (removed by updateWorldBoss)
       if (e.deadT > BODY_T && c.g.visible) { c.g.visible = false; e.respawnT = (e.fixedResp != null) ? Math.max(0, e.fixedResp - BODY_T) : rand(RESPAWN_TIME[0], RESPAWN_TIME[1]) * (T.boss ? 6 : 1); e.fixedResp = null; }
       if (!c.g.visible) {
         e.respawnT -= dt;
@@ -254,7 +259,7 @@ function updateEnemies(dt) {
         if (!tsafe && !tdead && d < T.aggro && tfl) e.state = 'chase';
         break;
       case 'chase':
-        if (tsafe || tdead || distSpawn > (T.leash || T.aggro * 2.6) || !tfl) { e.state = 'return'; break; }      // lost him: he went to another floor
+        if (tsafe || tdead || distSpawn > (e.gdef ? 1e9 : (T.leash || T.aggro * 2.6)) || !tfl) { e.state = 'return'; break; }      // lost him: he went to another floor
         var wp = FL.on ? floorWaypoint(pos, tx, tz, ty) : null;      // target on another floor: walk to the stairs first
         if (!wp && d <= T.range * 0.95) { e.state = 'attack'; break; }
         if (wp) { var wd2 = Math.max(0.001, Math.hypot(wp[0] - pos.x, wp[1] - pos.z)), k2 = T.speed * sm * dt / wd2; pos.x += (wp[0] - pos.x) * k2; pos.z += (wp[1] - pos.z) * k2; spd = T.speed * sm; faceTo(c, wp[0], wp[1], dt, 10); break; }
@@ -280,7 +285,8 @@ function updateEnemies(dt) {
     if (T.skills && !stunned && (e.state === 'chase' || e.state === 'attack')) bossSkills(e, dt, d);
     if (c.anim && c.anim.type === 'attack' && !e.hitDone && c.anim.t >= c.anim.dur * 0.48) {
       e.hitDone = true;
-      if (tpeer) { if (!stunned && Math.hypot(tx - pos.x, tz - pos.z) <= T.range + 0.7 && mobNet()) pvpSend({ t: 'mh', to: tpeer.pid, s: e.sid }); }     // my co-player is the nearest: he takes the hit on his own device
+      if (tpet) { if (!stunned && Math.hypot(tx - pos.x, tz - pos.z) <= T.range + 0.7) gpHurt(e); }
+      else if (tpeer) { if (!stunned && Math.hypot(tx - pos.x, tz - pos.z) <= T.range + 0.7 && mobNet()) pvpSend({ t: 'mh', to: tpeer.pid, s: e.sid }); }     // my co-player is the nearest: he takes the hit on his own device
       else if (!P.dead && !stunned && Math.hypot(P.pos.x - pos.x, P.pos.z - pos.z) <= T.range + 0.7 && Math.abs(P.pos.y - pos.y) < 2.5) {
         if (T.throwKind) throwFx(T.throwKind, pos, function () { if (!P.dead && e.state !== 'dead') damagePlayer(e); });   // ranged: card / camera flies to you
         else damagePlayer(e);
@@ -385,7 +391,7 @@ function bossAlert(sub) {
   var el = $('boss-alert'); if (!el) return; $('ba-sub').textContent = sub; el.className = 'show'; clearTimeout(wbAlertT);
   wbAlertT = setTimeout(function () { el.className = ''; }, 7000);
 }
-function wbMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
+function wbMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.ghall && !m.campus && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key; }); }
 function wbSpawn(m) {
   var e = makeEnemy('lostsanta', m.safeR + 30, m.R - 30); e.world = true; WB.e = e;      // no chat / log announcement for the Lost Santa
   ringFx(e.pos.x, e.pos.z, 8, 0x7affc8, 1.2); pillarFx(e.pos.x, e.pos.z, 0xff4a4a);
@@ -409,6 +415,7 @@ function updateWorldBoss(dt) {
     WB_ACC = 0; phSync();
     var f = pkFree();
     if (PKF_LAST !== f) { if (f) sysChat('pkf' + PKF_LAST_KEY(), 'Free PK start.'); else if (PKF_LAST !== null) log('Free PK time is over. PK Penalty is back.', '#9fd8ff'); PKF_LAST = f; }
+    try { PEERS.forEach(pkTagRed); } catch (e) {}
     if (!WB.map) {
       var sl = wbSlot();
       if (sl && sl.key !== WB_LAST) {
@@ -428,7 +435,7 @@ function updateWorldBoss(dt) {
    Online: the GAME SERVER decides where it stands and when it comes back (1 hour after a kill), so every player sees the same slayer at the same spot at the same time.
    Offline / no server: local fallback (random spot, 1 hour timer saved in the account). ---------- */
 var SLAYERS = ['sl_dragon', 'sl_dark', 'sl_white'], SLAYER_WAIT = 3600000, slE = null, slT = 0, SL = { got: false, t: 0 };
-function slayerMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key && !m.dcap && !m.moba && !m.solo && !m.online && m.R > 40; }); }
+function slayerMaps() { return MAPS.filter(function (m) { return !m.noWB && !m.arena && !m.gw && !m.ghall && !m.campus && !m.boss && !m.bossR && !m.prison && !m.starter && !m.key && !m.dcap && !m.moba && !m.solo && !m.online && m.R > 40; }); }
 function slayerKey(m) { var h = 0, s = String(m.id) + 'slayer'; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return SLAYERS[h % SLAYERS.length]; }
 function slayerRange(m) { var s = m.safeR || 0; return [s + 20, Math.max(s + 30, m.R - 25)]; }
 function slLocal() { try { return !pvpUrl(); } catch (x) { return true; } }

@@ -40,16 +40,16 @@ function pvpEq() {                                              // my gear as BA
   var o = {}; EQ_SLOTS.forEach(function (sl) { var id = P.equip[sl], it = id && ITEMS[id]; if (it) o[sl] = it.base || id; }); return o;
 }
 function pvpUp() { var o = {}; EQ_SLOTS.forEach(function (sl) { var id = P.equip[sl]; if (id && upgLvl(id) > 0) o[sl] = upgLvl(id); }); return o; }
-function pvpCw() { return Object.assign({}, P.costumeWorn || {}, { _mt: (P.mounted && P.mountSel) ? P.mountSel : '', _pt: P.pet || '', _up: pvpUp(), _em: P.emoNow || '', _dn: P.dance || '', _rk: rankIdx() + 1, _rb: P.reb | 0, _vp: (typeof vipInfo === 'function' && vipInfo()) ? vipInfo().lv : 0, _df: Math.round(defVal()), _gd: (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g.name : '' }); }   // mount + pet + upgrade levels ride inside cw (no server change needed)
+function pvpCw() { return Object.assign({}, P.costumeWorn || {}, { _mt: (P.mounted && P.mountSel) ? P.mountSel : '', _pt: P.pet || '', _pe: (P.pet && P.pets[P.pet] && P.pets[P.pet].evo) ? 1 : 0, _up: pvpUp(), _em: P.emoNow || '', _dn: P.dance || '', _rk: rankIdx() + 1, _sc: P.school || '', _rb: P.reb | 0, _vp: (typeof vipInfo === 'function' && vipInfo()) ? vipInfo().lv : 0, _df: Math.round(defVal()), _gd: (typeof GUILD !== 'undefined' && GUILD.g) ? GUILD.g.name : '' }); }   // mount + pet + upgrade levels ride inside cw (no server change needed)
 /* run fn() with the global P dressed as another player (look / gear / costumes / upgrade levels), then restore */
 function pvpDress(L, eq, cw, fn) {
   if (lowFx()) { eq = { weapon: 'weapon0' }; cw = {}; }      // Low graphics: other players are drawn un-equipped (no gear models, costumes or wings) to save lag
-  var sv = [P.look, P.equip, P.costumeWorn, P.upg], up = {}, e2 = eq || {}, w2 = Object.assign({}, cw || {}); delete w2._up; delete w2._em; delete w2._dn; delete w2._rk; delete w2._rb; delete w2._vp; delete w2._df; delete w2._gd;
+  var sv = [P.look, P.equip, P.costumeWorn, P.upg], up = {}, e2 = eq || {}, w2 = Object.assign({}, cw || {}); delete w2._up; delete w2._em; delete w2._dn; delete w2._rk; delete w2._rb; delete w2._vp; delete w2._pe; delete w2._df; delete w2._gd; delete w2._sc;
   for (var sl in e2) if (cw && cw._up && cw._up[sl]) up[e2[sl]] = cw._up[sl] | 0;
   P.look = L; P.equip = e2; P.costumeWorn = w2; P.upg = up;
   try { fn(); } catch (e) {} finally { P.look = sv[0]; P.equip = sv[1]; P.costumeWorn = sv[2]; P.upg = sv[3]; }
 }   // mount + pet ride inside cw (no server change needed)
-function pvpMe() { return { uid: socUid(), name: P.name, lvl: P.lvl, look: P.look, eq: pvpEq(), cw: pvpCw(), mh: maxHp() }; }
+function pvpMe() { return { uid: socUid(), name: P.name, lvl: P.lvl, look: P.look, eq: pvpEq(), cw: pvpCw(), mh: maxHp(), sc: P.school || '' }; }
 /* proves to the server which account this is (Firebase login token) - the server only trusts a verified account id for the Market Place */
 function pvpAuthTok() { try { if (typeof CLOUD !== 'undefined' && CLOUD.user && CLOUD.user.getIdToken) CLOUD.user.getIdToken().then(function (tok) { pvpSend({ t: 'auth', tok: tok }); }, function () {}); } catch (e) {} }
 function pvpEqKey() { try { return JSON.stringify([pvpEq(), pvpCw(), P.look, P.lvl]); } catch (e) { return ''; } }
@@ -60,7 +60,7 @@ function pvpMapEnter(m) {                                       // called by loa
   PVP.hidden = !pvpWanted(m);                                    // dungeons / 5v5: stay connected (party + guild) but see nobody
   if (PVP.hidden) { PVP.fight = false; PVP.room = 'x_' + m.id; pvpClearPeers(); if (!pvpUrl()) { PVP.on = false; return; } PVP.on = true; if (PVP.ws && PVP.ws.readyState === 1) { pvpSend(Object.assign({ t: 'map', b: BUILD_NO, map: PVP.room }, pvpMe())); } else if (!PVP.ws) { PVP.tries = 0; pvpConnect(); } return; }
   PVP.fight = !!(m.online || m.arena || m.gw); PVP.room = m.real ? rwRoom() : m.id; PVP.top = []; PVP.n = 0;
-  if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; if (m.sv) log('☠ SURVIVAL REALM! Everyone is your enemy - kill 20 players before time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ff9a7a'); else log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
+  if (m.gw) { gwSpawn(); GW.over = false; GW.cap = null; GW.own = ''; if (m.sw) swEnter(); else if (m.sv) log('☠ SURVIVAL REALM! Everyone is your enemy - kill 20 players before time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ff9a7a'); else log('⚔ GUILD WAR! Capture the flag in the middle and hold it until time runs out. Safe zones are at the top and bottom. No drops, no penalty.', '#ffd27a'); }
   if (m.online) {
     var a = rand(0, TAU), r = rand(14, 44); P.pos.set(Math.cos(a) * r, 0, Math.sin(a) * r); P.invuln = 3;
     log('ONLINE PvP ARENA: fight real players! Free PK, no drops, no penalty.', '#7fd0ff');
@@ -114,10 +114,16 @@ function pvpReskin(a, m) {
 }
 
 /* ----- other players' mount + pet ----- */
+function pkTagRed(a) {       // Free PK time: other players' names turn red (back to white when it ends)
+  var r = false; try { r = !!(pkFree() && pkMap()); } catch (e) {}
+  if (r !== !!a.c.pkRed) { a.c.pkRed = r; try { a.c.tag.draw(); } catch (e) {} }
+}
 function pvpExtras(a, cw) {
   a.def = +(cw && cw._df) || 0;      // victim's defence, so my damage number matches what they take
   var gd = (cw && cw._gd) || ''; if (gd !== (a.c.guildTxt || '')) { a.c.guildTxt = gd; try { a.c.tag.draw(); } catch (e) {} }
   var foe = !!(curMap && curMap.gw && typeof gwAlly === 'function' && !gwAlly({ cw: cw })); if (foe !== !!a.c.gwFoe) { a.c.gwFoe = foe; try { a.c.tag.draw(); } catch (e) {} }
+  setTagSchool(a.c, (cw && SCHOOLS[cw._sc]) ? cw._sc : '');
+  pkTagRed(a);
   emoPeer(a, cw); rankTagPeer(a.c, cw); a.c.dance = (cw && cw._dn) || '';
   var mt = (!lowFx() && cw._mt && MOUNTS[cw._mt]) ? cw._mt : '', pt = (!lowFx() && cw._pt && PETS[cw._pt]) ? cw._pt : '', c = a.c;
   if (mt !== (a.mt || '')) {
@@ -125,12 +131,13 @@ function pvpExtras(a, cw) {
     if (mt && !a.mount) { try { a.mount = makeMountById(mt); c.g.add(a.mount.g); } catch (e) { a.mount = null; } }
     a.mt = mt; c.forceSheath = !!mt;
     if (!mt) c.rig.body.position.y = 0;
-    if (c.tag && c.tag.spr) c.tag.spr.position.y = mt ? 2.75 + mountHover(mt) : 2.6;
+    if (c.tag && c.tag.spr) tagSetLift(c, mt ? 0.15 + mountHover(mt) : 0);
   }
-  if (pt !== (a.pt || '')) {
+  var pe = (pt && cw._pe) ? 1 : 0;       // evolved pet: x2 size + glow, the same as the owner sees it
+  if (pt !== (a.pt || '') || pe !== (a.pe || 0)) {
     pvpDropPet(a);
-    if (pt) { try { a.petObj = buildPetModel(pt); a.petObj.position.set(a.pos.x - 1.5, 0, a.pos.z + 1.5); scene.add(a.petObj); } catch (e) { a.petObj = null; } }
-    a.pt = pt;
+    if (pt) { try { a.petObj = buildPetModel(pt); a.petObj.userData.base = a.petObj.scale.x; a.petObj.position.set(a.pos.x - 1.5, 0, a.pos.z + 1.5); scene.add(a.petObj); } catch (e) { a.petObj = null; } }
+    a.pt = pt; a.pe = pe;
   }
 }
 function pvpMountAnim(a, dt) {     // same riding pose as updateMount() but for a remote rider
@@ -149,6 +156,7 @@ function pvpPetAnim(a, dt) {       // pet follows its owner (simplified updatePe
   var tx = a.pos.x - fx * 1.7 + Math.cos(r) * 1.1 * side, tz = a.pos.z - fz * 1.7 - Math.sin(r) * 1.1 * side, dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
   if (d > 22) { o.position.x = tx; o.position.z = tz; d = 0; dx = dz = 0; }
   if (d > 0.05) { var st = Math.min(d, (4 + d * 3) * dt); o.position.x += dx / d * st; o.position.z += dz / d * st; o.rotation.y = Math.atan2(dx, dz); }
+  var evS = (o.userData.base || o.scale.x) * (a.pe ? 2 : 1); o.userData.cur = evS; o.scale.setScalar(evS); if (a.pe) petEvoVisual(o, true, dt);
   var mov = d > 0.6, t = performance.now() / 1000;
   if (id === 'chicken') o.position.y = mov ? Math.abs(Math.sin(t * 14)) * 0.08 : 0;
   else if (id === 'dog') o.position.y = mov ? Math.abs(Math.sin(t * 12)) * 0.06 : 0;
@@ -240,6 +248,10 @@ function adminMsg(m) {
 function pvpOnMsg(m) {
   if (typeof gwOnMsg === 'function' && m.t && m.t.indexOf('gw') === 0 && gwOnMsg(m)) return;
   if (typeof svOnMsg === 'function' && m.t && m.t.indexOf('sv') === 0 && svOnMsg(m)) return;
+  if (m.t === 'gpb' || m.t === 'gpf' || m.t === 'gps' || m.t === 'gpd' || m.t === 'gph' || m.t === 'gpc') { try { gpOnMsg(m); } catch (e) {} return; }
+  if (m.t === 'rdm') { try { rdmOnMsg(m); } catch (e) {} return; }
+  if (m.t === 'bxo') { try { boxOnMsg(m); } catch (e) {} return; }
+  if (typeof evOnMsg === 'function' && m.t && m.t.indexOf('ev') === 0 && evOnMsg(m)) return;
   if (typeof creOnMsg === 'function' && m.t && m.t.indexOf('cr') === 0 && creOnMsg(m)) return;
   if (typeof dcOnMsg === 'function' && m.t && m.t.indexOf('dc') === 0 && dcOnMsg(m)) return;
   if (typeof socialOnMsg === 'function' && socialOnMsg(m)) return;
@@ -290,11 +302,12 @@ function pvpOnMsg(m) {
 function pvpHit(e, base, o) {                                   // called from hurtEnemy() when the target is a remote player
   if (e.state === 'dead' || !PVP.ws || PVP.ws.readyState !== 1) return 0;
   if (duelBlocks(e.pid)) return 0;                               // in a duel: only hit your opponent; right after a duel: no more hits
+  if (curMap && curMap.ghall && !(DUEL.on && e.pid === DUEL.opp)) return 0;   // Guild Hall: duels only, no PK
   if (!(e.hostile > 0)) return 0;                                // normal maps: press PK on the player first
-  if (inSafeZone() || aiInSafe(e)) return 0;                     // no PK inside a safe zone
+  if ((inSafeZone() && !(o && o.pet)) || aiInSafe(e)) return 0;                     // no PK inside a safe zone (the Guild Pet may strike from my base)
   if (e.hostile < 1e8) e.hostile = 60;
-  var crit = Math.random() < critChance(), mult = (o && o.execute && e.hp < e.maxHp * 0.35) ? o.execute : 1;
-  var d = Math.max(1, Math.round(base * mult * rand(0.9, 1.1) * (crit ? critMul() : 1)));
+  var crit = (o && o.pet) ? Math.random() < o.cc : Math.random() < critChance(), mult = (o && o.execute && e.hp < e.maxHp * 0.35) ? o.execute : 1;
+  var d = Math.max(1, Math.round(base * mult * rand(0.9, 1.1) * (crit ? ((o && o.pet) ? o.cm : critMul()) : 1)));
   pvpSend({ t: 'h', to: e.pid, d: d, c: crit ? 1 : 0 });
   var shown = Math.max(1, Math.round(d * PVP_DMG_MUL - (e.def || 0) * 0.5));   // same formula the victim uses in pvpTakeHit
   e.c.flash = 0.12; e.c.hitT = 0.2; P.lastCombat = gameTime;
@@ -303,6 +316,7 @@ function pvpHit(e, base, o) {                                   // called from h
 }
 function pvpTakeHit(m) {
   if (duelBlocks(m.from)) return;                                // duelists can't be PK'd by others, and late hits after a duel never hurt
+  if (curMap && curMap.ghall && !(DUEL.on && m.from === DUEL.opp)) return;      // Guild Hall: duels only, no PK
   var atk = pvpPeer(m.from); if (atk && atk.hostile < 1e8) { atk.hostile = 60; atk.hitMeAt = gameTime; }      // whoever hits me is PK-flagged for me, so I can hit back and defend myself
   if (P.dead || P.invuln > 0 || !PVP.on || inSafeZone()) return;
   if (evaDodge()) { spawnText('Miss', P.pos, 'fl info', 2.5); return; }

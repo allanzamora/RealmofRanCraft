@@ -28,13 +28,13 @@
   mob('av_eater', 'Star Eater', 140, 'm', 1.3, W('staff', 0x4affea, true), { skin: 0x4a3a7a, shirt: 0x24106a, pants: 0x140a3a, hair: 0x4affea, cape: 0x1a2a8a, eye: 0x4affea, eyeGlow: true }, 1);
 
   /* ---- Lv 145: non-humanoid Archive mobs. 8% chance to drop exactly one certificate (T.certDrop) ---- */
-  function bmob(key, name, beast, scale) {
-    E(key, name, 145, 'b', scale, W('dagger', 0x888888), {}, { hpMul: 3 });
+  function bmob(key, name, beast, scale, lv) {
+    E(key, name, lv, 'b', scale, W('dagger', 0x888888), {}, { hpMul: 3 });
     var T = ENEMY_TYPES[key]; T.xp = 15600; T.fixedXp = true; T.goldOnly = true; T.gold = [5000, 10000]; T.aggro = 14; T.certDrop = 0.08; T.beast = beast;
   }
-  bmob('ar_wolf', 'Archive Wolf', { k: 'wolf', c1: 0x3a4a7a, c2: 0xcfd8ff, eye: 0x66ccff, glow: 1 }, 1.5);
-  bmob('ar_golem', 'Tome Golem', { k: 'golem', c1: 0x6a5a3a, c2: 0xffd54f, eye: 0xffd54f, glow: 1 }, 1.7);
-  bmob('ar_spider', 'Ink Spider', { k: 'spider', c1: 0x1a1a2a, c2: 0x8a4aff, eye: 0xb06aff, glow: 1 }, 1.5);
+  bmob('ar_wolf', 'Archive Wolf', { k: 'wolf', c1: 0x3a4a7a, c2: 0xcfd8ff, eye: 0x66ccff, glow: 1 }, 1.5, 155);
+  bmob('ar_golem', 'Tome Golem', { k: 'golem', c1: 0x6a5a3a, c2: 0xffd54f, eye: 0xffd54f, glow: 1 }, 1.7, 160);
+  bmob('ar_spider', 'Ink Spider', { k: 'spider', c1: 0x1a1a2a, c2: 0x8a4aff, eye: 0xb06aff, glow: 1 }, 1.5, 158);
 
   function bigMap(id, name, min, enemies, weather, theme, props, rockCol) {
     MAPS.push({ id: id, name: name, min: min, R: 340, safeR: 16, tier: 9, hub: false, weather: weather, noBoss: true, noEdge: true, enemies: enemies, theme: theme,

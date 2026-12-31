@@ -30,6 +30,9 @@ function loadMap(id, quiet) {
     if (m.moba) log('5v5 Battle Arena! You + 4 allies (blue) vs 5 enemies (red). Destroy the enemy Nexus - towers must fall first. Stand in your base to heal.', '#9fe3ff');
     else if (m.arena) log('Welcome to the ARENA! Free PK: every player here can be attacked (and will attack you). No drops.', '#ff9a7a');
     else if (m.starter) log('Welcome to Starter Point - the whole map is a Safe Zone (no PK, no monsters). Talk to the NPCs, then use the portal ring to travel.', '#9fe3ff');
+    else if (m.campus) log('Welcome to the School Campus! Only students of your own school are here. Safe Zone - no monsters, no PK.', '#9fe3ff');
+    else if (m.ghall) log('Welcome to the Guild Hall! The middle is a Safe Zone. The outer ring is a training ground: duel, trade and view players there - no PK.', '#9fe3ff');
+    else if (m.gw) { }                      // Guild War / Survival / School War announce themselves (pvpMapEnter)
     else if (m.boss) log(ENEMY_TYPES[m.enemies[0]].name + ' (Lv ' + ENEMY_TYPES[m.enemies[0]].lvl + ') waits here. Boss-only rare gear drops here.', '#d08aff');
     else log('Arrived at ' + m.name + '. Monsters here are Lv ' + ENEMY_TYPES[m.enemies[0]].lvl + '-' + ENEMY_TYPES[m.enemies[m.enemies.length - 1]].lvl + '.', '#9fe3ff');
   }
@@ -37,9 +40,11 @@ function loadMap(id, quiet) {
 function travelTo(id) {
   var m = mapById(id);
   if (!mapLevelOk(m)) { log('You need level ' + m.min + ' to enter ' + m.name + '.', '#ff9a9a'); return; }
-  if (m.gw && !(m.sv ? svGate() : gwGate())) return;
+  if (m.campus && !P.school) { log('Enroll in a school at the School Registrar (Starter Point) first.', '#ff9a9a'); return; }
+  if (m.ghall && !(GUILD.g)) { log('Join or create a guild to enter the Guild Hall.', '#ff9a9a'); return; }
+  if (m.gw && !(m.sw ? swGate() : m.sv ? svGate() : gwGate())) return;
   if (m.cre && !creGate()) return;
-  if (m.dcap && !DC.go) { log('Open Dungeon Raid from the button under your quest list (left side).', '#ffd54f'); return; }
+  if (m.dcap && !DC.go) { log('Open Dungeon Raid from the side menu (Dungeon Raid).', '#ffd54f'); return; }
   if (curMap && curMap.dcap && DC.on && !DC.leaving) { log('Use the Exit button at the top to leave Dungeon Raid.', '#ffd54f'); return; }
   if (m.key && !hasMapPass(m)) {
     var kid = mapKeyId(m), kn = ITEMS[kid].name;
@@ -65,7 +70,7 @@ function frame(now) {
   updateZoomHold(dt); updateAntiCheat(dt);
   if (welcomeOn && !(typeof ME3 !== 'undefined' && ME3.on)) cam.yaw += dt * 0.05;
   if (ui.open !== 'name' && !welcomeOn) {      // popups no longer pause the game (only the first-launch name screen does)
-    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); updatePvp(dt); gwUpdate(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); slayerTick(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
+    gameTime += dt; updateTimers(dt); updateAuto(dt); updatePlayer(dt); updatePets(dt); gpetUpdate(dt); updatePvp(dt); gwUpdate(dt); updateLoot(dt); updateDuel(dt); updateTrade(); emoUpdate(dt); updateMoba(dt); updateCostumeFx(dt); updateEnemies(dt); updateWorldBoss(dt); slayerTick(dt); updateAIs(dt); updateBots(dt); updatePickups(dt);
     saveT += dt; if (saveT > 15) { saveT = 0; saveGame(); }
   }
   npcs.forEach(function (n) {

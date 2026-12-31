@@ -68,7 +68,7 @@ function spawnAIs(m) {
     for (var q = 0; q < na; q++) {
       var nm0; do { nm0 = AI_NAMES[randInt(0, AI_NAMES.length - 1)]; } while (used0[nm0]); used0[nm0] = 1;
       var role = q < nGz ? 'gz' : (q < nGz + nCr ? 'cr' : null);
-      var aa = makeAI(nm0, role === 'gz' ? randInt(75, MAX_LVL - 2) : role === 'cr' ? randInt(60, MAX_LVL - 2) : (q < nGz + nCr + 3 ? randInt(Math.round(MAX_LVL * 0.83), MAX_LVL - 2) : randInt(10, MAX_LVL)), m);
+      var aa = makeAI(nm0, role === 'gz' ? randInt(75, 150 - 2) : role === 'cr' ? randInt(60, 150 - 2) : (q < nGz + nCr + 3 ? randInt(Math.round(150 * 0.83), 150 - 2) : randInt(10, 150)), m);
       aa.hostile = 1e9; if (role) aiRareGear(aa, role); ais.push(aa);
     }
     return;
@@ -77,16 +77,16 @@ function spawnAIs(m) {
   var n = randInt(10, 15), used = {};
   for (var i = 0; i < n; i++) {
     var nm; do { nm = AI_NAMES[randInt(0, AI_NAMES.length - 1)]; } while (used[nm] && Object.keys(used).length < AI_NAMES.length); used[nm] = 1;
-    var lvl = i < 2 ? randInt(Math.round(MAX_LVL * 0.83), MAX_LVL - 2) : randInt(Math.max(1, low - 2), Math.min(MAX_LVL, top + 4));
+    var lvl = i < 2 ? randInt(Math.round(150 * 0.83), 150 - 2) : randInt(Math.max(1, low - 2), Math.min(150, top + 4));
     ais.push(makeAI(nm, lvl, m));
   }
 }
 function aiGainXp(a, T) {
   var xp = (a.lvl - T.lvl > XP_CUTOFF) ? 0 : Math.round(T.xp * clamp(1 + (T.lvl - a.lvl) * 0.12, 0.15, 1.8));
   a.gold += randInt(T.gold[0], T.gold[1]);
-  if (a.lvl >= MAX_LVL || xp <= 0) return;
+  if (a.lvl >= 150 || xp <= 0) return;
   a.xp += xp;
-  while (a.lvl < MAX_LVL && a.xp >= xpNext(a.lvl)) {
+  while (a.lvl < 150 && a.xp >= xpNext(a.lvl)) {
     a.xp -= xpNext(a.lvl); a.lvl++; aiStats(a); a.hp = a.maxHp; aiKit(a);
     a.c.lvl = a.lvl; a.c.tag.draw(a.hp / a.maxHp);
     if (distP(a.pos) < 40) { ringFx(a.pos.x, a.pos.z, 3, 0xffe066, 0.6); }
@@ -257,7 +257,7 @@ function aiMount(a, on, vis) {
   if (on && vis && !a.mount) { a.mount = makeCrocMount(); a.c.g.add(a.mount.g); }
   if (a.mount) a.mount.g.visible = on;
   if (!on) a.c.rig.body.position.y = 0;
-  if (a.c.tag && a.c.tag.spr) a.c.tag.spr.position.y = on ? 2.75 : 2.6;
+  if (a.c.tag && a.c.tag.spr) tagSetLift(a.c, on ? 0.15 : 0);
 }
 function aiMountAnim(a, dt) {
   if (!a.mounted || !a.mount) { if (a.mount && a.mount.g.visible && !a.mounted) a.mount.g.visible = false; return; }

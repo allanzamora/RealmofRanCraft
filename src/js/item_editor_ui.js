@@ -145,6 +145,34 @@ function ieDialog(title, text, ro, onOk) {
   btn('Close', function () { document.body.removeChild(d); });
   d.appendChild(b); document.body.appendChild(d); return d;
 }
+/* Upload to server: sends the shop price table (diamond / gold costume prices, fragment recipes) + item names to YOUR game server (POST /admin/rules), so its anti-cheat always knows the latest items and prices. No redeploy needed. */
+function ieRulesPayload() {
+  var cp = {}, cg = {}, cf = {}, nm = {};
+  Object.keys(COSTUME_DEFS).forEach(function (id) { var d = COSTUME_DEFS[id]; if ((d.src || 'shop') === 'shop' && d.diamonds > 0) cp[id] = d.diamonds | 0; if (d.cgold > 0) cg[id] = d.cgold; if (d.cfrag > 0) cf[id] = [d.cfk || 'godzilla_fragment', d.cfrag | 0]; if (d.name) nm[id] = '[Costume] ' + d.name + (d.slot ? ' (' + d.slot + ')' : ''); });
+  try { Object.keys(PETS).forEach(function (id) { if (PETS[id] && PETS[id].name) nm[id] = '[Pet] ' + PETS[id].name; }); } catch (e) {}
+  Object.keys(ITEMS).forEach(function (id) { var it = ITEMS[id]; if (it && it.name) nm[id] = it.name + (it.type === 'gear' && it.slot ? ' [' + it.slot + ']' : ''); });
+  return { rules: { costumePrice: cp, costumeGold: cg, costumeFrag: cf }, names: nm };
+}
+function ieUpload() {
+  var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:400;background:#000c;display:flex;align-items:center;justify-content:center;pointer-events:auto';
+  var b = document.createElement('div'); b.style.cssText = 'width:92vw;max-width:460px;background:#161b2e;border:1px solid #556;border-radius:10px;padding:12px;color:#fff;font:13px sans-serif;display:flex;flex-direction:column;gap:6px'; d.appendChild(b);
+  var pl = ieRulesPayload(), ls = function (k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } };
+  var def = ls('ie_srv') || String(typeof PVP_SERVER_URL !== 'undefined' ? PVP_SERVER_URL : '').replace(/^ws/, 'http');
+  function row(t) { var e = document.createElement('div'); e.textContent = t; e.style.cssText = 'font-weight:700'; b.appendChild(e); return e; }
+  function inp(v, pw) { var i = document.createElement('input'); i.value = v; if (pw) i.type = 'password'; i.style.cssText = 'padding:8px;border-radius:6px;border:1px solid #556;background:#0b0d14;color:#fff;font-size:14px'; b.appendChild(i); return i; }
+  row('☁️ Upload item list to your server'); var info = row(Object.keys(pl.rules.costumePrice).length + ' diamond costumes, ' + Object.keys(pl.rules.costumeGold).length + ' gold costumes, ' + Object.keys(pl.names).length + ' item names'); info.style.fontWeight = '400'; info.style.color = '#9ab';
+  row('Server address (https://...)'); var u = inp(def); row('Admin key (the ADMIN_KEY on Render)'); var k = inp(ls('ie_key'), 1);
+  var st = row(''); st.style.fontWeight = '400'; var bar = document.createElement('div'); b.appendChild(bar);
+  function bt(l, f, bg) { var x = document.createElement('button'); x.textContent = l; x.style.cssText = 'padding:9px 14px;margin:2px;border-radius:7px;border:1px solid #556;background:' + (bg || '#222a44') + ';color:#fff;font-weight:700'; x.addEventListener('click', f); bar.appendChild(x); return x; }
+  var go = bt('⬆ Upload now', function () {
+    var base = u.value.trim().replace(/\/+$/, '').replace(/^ws/, 'http'); if (!base || !k.value) { st.textContent = 'Enter the server address and admin key.'; return; }
+    ls('ie_srv', base); ls('ie_key', k.value); st.style.color = '#ff0'; st.textContent = 'Uploading...'; go.disabled = true;
+    fetch(base + '/admin/rules?key=' + encodeURIComponent(k.value), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(pl) }).then(function (r) { return r.json(); }).then(function (j) {
+      go.disabled = false; if (j && j.ok) { st.style.color = '#7f7'; st.textContent = 'Done! The server now has ' + j.costumes + ' diamond costumes, ' + j.gold + ' gold costumes (' + j.names + ' names updated).'; } else { st.style.color = '#f88'; st.textContent = (j && j.msg) || 'The server refused it.'; }
+    }).catch(function () { go.disabled = false; st.style.color = '#f88'; st.textContent = 'Could not reach the server (it may be asleep on Render - open its address once, wait 30 s, try again). Make sure it runs the newest pvp_server.js.'; });
+  }, '#1f7a3a');
+  bt('Close', function () { document.body.removeChild(d); }); document.body.appendChild(d);
+}
 function iePlayStart() {      // live character like the Map editor: walk around with the joystick / tap to move, the item stays equipped
   if (IE.play) return; var root = document.getElementById('itemed'); if (!root) return;
   IE.play = true; root.style.display = 'none'; IE.prevView = IE.view; IE.view = 'body'; iePreview(); ui.open = null; IE.prevDist = cam.dist;
@@ -178,6 +206,9 @@ function openItemEditor() {
   function holdBtn(l, f) { var b = B(l, function () {}, top, '#3a3a6a'), iv = null; b.style.fontSize = '15px'; function st() { zoom(f); clearInterval(iv); iv = setInterval(function () { zoom(f); }, 70); } function en() { clearInterval(iv); } b.addEventListener('pointerdown', st); b.addEventListener('pointerup', en); b.addEventListener('pointerleave', en); b.addEventListener('pointercancel', en); }
   holdBtn('🔍＋', 0.96); holdBtn('🔍－', 1.04);
   B('💾 Save code', function () { var c = ieCode(); ieDialog('Save code (' + c.n + ' items edited) - paste over the block in item_edits.js', c.text, true); }, top, '#1f7a3a');
+  B('🛡 Server item_rules', function () { ieDialog('Server anti-cheat prices - copy ALL of this text into server/item_rules.json (replace the whole file), then commit', JSON.stringify(ieRulesPayload().rules, null, 1), true); }, top, '#7a5a1f');
+  B('🏷 Server item_names', function () { ieDialog('Server item names - copy ALL of this text into server/item_names.json (replace the whole file), then commit', JSON.stringify(ieRulesPayload().names, null, 1), true); }, top, '#7a5a1f');
+  B('☁️ Upload to server', function () { ieUpload(); }, top, '#7a4a1f');
   B('📥 Load code', function () { ieDialog('Paste a saved block here', '', false, function (t) { (0, eval)(t); itemEditApplyAll(); iePreview(); render(); }); }, top);
   B('➕ New item', function () {
     ieiNewItemDialog(function (n) {
@@ -339,6 +370,7 @@ function openItemEditor() {
             if (o.s === 'ext' && o.pt && o.pt.length >= 6) {      // really mirror the outline so top stays top (negate x, keep winding by reversing corner order)
               var cn = o.pt.length / 2, pt2 = [], vz2 = null, i2; for (i2 = cn - 1; i2 >= 0; i2--) pt2.push(-o.pt[i2 * 2], o.pt[i2 * 2 + 1]); n.pt = pt2;
               if (o.vz && o.vz.length >= cn * 2) { vz2 = []; for (i2 = cn - 1; i2 >= 0; i2--) vz2.push(o.vz[i2 * 2], o.vz[i2 * 2 + 1]); n.vz = vz2; }
+              if (o.pn) n.pn = o.pn.map(function (st) { var r2 = st.slice(0, 2); for (var j2 = 2; j2 + 1 < st.length; j2 += 2) r2.push(-st[j2], st[j2 + 1]); return r2; });
               if (o.cp) { n.cp = []; for (i2 = 0; i2 + 3 < o.cp.length; i2 += 4) n.cp.push(-o.cp[i2], o.cp[i2 + 1], o.cp[i2 + 2], o.cp[i2 + 3]); }
             } else if (o.fx) delete n.fx; else n.fx = 1;
             return n; };

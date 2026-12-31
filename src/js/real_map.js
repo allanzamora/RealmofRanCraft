@@ -14,18 +14,18 @@ function rwSaveLoc() { try { localStorage.setItem('rw_loc', JSON.stringify(RW.lo
 (function () {
   var E3 = function (key, name, lvl, role, scale, col, cabin, speed) {
     E(key, name, lvl, role, scale, W('dagger', 0x888888), {}, { hpMul: 3 });
-    var T = ENEMY_TYPES[key]; T.beast = { k: 'car', c1: col, c2: cabin, eye: 0xfff2a0, glow: 1 }; T.speed = speed; T.aggro = 16; T.rw = true; T.goldOnly = false; T.pieceDrop = 0.005; T.scrollDrop = 0.10;      // car mobs: 10% random Skill Scroll
+    var T = ENEMY_TYPES[key]; T.beast = { k: 'car', c1: col, c2: cabin, eye: 0xfff2a0, glow: 1 }; T.speed = speed; T.aggro = 16; T.rw = true; T.goldOnly = false; T.pieceDrop = 0.005; T.scrollDrop = 0.02;      // car mobs: 10% random Skill Scroll
   };
-  E3('rw_taxi', 'Rogue Taxi', 140, 'f', 1.15, 0xf0c020, 0x9ad0e8, 5.6);
-  E3('rw_sedan', 'Runaway Sedan', 145, 'm', 1.2, 0xc83a3a, 0xa8c8e0, 5.0);
-  E3('rw_truck', 'Road Hog Truck', 150, 'b', 1.7, 0x3a6a9a, 0xb0c4d8, 4.2);
+  E3('rw_taxi', 'Rogue Taxi', 146, 'f', 1.15, 0xf0c020, 0x9ad0e8, 5.6);
+  E3('rw_sedan', 'Runaway Sedan', 153, 'm', 1.2, 0xc83a3a, 0xa8c8e0, 5.0);
+  E3('rw_truck', 'Road Hog Truck', 160, 'b', 1.7, 0x3a6a9a, 0xb0c4d8, 4.2);
   function P3(key, name, lvl, role, scale, weapon, look, beast) {       // non-car street mobs
     E(key, name, lvl, role, scale, weapon, look || {}, { hpMul: 3 });
     var T = ENEMY_TYPES[key]; if (beast) T.beast = beast; T.aggro = 16; T.rw = true; T.goldOnly = false; T.pieceDrop = 0.005;      // 0.5% Costume Piece
   }
-  P3('rw_thug', 'Street Brawler', 125, 'b', 1.25, W('axe', 0x555560), { skin: 0xc89a78, shirt: 0x3a3a46, pants: 0x1e2230, hair: 0x1a1a1a, cape: null, eye: 0xff6a3a, eyeGlow: true });
+  P3('rw_thug', 'Street Brawler', 120, 'b', 1.25, W('axe', 0x555560), { skin: 0xc89a78, shirt: 0x3a3a46, pants: 0x1e2230, hair: 0x1a1a1a, cape: null, eye: 0xff6a3a, eyeGlow: true });
   P3('rw_stray', 'Alley Stray', 130, 'f', 1.5, W('dagger', 0x888888), null, { k: 'wolf', c1: 0x6a5a48, c2: 0xd8c8a8, eye: 0xffcc44, glow: 1 });
-  P3('rw_gargoyle', 'Skyline Gargoyle', 135, 'm', 1.6, W('dagger', 0x888888), null, { k: 'golem', c1: 0x6a7480, c2: 0xb8c4d0, eye: 0x66e0ff, glow: 1 });
+  P3('rw_gargoyle', 'Skyline Gargoyle', 138, 'm', 1.6, W('dagger', 0x888888), null, { k: 'golem', c1: 0x6a7480, c2: 0xb8c4d0, eye: 0x66e0ff, glow: 1 });
   MAPS.push({ id: 'realworld', name: 'Real World (OpenStreetMap)', min: 100, R: RW_R, safeR: 14, tier: 9, hub: false, real: true, noBoss: true, noEdge: true, enemies: ['rw_thug', 'rw_taxi', 'rw_stray', 'rw_sedan', 'rw_gargoyle', 'rw_truck'], weather: null,
     theme: { sky: 0x9cc8ee, fog: [70, 260], hemi: [0xffffff, 0x7a8470, 0.95], sun: 0xfff2d8, ground: '#8c9484', speck: ['#848c7c', '#96a08c', '#7c8474'], mount: 0x7a8a9a, cloud: 0xffffff },
     build: function (g, m) { rwStart(g, m); } });

@@ -219,6 +219,9 @@ input[type=range]{width:100%}
 #nav-x{padding:2px 9px;border-radius:8px;background:rgba(255,255,255,.12);font-size:12px}
 .navbtn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:rgba(40,52,100,.7);border:1px solid rgba(255,255,255,.25);font-weight:700;font-size:13px}
 .navbtn b{font-size:18px;width:24px;text-align:center}
+.navbtn{position:relative}
+.rdot{position:absolute;right:10px;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:50%;background:#ff2d2d;border:2px solid #fff;box-shadow:0 0 7px #ff4a4a;animation:rdotp 1.2s ease-in-out infinite;pointer-events:none}
+@keyframes rdotp{50%{transform:scale(1.25)}}
 .navbtn:active,.navbtn.down{background:rgba(90,110,190,.95)}
 #redeem-in{width:100%;padding:10px;border-radius:8px;border:1px solid #556;background:#0c1224;color:#fff;font-size:15px;margin:6px 0}
 .qrimg{display:block;max-width:100%;max-height:55vh;margin:8px auto;background:#fff;border-radius:10px;padding:6px}

@@ -2,7 +2,7 @@
    guilds are saved on the server (create / search / join / members / chat). Menu > Party, Menu > Guild. */
 var PARTY = { lead: 0, m: [], inv: null, chat: [] };
 var GUILD = { g: null, list: null, q: '', tab: 'my', chat: [], err: '', pend: false };
-var GUILD_COST = 50000, GUILD_MIN_LVL = 10, PARTY_XP_SHARE = 0;
+var GQ_LEFT = -1, GUILD_COST = 10000000, GUILD_MIN_LVL = 10, PARTY_XP_SHARE = 0;
 function socUid() {
   var u = null; try { u = localStorage.getItem('moviex_uid') || localStorage.getItem('moviex_gid'); if (!u) { u = 'g' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('moviex_gid', u); } } catch (e) {}
   return String(u || 'guest');
@@ -33,8 +33,21 @@ function socialOnMsg(m) {
       if (xp > 0) { spawnText('+' + xp + ' XP' + (m.n > 1 ? ' (party /' + m.n + ')' : ''), P.pos, 'xp', 2.4); gainXp(xp); }
       return true;
     }
+    case 'gqr':   // Guild Quest answer
+      if (m.ok === 1) { gqWait++; var gd = GQ_LIST[P.gq ? P.gq.q : 0] || GQ_LIST[0], gg = gd.gold | 0; if (P.gq) gqMarkDone(P.gq.q); P.gq = null; P.gold += gg; saveGame(); refreshMarkers(); log('📜 Guild Quest complete! +' + gg.toLocaleString() + ' gold, +' + m.xp + ' Guild EXP (' + m.left + ' more quest' + (m.left === 1 ? '' : 's') + ' today)', '#ffe066'); sfx('level'); GQ_LEFT = m.left; }
+      else if (m.ok === 0) { log(m.msg || 'Guild Quest limit reached.', '#ff9a9a'); GQ_LEFT = 0; } else GQ_LEFT = m.left;
+      if (ui.open === 'Guild Quest') rerender(); return true;
+    case 'gtl': pvpSend({ t: 'glc' }); return true;
+    case 'glc': P.lockerGold = Math.min(1e12, (P.lockerGold | 0) + (m.gold | 0)); saveGame(); try { CLOUD.dirty = true; } catch (e) {} log('💰 +' + (m.gold | 0).toLocaleString() + ' gold from the guild treasury was sent to your Personal Locker Keeper!', '#ffe066'); sfx('level'); if (ui.open === 'Guild Locker') rerender(); return true;
+    case 'gtv': GT = m; if (ui.open === 'Treasurer Demon Suan') rerender(); return true;
+    case 'gtc':
+      if (m.ok === 1) { log('💰 You withdrew ' + (m.gold | 0).toLocaleString() + ' gold: ' + (m.share | 0).toLocaleString() + ' for each guild member' + (m.kick ? ' + ' + (m.kick | 0).toLocaleString() + ' kickback for you as Guild Master' : '') + ' (sent to their Personal Locker Keeper).', '#ffe066'); sfx('level'); } else log(m.msg || 'Cannot withdraw now.', '#ff9a9a');
+      if (ui.open === 'Treasurer Demon Suan') rerender(); return true;
+    case 'ghno': log(m.msg, '#ff9a9a'); return true;
     case 'gok':
       GUILD.g = m.g || null; GUILD.err = '';
+      if (GUILD.g) { var gg = GUILD.g; gg.lv = gg.lv || 1; gg.xp = gg.xp | 0; gg.need = gg.need || [110000, 125000, 150000, 175000, 200000][Math.min(5, gg.lv) - 1]; gg.max = gg.max || [30, 35, 40, 45, 50][Math.min(5, gg.lv) - 1]; gg.ml = gg.ml || 1; gg.mr = gg.mr | 0; }      // old server (not updated yet) sends none of these
+      if (!GUILD.g && curMap && curMap.ghall) { log('You are no longer in a guild - leaving the Guild Hall.', '#ffb3b3'); travelTo('starter'); }
       if (P.c) { var gn = GUILD.g ? GUILD.g.name : ''; if ((P.c.guildTxt || '') !== gn) { P.c.guildTxt = gn; try { P.c.tag.draw(); } catch (e) {} } }
       if (m.created && GUILD.pend) { GUILD.pend = false; P.gold = Math.max(0, P.gold - GUILD_COST); saveGame(); log('🏰 Guild "' + GUILD.g.name + '" created! (-' + GUILD_COST + ' gold)', '#ffe066'); GUILD.tab = 'my'; }
       socRerender(); return true;
@@ -133,36 +146,49 @@ function renderGuild(body) {
   var g = GUILD.g, lead = g && g.leader === socUid();
   if (GUILD.tab === 'my') {
     if (!g) { h('div', 'ds', 'You are not in a guild. Use Search to join one, or Create your own (' + GUILD_COST.toLocaleString() + ' gold, Lv ' + GUILD_MIN_LVL + '+).', body); return; }
-    h('div', 'rare', '🏰 ' + g.name, body); if (g.desc) h('div', 'ds', g.desc, body);
-    h('div', 'ds', 'Members: ' + g.members.length + ' / 30 · online: ' + g.members.filter(function (x) { return x.on; }).length, body);
+    var cols = h('div', null, null, body); cols.style.cssText = 'display:flex;flex-direction:row;flex-wrap:nowrap;gap:10px;align-items:flex-start;width:100%';
+    var left = h('div', null, null, cols); left.style.cssText = 'flex:0 0 42%;width:42%;min-width:0;box-sizing:border-box;max-height:48vh;overflow-y:auto';
+    var right = h('div', null, null, cols); right.style.cssText = 'flex:1 1 0;width:58%;min-width:0;box-sizing:border-box';
+    h('div', 'rare', '👥 Members (' + g.members.length + ' / ' + g.max + ')', left);
     g.members.slice().sort(function (a, b) { return (b.r === 'leader') - (a.r === 'leader') || b.on - a.on || b.l - a.l; }).forEach(function (x) {
-      var r = h('div', 'item', null, body); h('div', 'ico', x.r === 'leader' ? '👑' : (x.on ? '🟢' : '⚫'), r);
+      var r = h('div', 'item', null, left); h('div', 'ico', x.r === 'leader' ? '👑' : (x.on ? '🟢' : '⚫'), r);
       var nm = h('div', 'nm', null, r); h('div', null, x.n + '  (Lv ' + x.l + ')', nm); h('div', 'ds', (x.r === 'leader' ? 'Leader' : 'Member') + (x.on ? ' · online' : ''), nm);
       if (lead && x.u !== socUid()) btn(r, 'Kick', function () { pvpSend({ t: 'gk', name: x.n }); });
     });
+    h('div', 'rare', '🏰 ' + g.name, right); if (g.desc) h('div', 'ds', g.desc, right);
+    h('div', 'ds', 'Guild Level ' + g.lv + ' · EXP ' + g.xp.toLocaleString() + (g.lv < 5 ? ' / ' + g.need.toLocaleString() : ' (max level)'), right);
+    var xb = h('div', null, null, right); xb.style.cssText = 'height:8px;border-radius:5px;background:#333;margin:2px 0 6px;overflow:hidden'; var xf = h('div', null, null, xb); xf.style.cssText = 'height:100%;background:#ffd54f;width:' + (g.lv >= 5 ? 100 : Math.min(100, g.xp / g.need * 100)) + '%';
+    h('div', 'ds', 'Members: ' + g.members.length + ' / ' + g.max + ' (Lv1 30 · Lv2 35 · Lv3 40 · Lv4 45 · Lv5 50) · online: ' + g.members.filter(function (x) { return x.on; }).length, right);
+    h('div', 'ds', 'Join requirement: Lv ' + g.ml + (g.mr ? ' + Rebirth ' + g.mr : ''), right);
+    h('div', 'ds', '💰 Treasury: ' + (g.tr || 0).toLocaleString() + ' gold (leader withdraws and shares it - Treasurer Demon Suan)', right);
+    h('div', 'ds', 'Guild EXP: Guild Quest C 20 · B 50 · A 70 · S 100, Guild War win +1,000', right);
     if (lead) {
-      var di = socText(body, 'Guild description', g.desc, 60); btn(body, 'Save description', function () { pvpSend({ t: 'gn', desc: di.value }); });
-      btn(body, 'Disband guild', function () { if (confirm('Disband the guild for everyone?')) pvpSend({ t: 'gd' }); });
-    } else btn(body, 'Leave guild', function () { if (confirm('Leave the guild?')) pvpSend({ t: 'gx' }); });
+      var di = socText(right, 'Guild description', g.desc, 60), rl = socInput(right, 'Required level to join', String(g.ml), 3), rr = socInput(right, 'Required rebirth to join', String(g.mr), 3); rl.type = rr.type = 'number';
+      btn(right, 'Save description + requirements', function () { pvpSend({ t: 'gn', desc: di.value, ml: Math.max(1, Math.min(250, rl.value | 0 || 1)), mr: Math.max(0, Math.min(300, rr.value | 0)) }); });
+      btn(right, 'Disband guild', function () { if (confirm('Disband the guild for everyone?')) pvpSend({ t: 'gd' }); });
+    } else btn(right, 'Leave guild', function () { if (confirm('Leave the guild?')) pvpSend({ t: 'gx' }); });
+    var eb = h('div', null, null, body); eb.style.cssText = 'display:flex;justify-content:center;margin-top:20px';
+    btn(eb, 'Enter Guild Hall', function () { closePanel && closePanel(); travelTo('guildhall'); }, { cls: 'good' });
   } else if (GUILD.tab === 'search') {
-    var si = socInput(body, 'Search guild name (blank = all)', GUILD.q, 16);
-    btn(body, 'Search', function () { GUILD.q = si.value.trim(); socSend({ t: 'gs', q: GUILD.q }); }, { cls: 'good' });
+    var sr = h('div', null, null, body); sr.style.cssText = 'display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;align-items:center;margin-bottom:15px';
+    var si = socInput(sr, 'Search guild name (blank = all)', GUILD.q, 16); si.style.cssText += ';flex:1 1 auto;width:auto;min-width:0;margin:0';
+    var sb = btn(sr, 'Search', function () { GUILD.q = si.value.trim(); socSend({ t: 'gs', q: GUILD.q }); }, { cls: 'good' }); sb.style.cssText = 'flex:0 0 auto;margin:0;white-space:nowrap';
     if (GUILD.list === null) h('div', 'ds', 'Press Search to list guilds.', body);
     else if (!GUILD.list.length) h('div', 'ds', 'No guilds found.', body);
-    (GUILD.list || []).forEach(function (x) {
+    (GUILD.list || []).forEach(function (x) { x.max = x.max || 30; x.lv = x.lv || 1; x.ml = x.ml || 1; x.mr = x.mr | 0;
       var r = h('div', 'item', null, body); h('div', 'ico', '🏰', r);
-      var nm = h('div', 'nm', null, r); h('div', null, x.name + '  (' + x.n + '/' + x.max + ')', nm); h('div', 'ds', 'Leader: ' + x.leader + (x.desc ? ' · ' + x.desc : ''), nm);
-      btn(r, 'Join', function () { socSend({ t: 'gj', id: x.id }); }, { disabled: !!g || x.n >= x.max });
+      var nm = h('div', 'nm', null, r); h('div', null, x.name + '  Lv' + (x.lv || 1) + '  (' + x.n + '/' + x.max + ')', nm); h('div', 'ds', 'Leader: ' + x.leader + ' · needs Lv ' + (x.ml || 1) + (x.mr ? ' + Rebirth ' + x.mr : '') + (x.desc ? ' · ' + x.desc : ''), nm);
+      btn(r, 'Join', function () { socSend({ t: 'gj', id: x.id }); }, { disabled: !!g || x.n >= x.max || P.lvl < (x.ml || 1) || (P.reb | 0) < (x.mr | 0) });
     });
     if (g) h('div', 'ds', 'You are already in a guild. Leave it first to join another.', body);
   } else {
     if (g) { h('div', 'ds', 'You are already in a guild.', body); return; }
-    h('div', 'ds', 'Create a guild: costs ' + GUILD_COST.toLocaleString() + ' gold, needs Lv ' + GUILD_MIN_LVL + '+. Name: 3-16 letters/numbers. Your guild name shows under your name for other players.', body);
-    var ni = socInput(body, 'Guild name', '', 16), de = socText(body, 'Description (optional)', '', 60);
+    h('div', 'ds', 'Create a guild: costs ' + GUILD_COST.toLocaleString() + ' gold, needs Lv ' + GUILD_MIN_LVL + '+. Set the level + rebirth a player needs to join. Name: 3-16 letters/numbers. Your guild name shows under your name for other players.', body);
+    var ni = socInput(body, 'Guild name', '', 16), de = socText(body, 'Description (optional)', '', 60), ql = socInput(body, 'Required level to join (e.g. 150)', '1', 3), qr = socInput(body, 'Required rebirth to join (e.g. 50, 0 = none)', '0', 3); ql.type = qr.type = 'number';
     btn(body, 'Create guild  (' + GUILD_COST.toLocaleString() + ' gold)', function () {
       if (P.lvl < GUILD_MIN_LVL) { GUILD.err = 'You need Lv ' + GUILD_MIN_LVL + ' to create a guild.'; rerender(); return; }
       if (P.gold < GUILD_COST) { GUILD.err = 'Not enough gold (' + GUILD_COST.toLocaleString() + ' needed).'; rerender(); return; }
-      GUILD.err = ''; GUILD.pend = true; socSend({ t: 'gcr', name: ni.value, desc: de.value });
+      GUILD.err = ''; GUILD.pend = true; socSend({ t: 'gcr', name: ni.value, desc: de.value, ml: Math.max(1, Math.min(250, ql.value | 0 || 1)), mr: Math.max(0, Math.min(300, qr.value | 0)) });
     }, { cls: 'good' });
   }
 }
@@ -178,8 +204,8 @@ function sideRefresh() {
   k.style.display = on ? '' : 'none';
   if (on && !SIDE.wasOnline) sideTab('k'); else if (!on && SIDE.t === 'k') sideTab('q');
   SIDE.wasOnline = on;
-  var w = $('st-w'), cr = !!(curMap && curMap.cre);      // World Boss tab: only inside The Creator's Core
-  if (w) { w.style.display = cr ? '' : 'none'; if (cr && !SIDE.wasCre) sideTab('w'); else if (!cr && SIDE.t === 'w') sideTab('q'); SIDE.wasCre = cr; }
+  var w = $('st-w'), cr = !!(curMap && (curMap.cre || curMap.sw || (curMap.ghall && typeof gdActive === 'function' && gdActive())));      // World Boss tab: only inside The Creator's Core
+  if (w) { if (cr) w.textContent = curMap.sw ? 'School War' : curMap.ghall ? 'Defence' : 'World Boss'; w.style.display = cr ? '' : 'none'; if (cr && !SIDE.wasCre) sideTab('w'); else if (!cr && SIDE.t === 'w') sideTab('q'); SIDE.wasCre = cr; }
 }
 (function () {
   var bs = document.querySelectorAll('#side-tabs button');

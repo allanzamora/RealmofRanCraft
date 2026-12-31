@@ -18,11 +18,13 @@
         </div>
 <br>
 <p class="w-small">Learn more: 
-    <a href="https://realmofrancraft.blogspot.com/" class="meurl" target="_blank">Blogs</a> | 
+    <a href="maps.html" class="meurl" target="_blank">World Maps</a> | 
+    <a href="skills.html" class="meurl" target="_blank">Skills</a> | 
+    <a href="rank_title.html" class="meurl" target="_blank">Rank Title</a> | 
     <a href="free_redeem.html" class="meurl" target="_blank">Free Redeem Codes</a> | 
     <a href="product.html" class="meurl" target="_blank">Products</a> | 
     <a href="rmt_support.html" class="meurl" target="_blank">RMT Supported</a> | 
-    <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a>
+    <a href="privacy.html" class="meurl" target="_blank">Privacy Policy</a> | <a href="https://realmofrancraft.blogspot.com/" class="meurl" target="_blank">Blogs</a>
     
 <br><br>Have suggestions or recommendations? Reach out to us via: 
 <a href="mailto:koruruz90@gmail.com" class="meurl">Mail us</a> | <a href="https://www.youtube.com/@realmofrancraft" target="_blank" class="meurl">YouTube</a> | <a href="https://t.me/realmofrancraft" target="_blank" class="meurl">Telegram</a> | <a href="https://facebook.com/realmofrancraft" target="_blank" class="meurl">Facebook</a> | <a href="https://www.threads.com/@realmofrancraft" target="_blank" class="meurl">Thread</a> | <a href="https://tiktok.com/@realmofrancraft" target="_blank" class="meurl">TikTok</a>

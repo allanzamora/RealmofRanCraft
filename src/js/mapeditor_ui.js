@@ -375,7 +375,9 @@ function meStrip(t) { var a = t.indexOf(ME_MARK0), b = t.indexOf(ME_MARK1); if (
 function meFooter(ids) {
   var l = ids.filter(function (k) { return MAP_EDITS[k] && Object.keys(MAP_EDITS[k]).length; }); if (!l.length) return '';
   var s = '\n' + ME_MARK0 + '\nvar MAP_EDITS = (typeof MAP_EDITS !== \'undefined\' && MAP_EDITS) || {};\n';
-  l.forEach(function (k) { s += 'MAP_EDITS[' + JSON.stringify(k) + '] = ' + JSON.stringify(MAP_EDITS[k]) + ';\n'; }); return s + ME_MARK1 + '\n';
+  var co = {}; l.forEach(function (k) { s += 'MAP_EDITS[' + JSON.stringify(k) + '] = ' + JSON.stringify(MAP_EDITS[k]) + ';\n'; if (typeof coUsedIn === 'function') Object.assign(co, coUsedIn(MAP_EDITS[k].decor)); });
+  if (Object.keys(co).length) s += '(typeof coDefine === \'function\' ? coDefine : function (o) { (window.CO_PEND = window.CO_PEND || []).push(o); })(' + JSON.stringify(co) + ');   // your own Object-maker objects used on these maps\n';
+  return s + ME_MARK1 + '\n';
 }
 function meSaveDialog() {
   var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:220;background:#0b0d14;color:#fff;font:12px sans-serif;display:flex;flex-direction:column;overflow:auto;padding:8px;box-sizing:border-box';
